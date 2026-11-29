@@ -6,7 +6,7 @@ import { AfterInputError, callWithInput, MAX_CONTINUATIONS, MAX_ROUNDS, type Inp
 import { buildMenu, toolDefinition } from './menu.js';
 import { connectPatiently, isContainerWrapper, MAIN_SEED, probeMenu, probeSameEra, probeVariance, seeded } from './probe.js';
 import { outsideModel, varianceFinding } from './rules/determinism.js';
-import { classifyFailure, errorWords, structuredError, FAILURE_LABELS, httpStatus, patiently, RATE_LIMIT_WAITS_MS, quotedSentence, RATE_LIMITED, serverWords, SETUP_FAILURES, setupFailureAdvice, tooMany, waitedFor, whyNot, type FailureClass } from './failures.js';
+import { classifyFailure, connectionLost, errorWords, structuredError, FAILURE_LABELS, httpStatus, patiently, RATE_LIMIT_WAITS_MS, quotedSentence, RATE_LIMITED, serverWords, SETUP_FAILURES, setupFailureAdvice, tooMany, waitedFor, whyNot, type FailureClass } from './failures.js';
 import type { Era, Finding, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { leadingJson } from './catalog.js';
@@ -571,9 +571,10 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
           } else {
             // A 401 or 403 on the call itself is the credentials, whatever the words: Google's
             // hosted servers list tools to anyone and answer each call with 401 and a
-            // WWW-Authenticate for that tool.
+            // WWW-Authenticate for that tool. A call that got no answer at all (the
+            // connection dropped: "fetch failed") is the network's, not the server's error.
             const status = httpStatus(error);
-            record.failure = status === 401 || status === 403 ? 'auth' : classifyFailure(record.note, { code: typeof code === 'number' ? code : undefined, hadArguments: Object.keys(step.args).length > 0 });
+            record.failure = status === 401 || status === 403 ? 'auth' : connectionLost(error) ? 'network' : classifyFailure(record.note, { code: typeof code === 'number' ? code : undefined, hadArguments: Object.keys(step.args).length > 0 });
             // The SDK's own request timeout: toolmenu stopped waiting, the server didn't refuse anything.
             const timedOutMs = code === 'REQUEST_TIMEOUT' ? timeoutMs : undefined;
             if (!SETUP_FAILURES.has(record.failure)) fail('session/step-failed', 'error', index, step, record.note, record.failure, timedOutMs);
@@ -928,6 +929,9 @@ function sameError(failures: Failure[]): Failure[] {
 // Only definite statements: a hedge in the server's own advice ("the account may lack
 // permission") says nothing about this call, and a bare "permission" or "role" turns up in
 // ordinary validation messages.
+// The server's own words for a precondition on the server's side (terms to accept, a licence),
+// not on the call's values.
+const PRECONDITION = /\b(?:eula|terms of (?:use|service)|licen[cs]e agreement|must be accepted|must accept|accept the (?:terms|agreement|licen[cs]e))\b/i;
 const UNAVAILABLE = /\b(?:isn't|is not|not|aren't|are not)\s+(?:set up|enabled|configured|available|activated|licensed|provisioned)\b|\bdisabled\b|\b(?:permission|access)s? denied\b|\binsufficient (?:permissions?|privileges?)\b|\b(?:don't|doesn't|do not|does not) have (?:the )?(?:required |necessary )?(?:permissions?|access)\b|\bforbidden\b|\bnot allowed\b/i;
 
 /** A step whose change was only in values known to vary on their own. */
@@ -980,6 +984,8 @@ function failureFindings(failures: Failure[], auto: AutoSummary | undefined): Ra
       ? undefined
       : unavailable
         ? `The server says this feature isn't available here: nothing to change in the call. Test ${tools.length === 1 ? 'it' : 'them'} on a deployment that has it, or leave ${tools.length === 1 ? 'it' : 'them'} out: ${leaveOut}.`
+        : argsCan && PRECONDITION.test(f.text)
+          ? `The server refused on a condition of its own, not on the values: read its words above, meet the condition on the server side (a flag, a setting or an acceptance) and rerun, or leave ${tools.length === 1 ? 'it' : 'them'} out: ${leaveOut}.`
         : noParams
           ? `${tools.length === 1 ? `${f.tool} takes` : 'These tools take'} no arguments, so nothing in the call can fix this: the error is the server's. Check it on the server side, or leave ${tools.length === 1 ? 'it' : 'them'} out: ${leaveOut}.`
           : auto?.withValues?.includes(f.tool)
