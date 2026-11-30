@@ -112,3 +112,25 @@ is wrong until shown otherwise.
   went up, down or behind a login, menus that changed (and, for the vendors, `toolmenu
   review` of last week's menu against this week's), findings that appeared or went away.
 
+
+## Every month
+
+`bench/scripts/monthly-report.py <YYYY-MM> <outdir>` turns a month of weekly runs into
+the "State of MCP" report: `state-of-mcp-<YYYY-MM>.md` (for AI readers),
+`state-of-mcp-<YYYY-MM>.html` (the page), `card.html` and `data.json` (every figure it
+uses). `node bench/scripts/monthly-card.mjs <outdir> <YYYY-MM>` renders the card to
+`state-of-mcp-<YYYY-MM>.png`, 1200x630 at 2x.
+
+- The window is the last week before the month and every week in it, so a menu change
+  counts across each step from one week to the next, and "changed at least once" is out
+  of the hosted servers that listed tools in every run of the window.
+- Vendor and Docker catalog releases, and the `toolmenu review` verdicts, come from each
+  week's `CHANGES.md`.
+- `--weeks DIR` reads the weekly results from another checkout (the data lives on
+  `bench/weekly`); `--notes notes.md` adds a short hand-written "What stood out". The
+  figures are computed; the reading of them isn't, so check every claim in the notes
+  against the data, as for `docs/FINDINGS.md`.
+- No server outside the vendor table is named. Most hosted servers are one person's.
+- Each month's report goes to `main` under `results/monthly/<YYYY-MM>/`, with its notes,
+  `data.json`, `trend.tsv` and that month's `CHANGES.md` files (`changes/<date>.md`).
+  The raw weekly runs stay on the `bench/weekly` branch.

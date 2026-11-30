@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>State of MCP card</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;background:#e7e4df;color:#141210;font-family:"Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif;
+  display:grid;grid-template-columns:600px 1fr;gap:48px;padding:56px 60px 48px;overflow:hidden}
+.k{color:#c8371e;font-weight:700;font-size:22px}
+h1{font-size:60px;line-height:1;letter-spacing:-.03em;font-weight:800;margin-top:14px}
+h1 em{font-style:normal;color:#c8371e}
+.sub{font-size:21px;line-height:1.35;margin-top:16px;color:#3d3933;max-width:30ch}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:2px solid #141210;margin-top:30px}
+.stats div{padding:12px 14px 0 0}
+.stats div+div{padding-left:14px;border-left:1px solid #cfc9c0}
+.stats b{display:block;font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.stats span{display:block;font-size:17px;line-height:1.3;margin-top:6px;color:#3d3933}
+.right{display:flex;flex-direction:column}
+.grid{display:grid;gap:2px;align-content:start;height:480px}
+.grid i{display:block;aspect-ratio:1;border-radius:2px;background:#cfc9c0}
+.grid i.c1{background:#f0a58f}.grid i.c2{background:#dd5d3d}.grid i.c3{background:#9f2412}
+.foot{margin-top:auto;display:flex;justify-content:space-between;font-size:18px;color:#3d3933}
+.foot b{color:#141210}
+</style></head>
+<body>
+  <div>
+    <div class="k">State of MCP, {{MONTH}}</div>
+    <h1><em>{{PCT}}</em> of hosted MCP menus changed this month</h1>
+    <div class="sub">{{CHANGED}} of {{ALL}} servers, {{WEEKS}} weekly runs. Checked by toolmenu, with no LLM involved.</div>
+    <div class="stats">
+      <div><b>{{FAILS}}</b><span>hosted servers the official SDK client rejects</span></div>
+      <div><b>{{OVER}}</b><span>list more than 128 tools, VS Code's limit</span></div>
+      <div><b>{{BREAKING}}</b><span>vendor menu changes rated breaking</span></div>
+    </div>
+  </div>
+  <div class="right">
+    <div class="grid">{{CELLS}}</div>
+    <div class="foot"><span>One square per server</span><b>niksa.me</b></div>
+  </div>
+<script>{
+const g=document.querySelector('.grid');const n=g.children.length;const W=g.clientWidth,H=g.clientHeight;
+let c=Math.ceil(Math.sqrt(n*W/H));while(Math.ceil(n/c)*(W/c)>H)c++;
+g.style.gridTemplateColumns='repeat('+c+',1fr)';
+}</script>
+</body></html>
