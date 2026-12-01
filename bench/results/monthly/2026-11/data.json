@@ -35,6 +35,13 @@
    83,
    74
   ],
+  "change_kinds": {
+   "same tools, definitions changed": 392,
+   "tools added, none removed": 173,
+   "a tool removed": 43
+  },
+  "removed_a_tool": 41,
+  "every_week_reshaped": 53,
   "tools_median": 7.0,
   "tools_p90": 28,
   "tools_max": 755,

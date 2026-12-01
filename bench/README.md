@@ -126,10 +126,15 @@ uses). `node bench/scripts/monthly-card.mjs <outdir> <YYYY-MM>` renders the card
   of the hosted servers that listed tools in every run of the window.
 - Vendor and Docker catalog releases, and the `toolmenu review` verdicts, come from each
   week's `CHANGES.md`.
+- The report answers four questions in order: how much tool menus change, how often the
+  changes break callers, where compatibility fails and why, and what that means for
+  people building on MCP. Each gets its finding in a sentence, then the evidence.
 - `--weeks DIR` reads the weekly results from another checkout (the data lives on
-  `bench/weekly`); `--notes notes.md` adds a short hand-written "What stood out". The
-  figures are computed; the reading of them isn't, so check every claim in the notes
-  against the data, as for `docs/FINDINGS.md`.
+  `bench/weekly`). `--notes notes.md` is the month's writing: a `title:` front-matter
+  line, then `## opening`, `## change`, `## breaking`, `## failures`, `## meaning` and
+  `## next`, each placed after the evidence it reads. The figures are computed; what they
+  mean isn't, so check every claim in the notes against the data, as for
+  `docs/FINDINGS.md`. An unknown part is an error.
 - No server outside the vendor table is named. Most hosted servers are one person's.
 - Each month's report goes to `main` under `results/monthly/<YYYY-MM>/`, with its notes,
   `data.json`, `trend.tsv` and that month's `CHANGES.md` files (`changes/<date>.md`).

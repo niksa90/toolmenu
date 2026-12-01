@@ -46,7 +46,7 @@ function weeks(dir) {
     const d = join(W, date);
     mkdirSync(join(d, 'http'), { recursive: true });
     mkdirSync(join(d, 'stdio'), { recursive: true });
-    const rows = Object.entries(hashes).map(([n, h]) => ({ url: `https://${n}.example/mcp`, name: n, mode: 'open', protocol: n === 'e' ? '2026-07-28' : '2025-11-25', tools: n === 'a' ? 200 : 4, tokens: n === 'a' ? 20000 : 400, menu_hash: h }));
+    const rows = Object.entries(hashes).map(([n, h]) => ({ url: `https://${n}.example/mcp`, name: n, mode: 'open', protocol: n === 'e' ? '2026-07-28' : '2025-11-25', tools: n === 'a' ? 200 : 4, tokens: n === 'a' ? 20000 : 400, menu_hash: h, tool_names: n === 'b' && date === '2026-11-08' ? 'x' : 'x,y' }));
     rows.push({ url: 'https://locked.example/mcp', name: 'locked', mode: 'oauth', tools: 0, tokens: 0, menu_hash: '' });
     writeFileSync(join(d, 'http', 'servers.tsv'), tsv(HTTP_COLS, rows));
     const last = date === '2026-11-08';
@@ -76,6 +76,9 @@ test('monthly report: the window starts the week before the month, and churn cou
   assert.equal(data.hosted.menus_all_month, 4, 'd was down one week, the OAuth server lists nothing');
   assert.deepEqual(data.hosted.churn, [2, 1, 1]);
   assert.equal(data.hosted.changed, 2);
+  assert.deepEqual(data.hosted.change_kinds, { 'same tools, definitions changed': 2, 'tools added, none removed': 0, 'a tool removed': 1 });
+  assert.equal(data.hosted.removed_a_tool, 1);
+  assert.equal(data.hosted.every_week_reshaped, 0, 'a changed every step, but only its definitions');
   assert.equal(data.hosted.over_vs_code, 1);
   assert.equal(data.hosted.over_10k_tokens, 1);
   assert.deepEqual(data.hosted.client_fail_causes, { 'missing 2026-07-28 fields': 1 });
@@ -95,18 +98,29 @@ test('monthly report: vendor and Docker verdicts come from CHANGES.md', () => {
 test('monthly report: stdio failures over the month, the headline, and every placeholder filled', () => {
   const { data, md, html, out } = run(tempDir());
   assert.deepEqual(data.stdio, { with_menu: 3, client_fail: 1, top_publisher: 1 });
-  assert.match(md, /\*\*50% of hosted MCP servers changed their tool list in November\.\*\*/);
+  assert.match(md, /^# 50% of hosted MCP servers changed their tool list in November$/m, 'no notes: the computed finding is the title');
   assert.ok(!html.includes('{{'), 'no placeholder left in the page');
   assert.ok(!readFileSync(join(out, 'card.html'), 'utf8').includes('{{'), 'no placeholder left in the card');
   const grid = html.match(/<div class="grid"[^>]*>(.*?)<\/div>/s)[1];
   assert.equal((grid.match(/<i class="c\d"><\/i>/g) || []).length, 4, 'one square per server');
-  assert.ok(!md.includes('What stood out'), 'no notes, no section');
+  assert.ok(!html.includes('class="take"'), 'no notes, no takes');
+  assert.match(md, /^## How much do MCP tool menus change\?\n\n\*\*50% of the panel changed its menu at least once over 2 weekly runs\. Most changes reworded what was there; about 1 in 3 removed a tool\.\*\*/m);
 });
 
-test('monthly report: notes are rendered, and escaped', () => {
+test('monthly report: the notes give the title and a take after each question, escaped', () => {
   const dir = tempDir();
-  writeFileSync(join(dir, 'notes.md'), '- **A gateway** fixed `ttlMs` <b>once</b>.\n');
+  writeFileSync(join(dir, 'notes.md'), '---\ntitle: Menus move\n---\n\n## opening\n\nServers are not static.\n\n## change\n\n- **A gateway** fixed `ttlMs` <b>once</b>.\n');
   const { md, html } = run(dir, ['--notes', join(dir, 'notes.md')]);
-  assert.match(md, /## What stood out\n\n- \*\*A gateway\*\*/);
-  assert.match(html, /<li><strong>A gateway<\/strong> fixed <code>ttlMs<\/code> &lt;b&gt;once&lt;\/b&gt;\.<\/li>/);
+  assert.match(md, /^# Menus move$/m);
+  assert.match(md, /Servers are not static\./);
+  assert.match(md, /removed a tool\.\*\*\n\n[^]*?\n- \*\*A gateway\*\* fixed `ttlMs`/, 'the take comes after its evidence');
+  assert.match(html, /<div class="take"><ul><li><strong>A gateway<\/strong> fixed <code>ttlMs<\/code> &lt;b&gt;once&lt;\/b&gt;\.<\/li><\/ul><\/div>/);
+});
+
+test('monthly report: an unknown part in the notes is an error, not a dropped paragraph', () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'notes.md'), '## chnage\n\nTypo.\n');
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/monthly-report.py'), '2026-11', join(dir, 'out'), '--weeks', weeks(dir), '--notes', join(dir, 'notes.md')], { encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /unknown part "## chnage"/);
 });

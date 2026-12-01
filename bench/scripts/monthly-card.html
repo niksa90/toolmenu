@@ -24,12 +24,12 @@ h1 em{font-style:normal;color:#c8371e}
 <body>
   <div>
     <div class="k">State of MCP, {{MONTH}}</div>
-    <h1><em>{{PCT}}</em> of hosted MCP menus changed this month</h1>
-    <div class="sub">{{CHANGED}} of {{ALL}} servers, {{WEEKS}} weekly runs. Checked by toolmenu, with no LLM involved.</div>
+    <h1><em>{{PCT}}</em> of hosted MCP servers changed their tools in a month</h1>
+    <div class="sub">{{CHANGED}} of {{ALL}} servers on a fixed panel, over {{WEEKS}} weekly runs. A menu captured once doesn't describe the server a month later.</div>
     <div class="stats">
+      <div><b>{{EVERY}}</b><span>changed their menu every week</span></div>
+      <div><b>{{BREAKING}} of {{REVIEWED}}</b><span>vendor menu changes would break a caller</span></div>
       <div><b>{{FAILS}}</b><span>hosted servers the official SDK client rejects</span></div>
-      <div><b>{{OVER}}</b><span>list more than 128 tools, VS Code's limit</span></div>
-      <div><b>{{BREAKING}}</b><span>vendor menu changes rated breaking</span></div>
     </div>
   </div>
   <div class="right">

@@ -6,21 +6,21 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>{{TITLE}}</title>
 <meta name="description" content="{{SUMMARY}}">
-<meta property="og:title" content="{{HEADLINE}}">
+<meta property="og:title" content="{{TITLE}}">
 <meta property="og:description" content="{{SUMMARY}}">
 <meta property="og:image" content="{{BASE}}.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="text/markdown" href="{{BASE}}.md">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a monthly report read by people who build MCP servers and clients
-   IDEA the graphics page of a financial paper's monthly market report, for an ecosystem
-   PICTURE every hosted server that stayed up all month as one square, shaded by how often its menu changed
-   COLOUR stone ground, black ink, brick red leading the marks, white panels; night #171513
+/* VOICE work: a monthly piece of research for people who build MCP servers and clients; it makes a point and backs it
+   IDEA the graphics page of a financial paper's monthly report: a question, the evidence, then what the writer makes of it
+   PICTURE every hosted server up all month as one square, shaded by how often its menu changed
+   COLOUR stone ground, black ink, brick red leading the marks and the writer's takes, white panels; night #171513
    TYPE Schibsted Grotesk throughout, weights doing the contrast
-   LAYOUT laptop: headline left, four figures right, the square field full width beneath; phone: headline, figures 2x2, field */
+   LAYOUT laptop: title and opening left, the lead figure right, the square field beneath; each question a band: finding, evidence in two columns, take; phone: one column in that order */
 :root{color-scheme:light dark;
 --bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#201d1a);--ink:light-dark(#141210,#efebe5);--muted:light-dark(#5f5a53,#a8a198);
 --rule:light-dark(#d2cdc5,#35302b);--brick:light-dark(#c8371e,#ff7b57);--track:light-dark(#efece7,#2a2622);--code:light-dark(#efece7,#2b2724);
@@ -30,152 +30,201 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
-.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band{padding-block:clamp(32px,4.5vw,64px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1180px;margin:0 auto}
 .panel{background:var(--panel)}
 a{color:var(--brick);text-underline-offset:3px}
 code{font:500 .86em/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
-h1{font-size:clamp(32px,4.6vw,52px);line-height:1.05;letter-spacing:-.02em;font-weight:800;margin:10px 0 16px;max-width:15em}
-h2{font-size:clamp(22px,2.4vw,28px);line-height:1.15;letter-spacing:-.015em;font-weight:700;margin:0 0 12px;max-width:30em}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.03;letter-spacing:-.025em;font-weight:800;margin:10px 0 22px;max-width:12em}
+h2{font-size:clamp(24px,2.8vw,32px);line-height:1.12;letter-spacing:-.018em;font-weight:800;margin:0}
 h3{font-size:16px;font-weight:700;margin:0 0 4px}
-p{margin:0 0 12px;max-width:68ch}
+p{margin:0 0 14px;max-width:68ch}
 .kick{font-weight:600;color:var(--brick);font-size:15px}
-.lede{color:var(--muted);font-size:17px;max-width:44em}
-.top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
-.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:2px solid var(--ink)}
-.fig1{padding:14px 12px 14px 0;border-bottom:1px solid var(--rule)}
-.fig1:nth-child(odd){border-right:1px solid var(--rule)}
-.fig1:nth-child(even){padding-left:14px}
-.fig1 b{display:block;font-size:clamp(30px,3.4vw,42px);line-height:1;font-weight:800;letter-spacing:-.02em}
-.fig1:first-child b{color:var(--brick)}
-.fig1 span{display:block;font-size:14px;line-height:1.35;margin-top:6px}
-.fig1 small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
-.field{margin-top:clamp(24px,3vw,40px)}
+.lead{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);align-items:start}
+.opening p{font-size:clamp(17px,1.5vw,19px);line-height:1.6}
+.opening p:first-child{font-weight:600}
+.hero{border-top:2px solid var(--ink);padding-top:14px;margin-top:clamp(0px,6vw,92px)}
+.hero b{display:block;font-size:clamp(72px,10vw,128px);line-height:.9;letter-spacing:-.04em;font-weight:800;color:var(--brick)}
+.hero>span{display:block;font-size:18px;line-height:1.35;margin-top:10px;max-width:22em}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:26px;border-top:1px solid var(--rule)}
+.fig1{padding:12px 10px 0 0}
+.fig1+.fig1{padding-left:12px;border-left:1px solid var(--rule)}
+.fig1 b{display:block;font-size:clamp(22px,2.4vw,28px);line-height:1.05;font-weight:800;letter-spacing:-.015em;white-space:nowrap}
+.fig1 span{display:block;font-size:13px;line-height:1.35;margin-top:6px;color:var(--muted)}
+.field{margin:clamp(28px,3.5vw,44px) 0 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9px,1fr));gap:2px}
 .grid i{display:block;aspect-ratio:1;border-radius:1.5px;background:var(--c0)}
 .grid i.c1,.key i.c1{background:var(--c1)}.grid i.c2,.key i.c2{background:var(--c2)}.grid i.c3,.key i.c3{background:var(--c3)}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:14px}
 .key span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 .key i{width:12px;height:12px;border-radius:2px;background:var(--c0);display:inline-block}
-.fnote{color:var(--muted);font-size:14px;margin-top:8px;max-width:none}
-.notes ul{padding-left:20px;margin:0;max-width:72ch;columns:2 380px;column-gap:48px}
-.notes li{margin:0 0 12px;break-inside:avoid}
-.notes p{max-width:72ch}
-.mults{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);margin-top:20px}
+.fnote{color:var(--muted);font-size:14px;margin-top:8px;max-width:72ch}
+.q{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;max-width:52em}
+.find{font-size:clamp(18px,1.7vw,21px);line-height:1.45;font-weight:500;margin:6px 0 0;max-width:46em}
+.ev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4.5vw,72px);margin-top:clamp(22px,3vw,34px);align-items:start}
+.ev.wide{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}
+.ev.meaning{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.ev.meaning .take{margin-top:0}
+.lbl{font-size:14px;font-weight:700;margin:0 0 2px;border-top:2px solid var(--ink);padding-top:10px}
+.take{margin-top:clamp(26px,3.4vw,40px);border-left:3px solid var(--brick);padding-left:clamp(16px,2vw,24px);max-width:46em}
+.take p,.take li{font-size:clamp(17px,1.45vw,18.5px);line-height:1.62;max-width:64ch}
+.take p:last-child{margin-bottom:0}
+.take ul{margin:0;padding-left:20px}
+.take li{margin:0 0 14px}
+.take li:last-child{margin-bottom:0}
+.next{border-left-color:var(--ink)}
+.mults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .mult{margin:0;border-top:2px solid var(--ink);padding-top:10px}
-.mult figcaption{font-size:14px;font-weight:600;min-height:2.7em;line-height:1.35}
+.mult figcaption{font-size:14px;font-weight:700;line-height:1.35;min-height:2.7em}
 .cols{display:flex;gap:6px;align-items:flex-end;margin-top:8px}
-.col{flex:1;display:flex;flex-direction:column;align-items:stretch;text-align:center}
+.col{flex:1;display:flex;flex-direction:column;text-align:center}
 .col b{font-size:14px;font-weight:700}
-.ct{height:110px;display:flex;align-items:flex-end;margin:4px 0 6px;border-bottom:1px solid var(--ink)}
+.ct{height:120px;display:flex;align-items:flex-end;margin:4px 0 6px;border-bottom:1px solid var(--ink)}
 .ct i{display:block;width:100%;background:var(--muted);border-radius:3px 3px 0 0;opacity:.55}
 .col:last-child .ct i{background:var(--brick);opacity:1}
 .cw{font-size:13px;color:var(--muted);white-space:nowrap}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,64px)}
-.bars{display:grid;gap:8px;margin:16px 0 12px}
-.bar{display:grid;grid-template-columns:minmax(6.5em,auto) minmax(0,1fr) 4.2em;gap:12px;align-items:center;font-size:15px}
+.bars{display:grid;gap:9px;margin:12px 0 10px}
+.bar{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr) 3.6em;gap:12px;align-items:center;font-size:15px}
 .bl{white-space:nowrap}
 .bt{height:14px;background:var(--track);border-radius:0 3px 3px 0;display:block;overflow:hidden}
 .bt i{display:block;height:100%;background:var(--muted);opacity:.55;border-radius:0 3px 3px 0}
 .bar.hi .bt i{background:var(--brick);opacity:1}
 .bar.hi .bl{font-weight:700}
 .bv{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(24px,4vw,64px);align-items:start}
-.scroll{overflow-x:auto;margin-top:16px}
+.stack{display:grid;gap:28px}
+.scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:15px}
-thead th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);padding:0 14px 8px 0;border-bottom:2px solid var(--ink)}
-td{padding:10px 14px 10px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
+thead th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);padding:12px 14px 8px 0;border-bottom:2px solid var(--ink);border-top:2px solid var(--ink)}
+td{padding:9px 14px 9px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
 td code{white-space:nowrap;overflow-wrap:normal}
-td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
-td.vb{display:flex;align-items:center;gap:10px;min-width:150px}
+td.n{white-space:nowrap}
+td.vb{display:flex;align-items:center;gap:10px;min-width:130px}
 td.vb .bt{flex:1;height:10px}td.vb .bt i{background:var(--brick);opacity:1}
-td.vb b{font-variant-numeric:tabular-nums;width:2ch;text-align:right}
-td.note{color:var(--muted);font-size:14px}
+td.vb b{width:2ch;text-align:right}
 .sub{display:block;font-size:13px;color:var(--muted);margin-top:2px}
-.cav{display:grid;grid-template-columns:repeat(auto-fit,minmax(11.5em,1fr));gap:20px 40px;margin-top:16px}
-.cav p{font-size:15px;color:var(--muted)}
-.cav div{border-top:1px solid var(--rule);padding-top:12px}
+.aside{background:var(--panel);padding:20px 22px;border-top:2px solid var(--ink)}
+.aside h3{font-size:18px;margin-bottom:6px}
+.cav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px;margin-top:18px}
+.cav div{border-top:2px solid var(--ink);padding-top:12px}
+.cav p{font-size:15px;color:var(--muted);margin:0}
+details{margin-top:28px;border-top:1px solid var(--rule);padding-top:14px}
+summary{cursor:pointer;font-weight:700;font-size:16px}
+details ul{margin:12px 0 0;padding-left:20px;columns:2 340px;column-gap:40px;color:var(--muted);font-size:15px}
+details li{margin:0 0 10px;break-inside:avoid}
 footer{font-size:14px;color:var(--muted)}
-footer p{max-width:none}
-@media(max-width:900px){.top,.side,.two{grid-template-columns:minmax(0,1fr)}.mults{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){table{font-size:13px}td,thead th{padding-right:8px}.grid{grid-template-columns:repeat(auto-fill,minmax(7px,1fr));gap:1.5px}.bar{grid-template-columns:minmax(5.5em,auto) minmax(0,1fr) 3.4em;font-size:14px}.ct{height:80px}.mults{grid-template-columns:minmax(0,1fr);gap:22px}.mult figcaption{min-height:0}td.vb{min-width:84px;gap:6px}td.n{white-space:normal}}
+footer p{max-width:none;margin:0}
+@media(max-width:900px){.lead,.ev,.ev.wide,.ev.meaning{grid-template-columns:minmax(0,1fr)}.hero{margin-top:0}.cav{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}td,thead th{padding-right:8px}td.n{white-space:normal}td.vb{min-width:84px;gap:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(7px,1fr));gap:1.5px}.bar{grid-template-columns:minmax(5.5em,auto) minmax(0,1fr) 3em;font-size:14px}.bl{white-space:normal;line-height:1.25}.ct{height:84px}.mults{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:minmax(0,1fr)}.fig1+.fig1{padding-left:0;border-left:0;border-top:1px solid var(--rule)}.fig1{padding-bottom:10px}}
 </style>
 </head>
 <body>
 <header class="band">
   <div class="wrap">
-    <div class="top">
+    <div class="kick">State of MCP, {{MONTH}}</div>
+    <div class="lead">
       <div>
-        <div class="kick">State of MCP, {{MONTH}}</div>
-        <h1>{{HEADLINE}}</h1>
-        <p class="lede">{{SUMMARY}}</p>
+        <h1>{{TITLE}}</h1>
+        <div class="opening">{{OPENING}}</div>
       </div>
-      <div class="figs">{{FIGURES}}</div>
+      <div class="hero">
+        <b>{{PCT}}</b>
+        <span>{{PCT_NOTE}}</span>
+        <div class="figs">{{FIGURES}}</div>
+      </div>
     </div>
-    <figure class="field" style="margin-inline:0;margin-bottom:0">
+    <figure class="field">
       <div class="grid" role="img" aria-label="{{GRID_NOTE}}">{{CELLS}}</div>
       <div class="key">{{LEGEND}}</div>
       <figcaption class="fnote">{{GRID_NOTE}}</figcaption>
     </figure>
   </div>
 </header>
-{{NOTES}}
+
 <section class="band panel">
   <div class="wrap">
-    <h2>{{TREND_HEAD}}</h2>
-    <p class="lede">The same measures every week. The latest week is in red.</p>
-    <div class="mults">{{MULTS}}</div>
+    <div class="q"><h2>{{Q1}}</h2><p class="find">{{Q1_FIND}}</p></div>
+    <div class="ev">
+      <div>
+        <p class="lbl">What the changes were</p>
+        {{KINDS}}
+        <p class="fnote">{{KINDS_NOTE}}</p>
+      </div>
+      <div>{{CHURN_MULT}}</div>
+    </div>
+    {{TAKE_CHANGE}}
   </div>
 </section>
-<section class="band">
-  <div class="wrap two">
-    <div>
-      <h2>{{SIZE_HEAD}}</h2>
-      <p class="lede">Open hosted servers by the tokens their tool definitions take in the prompt (estimate).</p>
-      {{SIZE_BARS}}
-      <p class="fnote">{{SIZE_NOTE}}</p>
-    </div>
-    <div>
-      <h2>{{PROTO_HEAD}}</h2>
-      <p class="lede">The protocol version each open server negotiated.</p>
-      {{PROTO_BARS}}
-      <p class="fnote">{{PROTO_NOTE}}</p>
-    </div>
-  </div>
-</section>
-<section class="band panel">
-  <div class="wrap side">
-    <div>
-      <h2>{{FAIL_HEAD}}</h2>
-      <p>{{FAIL_TEXT}}</p>
-    </div>
-    <div>
-      <p class="lede" style="margin-bottom:0">By cause, in the last run:</p>
-      {{FAIL_BARS}}
-    </div>
-  </div>
-</section>
+
 <section class="band">
   <div class="wrap">
-    <h2>{{VEND_HEAD}}</h2>
-    <p>{{VEND_TEXT}}</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Server</th><th>Release</th><th>Breaking changes</th></tr></thead>
-        <tbody>{{VEND_ROWS}}</tbody>
-      </table>
+    <div class="q"><h2>{{Q2}}</h2><p class="find">{{Q2_FIND}}</p></div>
+    <div class="ev wide">
+      <div>
+        <p class="lbl">Vendor menu changes, reviewed</p>
+        {{VERDICTS}}
+        <p class="fnote">{{VERDICT_NOTE}}</p>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Breaking change in</th><th>Release</th><th>Breaks</th></tr></thead>
+          <tbody>{{VEND_ROWS}}</tbody>
+        </table>
+      </div>
     </div>
+    {{TAKE_BREAKING}}
   </div>
 </section>
+
 <section class="band panel">
   <div class="wrap">
-    <h2>What this doesn't show</h2>
-    <div class="cav">{{CAVEATS}}</div>
+    <div class="q"><h2>{{Q3}}</h2><p class="find">{{Q3_FIND}}</p></div>
+    <div class="ev">
+      <div class="stack">
+        <div>
+          <p class="lbl">Why hosted servers fail, in the last run</p>
+          {{CAUSES}}
+        </div>
+        <div>
+          <p class="lbl">Protocol version negotiated by open servers</p>
+          {{PROTO}}
+          <p class="fnote">{{PROTO_NOTE}}</p>
+        </div>
+      </div>
+      <div class="mults">{{FAIL_MULTS}}</div>
+    </div>
+    {{TAKE_FAILURES}}
   </div>
 </section>
+
+<section class="band">
+  <div class="wrap">
+    <div class="q"><h2>{{Q4}}</h2></div>
+    <div class="ev meaning">
+      <div>{{TAKE_MEANING}}</div>
+      <aside class="aside">
+        <h3>Menus are also large</h3>
+        {{SIZE}}
+        <p class="fnote" style="margin:0">{{SIZE_NOTE}}</p>
+      </aside>
+    </div>
+    {{NEXT}}
+  </div>
+</section>
+
+<section class="band panel">
+  <div class="wrap">
+    <h2>Read the numbers with this in mind</h2>
+    <div class="cav">{{ESSENTIAL}}</div>
+    <details>
+      <summary>How the runs work</summary>
+      <ul>{{PROCEDURAL}}</ul>
+    </details>
+  </div>
+</section>
+
 <footer class="band">
   <div class="wrap">
-    <p>Made with <a href="https://niksa.me/toolmenu">toolmenu</a>, which checks MCP servers the way clients meet them, with no LLM involved. Every week's data is on the <a href="https://github.com/niksa90/toolmenu/tree/bench/weekly/bench/results/weekly">bench/weekly branch</a>. Markdown version: <a href="{{BASE}}.md">{{BASE}}.md</a>.</p>
+    <p>{{DATA_LINE}} Markdown version: <a href="{{BASE}}.md">{{BASE}}.md</a>. Made with <a href="https://niksa.me/toolmenu">toolmenu</a>.</p>
   </div>
 </footer>
 </body>
