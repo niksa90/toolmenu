@@ -148,9 +148,14 @@ for w in weeks:
         if f['severity'] == 'error' and f['rule'] in CLIENT_FAILS:
             stdio_fail.add(f['pkg'])
 scope = lambda p: p.split('/')[0] if p.startswith('@') else p.rsplit('@', 1)[0]
-by_pub = {}
+# A package can be checked in more than one release in a month: count packages, and keep
+# the release count beside it.
+package = lambda p: p.rsplit('@', 1)[0] if p.rfind('@') > 0 else p
+by_pub, by_pub_releases = {}, {}
 for p in stdio_fail:
-    by_pub[scope(p)] = by_pub.get(scope(p), 0) + 1
+    by_pub_releases[scope(p)] = by_pub_releases.get(scope(p), 0) + 1
+for name in {package(p) for p in stdio_fail}:
+    by_pub[scope(name)] = by_pub.get(scope(name), 0) + 1
 top_pub = max(by_pub.values()) if by_pub else 0
 # The publisher behind the most failures, week by week: a package is checked again only
 # after a new release, so each week is a different set of packages.
@@ -219,7 +224,9 @@ data = {
         'refresh': {'changes': sum(kinds.values()), 'kept_every_tool': sum(kinds.values()) - kinds['a tool removed'], 'removed_a_tool': kinds['a tool removed']},
     },
     'trend': series,
-    'stdio': {'with_menu': len(stdio_menu), 'client_fail': len(stdio_fail), 'top_publisher': top_pub, 'top_publisher_weeks': pub_weeks},
+    'stdio': {'with_menu': len({package(p) for p in stdio_menu}), 'with_menu_releases': len(stdio_menu),
+              'client_fail': len({package(p) for p in stdio_fail}), 'client_fail_releases': len(stdio_fail),
+              'top_publisher': top_pub, 'top_publisher_releases': by_pub_releases.get(top_scope, 0), 'top_publisher_weeks': pub_weeks},
     'vendors': {'releases': releases, 'menus_changed': menus_changed, 'breaking': breaking},
 }
 
@@ -270,10 +277,16 @@ REFRESH_TEXT = (f'{fmt(R["kept_every_tool"])} of the {fmt(R["changes"])} menu ch
                 'These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. '
                 f'The remaining {fmt(R["removed_a_tool"])} removed a tool. This is a measure of what a refreshed menu could expose to a model, '
                 'not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.') if R['changes'] else 'No menu changed this month.'
-REJECT_TEXT = (f'The {fails[-1] if fails else 0} hosted servers the official SDK client rejects are a separate category. The client refuses their results before a model can respond, '
+REJECT_TEXT = (f'The {fails[-1] if fails else 0} hosted servers the official SDK client rejects are a separate category, a failure of protocol compliance. The client refuses their results before a model can respond, '
                'so model capability isn\'t the variable there' + (f'; {fields_n} of them are the 2026-07-28 failures.' if fields_n else '.'))
-PUB_NOTE = (f'One publisher accounts for {top_pub} of the {fmt(data["stdio"]["client_fail"])} stdio servers that failed this month. '
-            'A package is checked again only after a new release, so each run is a different set of its packages.')
+SD = data['stdio']
+_rel = SD['top_publisher_releases']
+PUB_NOTE = (f'Across the month, {fmt(top_pub)} distinct packages from this publisher failed in a client, out of {fmt(SD["client_fail"])} stdio packages that failed in all. '
+            f'A package is checked again only after a new release, so each run is a different set of releases: the runs add up to {fmt(_rel)} failing releases'
+            + ('.' if _rel == top_pub else ', because one package failed in two.' if _rel - top_pub == 1 else ', because some packages failed in more than one.'))
+TERMS = ('Two kinds of breakage run through the rest of this report, and their numbers shouldn\'t be added together. '
+         'Backward compatibility is whether a client written against last week\'s menu still works with this week\'s; toolmenu review judges it for the vendors\' servers. '
+         'Protocol compliance is whether the official SDK client accepts what a server sends at all; it\'s the next section.')
 proto_rows = list(H['protocols'])
 newest = max((v for v, _ in proto_rows if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v)), default=None)
 title = story.get('title') or f'{pct}% of hosted MCP servers changed their tool list in {month_name.split()[0]}'
@@ -287,9 +300,9 @@ one_in = lambda part, whole: f'about 1 in {round(whole / part)}' if part else 'n
 Q = {
     'change': ('How much do MCP tool menus change?',
                f'{pct}% of the panel changed its menu at least once over {len(weeks)} weekly runs. Most changes reworded what was there; {one_in(removed_steps, n_changes)} removed a tool.'),
-    'breaking': ('How often do those changes break callers?',
+    'breaking': ('How often do those changes break backward compatibility?',
                  f'{bpct}% of the vendor menu changes toolmenu reviewed would break a client written against the week before: {n_breaking} of {n_reviewed}.'),
-    'failures': ('Where does compatibility fail, and why?',
+    'failures': ('Where does protocol compliance fail, and why?',
                  f'{fails[-1] if fails else 0} hosted servers send results the official SDK client rejects, and the count {fail_words} all month. '
                  + (f'{fields_n} of them leave out fields that 2026-07-28 requires.' if fields_n else '')),
     'meaning': ('What this means for people building on MCP', ''),
@@ -302,7 +315,7 @@ essential = [
 procedural = [
     'Hosted servers get read-only calls only, a few per server.',
     'Stdio and vendor servers have every tool called once, in containers with no network and dummy credentials. Tools that need a real account answer with an error, and those errors aren\'t counted against the server.',
-    f'Stdio servers are the registry\'s npm servers with a new release that week, up to 1,000 a week: {fmt(data["stdio"]["with_menu"])} this month.',
+    f'Stdio servers are the registry\'s npm servers with a new release that week, up to 1,000 a week: {fmt(data["stdio"]["with_menu"])} packages listed tools this month, in {fmt(data["stdio"]["with_menu_releases"])} releases.',
     '"Fails in a client" means the official MCP SDK client rejects what the server sends: a tool list off the schema, two tools with one name, a call result without resultType, or a result that breaks the tool\'s own outputSchema.',
     '"Breaking" is toolmenu review\'s verdict on a menu against the week before: a tool removed, a parameter newly required, a type narrowed. It doesn\'t make the release bad.',
     'Token counts are estimates. A server restarting or timing out that week is in the data, but none is named.',
@@ -324,7 +337,7 @@ L += [f'## {Q["change"][0]}', '', f'**{Q["change"][1]}**', '',
 if cuts:
     L += [f'The deepest cut: one server went from {fmt(cuts[0][0])} tools to {fmt(cuts[0][1])}' + (f', another from {fmt(cuts[1][0])} to {fmt(cuts[1][1])}' if len(cuts) > 1 else '') + '.', '']
 L += [story['change'], ''] if story.get('change') else []
-L += [f'## {Q["breaking"][0]}', '', f'**{Q["breaking"][1]}**', '',
+L += [f'## {Q["breaking"][0]}', '', f'**{Q["breaking"][1]}**', '', TERMS, '',
       f'Each week toolmenu installs the servers vendors publish, and the images in Docker\'s MCP catalog, at their latest release. A menu change is counted whenever a server\'s menu differs from the week before, new release or not, and `toolmenu review` checks it: {n_reviewed} menu changes this month. The same weeks brought {releases["vendors"]} vendor releases and {releases["docker"]} new catalog images, many of which left the menu as it was.', '']
 if breaking:
     L += [f'Each row is one breaking menu change. The last column counts the incompatibilities toolmenu review found in it: a removed tool, a newly required parameter or a narrowed type each count once ({sum(b["changes"] or 0 for b in breaking)} across the {n_breaking}).', '',
@@ -423,7 +436,7 @@ sub = {
     'KINDS_NOTE': e(f'{STEPS_LINE} Of the {churn[-1]} servers that changed every week, {every_reshaped} added or removed tools at least once.'),
     'CHURN_MULT': columns(H['step_changes'], f'Menu changes among the {fmt(H["menus_all_month"])}, each week'),
     'TAKE_CHANGE': take('change'),
-    'Q2': e(Q['breaking'][0]), 'Q2_FIND': e(Q['breaking'][1]),
+    'Q2': e(Q['breaking'][0]), 'Q2_FIND': e(Q['breaking'][1]), 'TERMS': e(TERMS),
     'VERDICTS': bars(verdicts, unit='menu changes', accent=(1,)),
     'VERDICT_NOTE': e(f'A menu change is counted whenever a vendor server\'s menu differs from the week before, new release or not: {n_reviewed} this month, each checked by toolmenu review. The same weeks brought {releases["vendors"]} vendor releases and {releases["docker"]} new Docker catalog images. On the hosted panel, where there\'s no release to review, {fmt(H["removed_a_tool"])} servers removed at least one tool.'),
     'VEND_ROWS': vend_rows, 'TAKE_BREAKING': take('breaking'),
@@ -440,6 +453,7 @@ sub = {
     'REFRESH_HEAD': e(REFRESH_HEAD), 'REFRESH_TEXT': e(REFRESH_TEXT), 'REJECT_TEXT': e(REJECT_TEXT),
     'REFRESH_KEPT': fmt(H['refresh']['kept_every_tool']), 'REFRESH_REMOVED': fmt(H['refresh']['removed_a_tool']), 'REJECTED': str(fails[-1] if fails else 0),
     'REFRESH_PCT': f'{100 * H["refresh"]["kept_every_tool"] / H["refresh"]["changes"]:.1f}%' if H['refresh']['changes'] else '–',
+    'REFRESH_ALL': fmt(H['refresh']['changes']),
     'SIZE': bars([(b['label'], b['servers']) for b in token_buckets], accent=(3, 4)),
     'SIZE_NOTE': e(f'Open hosted servers by the tokens their tool definitions take (estimate). {H["over_vs_code"]} list more than {VS_CODE_MAX_TOOLS} tools, VS Code\'s limit for a chat request; the largest lists {fmt(H["tools_max"])}.'),
     'NEXT': f'<div class="take next">{md_blocks(story["next"])}</div>' if story.get('next') else '',

@@ -222,9 +222,12 @@
   ]
  },
  "stdio": {
-  "with_menu": 3214,
-  "client_fail": 232,
-  "top_publisher": 219,
+  "with_menu": 3174,
+  "with_menu_releases": 3214,
+  "client_fail": 231,
+  "client_fail_releases": 232,
+  "top_publisher": 218,
+  "top_publisher_releases": 219,
   "top_publisher_weeks": [
    {
     "week": "2026-11-09",

@@ -108,7 +108,9 @@ td.vb b{width:2ch;text-align:right}
 .refresh h3{font-size:18px;margin-bottom:8px}
 .refresh p{font-size:16px}
 .rfig b{display:block;font-size:clamp(40px,5vw,56px);line-height:1;font-weight:800;letter-spacing:-.03em}
+.rfig b small{font-size:.5em;font-weight:700;letter-spacing:-.01em}
 .rfig span{display:block;font-size:14px;line-height:1.4;margin-top:8px;color:var(--muted)}
+.terms{margin:18px 0 0;font-size:15px;color:var(--muted);max-width:60em;padding-left:14px;border-left:3px solid var(--rule)}
 .aside{background:var(--panel);padding:20px 22px;border-top:2px solid var(--ink)}
 .aside h3{font-size:18px;margin-bottom:6px}
 .cav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px;margin-top:18px}
@@ -165,6 +167,7 @@ footer p{max-width:none;margin:0}
 <section class="band">
   <div class="wrap">
     <div class="q"><h2>{{Q2}}</h2><p class="find">{{Q2_FIND}}</p></div>
+    <p class="terms">{{TERMS}}</p>
     <div class="ev wide">
       <div>
         <p class="lbl">Vendor menu changes, reviewed</p>
@@ -216,7 +219,7 @@ footer p{max-width:none;margin:0}
   <div class="wrap">
     <div class="q"><h2>{{Q4}}</h2></div>
     <div class="refresh">
-      <div class="rfig"><b>{{REFRESH_PCT}}</b><span>of menu changes kept the existing tools available ({{REFRESH_KEPT}}); {{REFRESH_REMOVED}} removed one. Kept isn't the same as compatible.</span></div>
+      <div class="rfig"><b>{{REFRESH_KEPT}} <small>of {{REFRESH_ALL}}</small></b><span>menu changes kept the existing tools available ({{REFRESH_PCT}}); {{REFRESH_REMOVED}} removed one. Kept isn't the same as compatible.</span></div>
       <div>
         <h3>{{REFRESH_HEAD}}</h3>
         <p>{{REFRESH_TEXT}}</p>

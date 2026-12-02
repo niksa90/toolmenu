@@ -1,7 +1,7 @@
 ---
 title: "MCP tool menus don't hold still"
 date: 2026-11-29
-summary: "4 weekly runs against 2,109 hosted MCP servers, 3,214 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller."
+summary: "4 weekly runs against 2,109 hosted MCP servers, 3,174 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller."
 ---
 
 # MCP tool menus don't hold still
@@ -47,9 +47,11 @@ More than a third of the servers in this panel changed their available tools dur
 
 The 74 servers that changed every week are worth a closer look: 53 of them added or removed tools at least once in the month. They are being built in public, and their tool menu is effectively their changelog.
 
-## How often do those changes break callers?
+## How often do those changes break backward compatibility?
 
 **16% of the vendor menu changes toolmenu reviewed would break a client written against the week before: 12 of 76.**
+
+Two kinds of breakage run through the rest of this report, and their numbers shouldn't be added together. Backward compatibility is whether a client written against last week's menu still works with this week's; toolmenu review judges it for the vendors' servers. Protocol compliance is whether the official SDK client accepts what a server sends at all; it's the next section.
 
 Each week toolmenu installs the servers vendors publish, and the images in Docker's MCP catalog, at their latest release. A menu change is counted whenever a server's menu differs from the week before, new release or not, and `toolmenu review` checks it: 76 menu changes this month. The same weeks brought 77 vendor releases and 9 new catalog images, many of which left the menu as it was.
 
@@ -76,7 +78,7 @@ For the servers vendors publish, toolmenu can say more than "it changed". Each w
 
 The version numbers gave little warning. Six of the twelve breaking changes shipped in releases at 1.0 or later that only raised the minor or patch number, the kind of upgrade a `^` range or an unpinned `npx` pulls in without asking. In these releases, semver didn't reliably signal whether a tool menu had changed in a breaking way.
 
-## Where does compatibility fail, and why?
+## Where does protocol compliance fail, and why?
 
 **27 hosted servers send results the official SDK client rejects, and the count held at 26 to 28 all month. 23 of them leave out fields that 2026-07-28 requires.**
 
@@ -91,7 +93,7 @@ Why the 27 hosted servers fail, in the last run. Each server is counted once, un
 | breaks its own outputSchema | 2 |
 | list off the schema | 2 |
 
-One publisher accounts for 219 of the 232 stdio servers that failed this month. A package is checked again only after a new release, so each run is a different set of its packages.
+Across the month, 218 distinct packages from this publisher failed in a client, out of 231 stdio packages that failed in all. A package is checked again only after a new release, so each run is a different set of releases: the runs add up to 219 failing releases, because one package failed in two.
 
 | Run | Its packages checked | Failing in a client | Protocol negotiated |
 |---|---|---|---|
@@ -120,7 +122,7 @@ These servers look partway through a migration to the new version. The stdio sid
 
 565 of the 608 menu changes (92.9%) kept the existing tools available. That doesn't make them harmless: a tool can stay on the menu while its definition changes in a breaking way, with a parameter newly required or a type narrowed. These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. The remaining 43 removed a tool. This is a measure of what a refreshed menu could expose to a model, not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.
 
-The 27 hosted servers the official SDK client rejects are a separate category. The client refuses their results before a model can respond, so model capability isn't the variable there; 23 of them are the 2026-07-28 failures.
+The 27 hosted servers the official SDK client rejects are a separate category, a failure of protocol compliance. The client refuses their results before a model can respond, so model capability isn't the variable there; 23 of them are the 2026-07-28 failures.
 
 The common thread is that an MCP server's tool menu behaves like a live API, not a fixed manifest. Client tooling doesn't always account for that churn.
 
@@ -144,7 +146,7 @@ The same panel runs again in December. Two questions I most want answered. First
 
 - Hosted servers get read-only calls only, a few per server.
 - Stdio and vendor servers have every tool called once, in containers with no network and dummy credentials. Tools that need a real account answer with an error, and those errors aren't counted against the server.
-- Stdio servers are the registry's npm servers with a new release that week, up to 1,000 a week: 3,214 this month.
+- Stdio servers are the registry's npm servers with a new release that week, up to 1,000 a week: 3,174 packages listed tools this month, in 3,214 releases.
 - "Fails in a client" means the official MCP SDK client rejects what the server sends: a tool list off the schema, two tools with one name, a call result without resultType, or a result that breaks the tool's own outputSchema.
 - "Breaking" is toolmenu review's verdict on a menu against the week before: a tool removed, a parameter newly required, a type narrowed. It doesn't make the release bad.
 - Token counts are estimates. A server restarting or timing out that week is in the data, but none is named.

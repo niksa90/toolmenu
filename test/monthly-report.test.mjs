@@ -98,7 +98,8 @@ test('monthly report: vendor and Docker verdicts come from CHANGES.md', () => {
 test('monthly report: stdio failures over the month, the headline, and every placeholder filled', () => {
   const { data, md, html, out } = run(tempDir());
   assert.deepEqual(data.stdio, {
-    with_menu: 3, client_fail: 1, top_publisher: 1,
+    with_menu: 2, with_menu_releases: 3, client_fail: 1, client_fail_releases: 1,
+    top_publisher: 1, top_publisher_releases: 1,
     top_publisher_weeks: [
       { week: '2026-11-01', checked: 1, failing: 1, protocol: 'none' },
       { week: '2026-11-08', checked: 1, failing: 0, protocol: 'none' },
@@ -111,7 +112,7 @@ test('monthly report: stdio failures over the month, the headline, and every pla
   assert.deepEqual(data.hosted.refresh, { changes: 3, kept_every_tool: 2, removed_a_tool: 1 });
   assert.match(md, /### What a refreshed menu could change\n\n2 of the 3 menu changes \(66\.7%\) kept the existing tools available\. That doesn't make them harmless/);
   assert.match(md, /not of how successfully a model would adapt/);
-  assert.match(md, /The 1 hosted servers the official SDK client rejects are a separate category\./);
+  assert.match(md, /The 1 hosted servers the official SDK client rejects are a separate category, a failure of protocol compliance\./);
   assert.match(md, /^# 50% of hosted MCP servers changed their tool list in November$/m, 'no notes: the computed finding is the title');
   assert.ok(!html.includes('{{'), 'no placeholder left in the page');
   assert.ok(!readFileSync(join(out, 'card.html'), 'utf8').includes('{{'), 'no placeholder left in the card');

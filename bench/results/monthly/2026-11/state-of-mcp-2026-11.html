@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>MCP tool menus don&#x27;t hold still</title>
-<meta name="description" content="4 weekly runs against 2,109 hosted MCP servers, 3,214 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller.">
+<meta name="description" content="4 weekly runs against 2,109 hosted MCP servers, 3,174 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller.">
 <meta property="og:title" content="MCP tool menus don&#x27;t hold still">
-<meta property="og:description" content="4 weekly runs against 2,109 hosted MCP servers, 3,214 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller.">
+<meta property="og:description" content="4 weekly runs against 2,109 hosted MCP servers, 3,174 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller.">
 <meta property="og:image" content="state-of-mcp-2026-11.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="text/markdown" href="state-of-mcp-2026-11.md">
@@ -108,7 +108,9 @@ td.vb b{width:2ch;text-align:right}
 .refresh h3{font-size:18px;margin-bottom:8px}
 .refresh p{font-size:16px}
 .rfig b{display:block;font-size:clamp(40px,5vw,56px);line-height:1;font-weight:800;letter-spacing:-.03em}
+.rfig b small{font-size:.5em;font-weight:700;letter-spacing:-.01em}
 .rfig span{display:block;font-size:14px;line-height:1.4;margin-top:8px;color:var(--muted)}
+.terms{margin:18px 0 0;font-size:15px;color:var(--muted);max-width:60em;padding-left:14px;border-left:3px solid var(--rule)}
 .aside{background:var(--panel);padding:20px 22px;border-top:2px solid var(--ink)}
 .aside h3{font-size:18px;margin-bottom:6px}
 .cav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px;margin-top:18px}
@@ -167,7 +169,8 @@ footer p{max-width:none;margin:0}
 
 <section class="band">
   <div class="wrap">
-    <div class="q"><h2>How often do those changes break callers?</h2><p class="find">16% of the vendor menu changes toolmenu reviewed would break a client written against the week before: 12 of 76.</p></div>
+    <div class="q"><h2>How often do those changes break backward compatibility?</h2><p class="find">16% of the vendor menu changes toolmenu reviewed would break a client written against the week before: 12 of 76.</p></div>
+    <p class="terms">Two kinds of breakage run through the rest of this report, and their numbers shouldn&#x27;t be added together. Backward compatibility is whether a client written against last week&#x27;s menu still works with this week&#x27;s; toolmenu review judges it for the vendors&#x27; servers. Protocol compliance is whether the official SDK client accepts what a server sends at all; it&#x27;s the next section.</p>
     <div class="ev wide">
       <div>
         <p class="lbl">Vendor menu changes, reviewed</p>
@@ -189,7 +192,7 @@ footer p{max-width:none;margin:0}
 
 <section class="band panel">
   <div class="wrap">
-    <div class="q"><h2>Where does compatibility fail, and why?</h2><p class="find">27 hosted servers send results the official SDK client rejects, and the count held at 26 to 28 all month. 23 of them leave out fields that 2026-07-28 requires.</p></div>
+    <div class="q"><h2>Where does protocol compliance fail, and why?</h2><p class="find">27 hosted servers send results the official SDK client rejects, and the count held at 26 to 28 all month. 23 of them leave out fields that 2026-07-28 requires.</p></div>
     <div class="ev">
       <div class="stack">
         <div>
@@ -209,7 +212,7 @@ footer p{max-width:none;margin:0}
           <thead><tr><th>Run</th><th>Checked</th><th>Failing</th><th>Protocol</th></tr></thead>
           <tbody><tr><td class="n">9 Nov</td><td class="n">242</td><td class="n"><b>4</b></td><td class="n">2025-03-26</td></tr><tr><td class="n">15 Nov</td><td class="n">114</td><td class="n"><b>114</b></td><td class="n">2026-07-28</td></tr><tr><td class="n">22 Nov</td><td class="n">101</td><td class="n"><b>101</b></td><td class="n">2026-07-28</td></tr><tr><td class="n">29 Nov</td><td class="n">99</td><td class="n"><b>0</b></td><td class="n">2026-07-28</td></tr></tbody>
         </table></div>
-        <p class="fnote">One publisher accounts for 219 of the 232 stdio servers that failed this month. A package is checked again only after a new release, so each run is a different set of its packages.</p>
+        <p class="fnote">Across the month, 218 distinct packages from this publisher failed in a client, out of 231 stdio packages that failed in all. A package is checked again only after a new release, so each run is a different set of releases: the runs add up to 219 failing releases, because one package failed in two.</p>
       </div>
     </div>
     <div class="take"><p>Hard failures are much rarer than change, and they cluster. Most hosted servers that the official client rejects fail the same way: they announce the newest protocol version, 2026-07-28, and then send results shaped like the version before it. The client takes the announcement at its word and refuses the answer.</p>
@@ -221,11 +224,11 @@ footer p{max-width:none;margin:0}
   <div class="wrap">
     <div class="q"><h2>What this means for people building on MCP</h2></div>
     <div class="refresh">
-      <div class="rfig"><b>92.9%</b><span>of menu changes kept the existing tools available (565); 43 removed one. Kept isn't the same as compatible.</span></div>
+      <div class="rfig"><b>565 <small>of 608</small></b><span>menu changes kept the existing tools available (92.9%); 43 removed one. Kept isn't the same as compatible.</span></div>
       <div>
         <h3>What a refreshed menu could change</h3>
         <p>565 of the 608 menu changes (92.9%) kept the existing tools available. That doesn&#x27;t make them harmless: a tool can stay on the menu while its definition changes in a breaking way, with a parameter newly required or a type narrowed. These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. The remaining 43 removed a tool. This is a measure of what a refreshed menu could expose to a model, not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.</p>
-        <p class="fnote" style="margin:0">The 27 hosted servers the official SDK client rejects are a separate category. The client refuses their results before a model can respond, so model capability isn&#x27;t the variable there; 23 of them are the 2026-07-28 failures.</p>
+        <p class="fnote" style="margin:0">The 27 hosted servers the official SDK client rejects are a separate category, a failure of protocol compliance. The client refuses their results before a model can respond, so model capability isn&#x27;t the variable there; 23 of them are the 2026-07-28 failures.</p>
       </div>
     </div>
     <div class="ev meaning">
@@ -247,7 +250,7 @@ footer p{max-width:none;margin:0}
     <div class="cav"><div><h3>A panel, not a census</h3><p>The hosted panel is the same 2,109 servers every week: vendor endpoints plus a fixed random sample of the MCP registry. The patterns describe that panel, which is a sample of MCP, not all of it.</p></div><div><h3>What an anonymous client sees</h3><p>Tool menus are measured on servers that answer without a login. The 728 behind OAuth only have their auth discovery checked, so their menus aren&#x27;t in these numbers.</p></div><div><h3>4 weeks, and a moving instrument</h3><p>Each week ran the newest toolmenu (0.28.0 to 0.30.2), and rules change between releases. A failure that appears or goes away can be toolmenu&#x27;s doing; the ones discussed here were checked against the raw output.</p></div></div>
     <details>
       <summary>How the runs work</summary>
-      <ul><li>Hosted servers get read-only calls only, a few per server.</li><li>Stdio and vendor servers have every tool called once, in containers with no network and dummy credentials. Tools that need a real account answer with an error, and those errors aren't counted against the server.</li><li>Stdio servers are the registry's npm servers with a new release that week, up to 1,000 a week: 3,214 this month.</li><li>"Fails in a client" means the official MCP SDK client rejects what the server sends: a tool list off the schema, two tools with one name, a call result without resultType, or a result that breaks the tool's own outputSchema.</li><li>"Breaking" is toolmenu review's verdict on a menu against the week before: a tool removed, a parameter newly required, a type narrowed. It doesn't make the release bad.</li><li>Token counts are estimates. A server restarting or timing out that week is in the data, but none is named.</li></ul>
+      <ul><li>Hosted servers get read-only calls only, a few per server.</li><li>Stdio and vendor servers have every tool called once, in containers with no network and dummy credentials. Tools that need a real account answer with an error, and those errors aren't counted against the server.</li><li>Stdio servers are the registry's npm servers with a new release that week, up to 1,000 a week: 3,174 packages listed tools this month, in 3,214 releases.</li><li>"Fails in a client" means the official MCP SDK client rejects what the server sends: a tool list off the schema, two tools with one name, a call result without resultType, or a result that breaks the tool's own outputSchema.</li><li>"Breaking" is toolmenu review's verdict on a menu against the week before: a tool removed, a parameter newly required, a type narrowed. It doesn't make the release bad.</li><li>Token counts are estimates. A server restarting or timing out that week is in the data, but none is named.</li></ul>
     </details>
   </div>
 </section>
