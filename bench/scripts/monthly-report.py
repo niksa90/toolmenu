@@ -222,6 +222,7 @@ fails = [p['value'] for p in series['hosted_client_fails'] if p['value'] is not 
 open_ = [p['value'] for p in series['hosted_open'] if p['value'] is not None]
 n_breaking = len(breaking)
 n_reviewed = menus_changed['vendors'] + menus_changed['docker']
+bpct = round(100 * n_breaking / n_reviewed) if n_reviewed else 0
 n_releases = releases['vendors'] + releases['docker']
 n_changes = sum(kinds.values())
 removed_steps = kinds['a tool removed']
@@ -233,7 +234,7 @@ newest = max((v for v, _ in proto_rows if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v))
 title = story.get('title') or f'{pct}% of hosted MCP servers changed their tool list in {month_name.split()[0]}'
 summary = (f'{len(weeks)} weekly runs against {fmt(H["panel"])} hosted MCP servers, {fmt(data["stdio"]["with_menu"])} stdio servers '
            f'and the servers vendors publish. {pct}% of the hosted panel changed its tool menu at least once; '
-           f'{n_breaking} of {n_reviewed} reviewed vendor menu changes would break a caller.')
+           f'{bpct}% of reviewed vendor menu changes ({n_breaking} of {n_reviewed}) would break a caller.')
 one_in = lambda part, whole: f'about 1 in {round(whole / part)}' if part else 'none'
 
 # Each question: a heading, the finding in a sentence, then the evidence. The essential
@@ -242,7 +243,7 @@ Q = {
     'change': ('How much do MCP tool menus change?',
                f'{pct}% of the panel changed its menu at least once over {len(weeks)} weekly runs. Most changes reworded what was there; {one_in(removed_steps, n_changes)} removed a tool.'),
     'breaking': ('How often do those changes break callers?',
-                 f'Of {n_reviewed} vendor menu changes reviewed against the week before, {n_breaking} would break a client written against the old menu.'),
+                 f'{bpct}% of the vendor menu changes toolmenu reviewed would break a client written against the week before: {n_breaking} of {n_reviewed}.'),
     'failures': ('Where does compatibility fail, and why?',
                  f'{fails[-1] if fails else 0} hosted servers send results the official SDK client rejects, and the count {fail_words} all month. '
                  + (f'{cause_rows[0][1]} of them fail for the same reason: {cause_rows[0][0]}.' if cause_rows else '')),
@@ -269,7 +270,7 @@ DATA_LINE = ('Every week\'s run, with menus, findings and a CHANGES.md against t
 L = ['---', f'title: "{title}"', f'date: {last}', f'summary: "{summary}"', '---', '', f'# {title}', '', f'*State of MCP, {month_name}*', '']
 L += [story.get('opening', summary), '',
       f'- **{pct}%** of the {fmt(H["menus_all_month"])} hosted servers that listed tools in every run changed their menu at least once; {churn[-1]} changed it every week.',
-      f'- **{n_breaking} of {n_reviewed}** vendor menu changes would break a caller written against the week before.',
+      f'- **{bpct}%** of reviewed vendor menu changes ({n_breaking} of {n_reviewed}) would break a caller written against the week before.',
       f'- **{fails[-1] if fails else 0}** hosted servers send results the official SDK client rejects.', '']
 L += [f'## {Q["change"][0]}', '', f'**{Q["change"][1]}**', '',
       f'Of the {fmt(H["menus_all_month"])} hosted servers that listed tools in every run from {day(window[0])} to {day(last)}, by how many of the {len(steps)} week-to-week steps changed the menu:', '',
@@ -279,7 +280,7 @@ if cuts:
     L += [f'The deepest cut: one server went from {fmt(cuts[0][0])} tools to {fmt(cuts[0][1])}' + (f', another from {fmt(cuts[1][0])} to {fmt(cuts[1][1])}' if len(cuts) > 1 else '') + '.', '']
 L += [story['change'], ''] if story.get('change') else []
 L += [f'## {Q["breaking"][0]}', '', f'**{Q["breaking"][1]}**', '',
-      f'Each week toolmenu installs the servers vendors publish at their latest release ({releases["vendors"]} releases and {releases["docker"]} new Docker catalog images this month), and `toolmenu review` compares the menu with the week before.', '']
+      f'Each week toolmenu installs the servers vendors publish, and the images in Docker\'s MCP catalog, at their latest release. A menu change is counted whenever a server\'s menu differs from the week before, new release or not, and `toolmenu review` checks it: {n_reviewed} menu changes this month. The same weeks brought {releases["vendors"]} vendor releases and {releases["docker"]} new catalog images, many of which left the menu as it was.', '']
 if breaking:
     L += ['| Server | Release | Breaking changes |', '|---|---|---|'] + [f'| `{b["server"]}` | {b["release"]} | {b["changes"] or "?"}{" (removed `" + b["removed"] + "`)" if b["removed"] else ""} |' for b in breaking] + ['']
 L += [f'On the hosted panel, where there\'s no release to review, {fmt(H["removed_a_tool"])} servers removed at least one tool during the month.', '']
@@ -336,8 +337,8 @@ def md_blocks(text):
 def bars(rows, unit='servers', accent=()):
     top = max((n for _, n in rows), default=1) or 1
     return '<div class="bars">' + ''.join(
-        f'<div class="bar{" hi" if i in accent else ""}" title="{e(lab)}: {fmt(n)} {unit}"><span class="bl">{e(lab)}</span>'
-        f'<span class="bt"><i style="width:{max(n / top * 100, .6):.1f}%"></i></span><span class="bv">{fmt(n)}</span></div>'
+        f'<div class="bar{" hi" if i in accent else ""}"><span class="bl">{e(lab)}</span>'
+        f'<span class="bt" title="{e(lab)}: {fmt(n)} {unit}"><i style="width:{max(n / top * 100, .6):.1f}%"></i></span><span class="bv">{fmt(n)}</span></div>'
         for i, (lab, n) in enumerate(rows)) + '</div>'
 
 
@@ -363,10 +364,10 @@ sub = {
     'TITLE': e(title), 'SUMMARY': e(summary), 'MONTH': e(month_name), 'BASE': base,
     'OPENING': md_blocks(story['opening']) if story.get('opening') else f'<p>{e(summary)}</p>',
     'PCT': f'{pct}%', 'PCT_NOTE': e(f'of the {fmt(H["menus_all_month"])} hosted servers up in every run changed their tool menu at least once'),
-    'FIGURES': ''.join(f'<div class="fig1"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in [
-        (fmt(churn[-1]), 'changed it every week'),
-        (f'{n_breaking} of {n_reviewed}', 'vendor menu changes would break a caller'),
-        (str(fails[-1] if fails else 0), 'hosted servers the official SDK client rejects')]),
+    'FIGURES': ''.join(f'<div class="fig1"><b>{e(a)}</b><span>{e(b)}</span><small>{e(c)}</small></div>' for a, b, c in [
+        (fmt(churn[-1]), 'changed their menu every week', f'{H["every_week_reshaped"]} of them added or removed tools'),
+        (f'{bpct}%', 'of reviewed vendor menu changes were breaking', f'{n_breaking} of {n_reviewed} menu changes'),
+        (str(fails[-1] if fails else 0), 'hosted servers the official SDK client rejects', f'{cause_rows[0][1]} for one reason' if cause_rows else '')]),
     'CELLS': cells, 'LEGEND': legend,
     'GRID_NOTE': e(f'One square per hosted server that listed tools in every run from {day(window[0])} to {day(last)}, shaded by how many of the {len(steps)} week-to-week steps changed its menu.'),
     'Q1': e(Q['change'][0]), 'Q1_FIND': e(Q['change'][1]),
@@ -376,7 +377,7 @@ sub = {
     'TAKE_CHANGE': take('change'),
     'Q2': e(Q['breaking'][0]), 'Q2_FIND': e(Q['breaking'][1]),
     'VERDICTS': bars(verdicts, unit='menu changes', accent=(1,)),
-    'VERDICT_NOTE': e(f'{releases["vendors"]} vendor releases and {releases["docker"]} new Docker catalog images, each compared by toolmenu review with the menu a week earlier. On the hosted panel, where there\'s no release to review, {fmt(H["removed_a_tool"])} servers removed at least one tool.'),
+    'VERDICT_NOTE': e(f'A menu change is counted whenever a vendor server\'s menu differs from the week before, new release or not: {n_reviewed} this month, each checked by toolmenu review. The same weeks brought {releases["vendors"]} vendor releases and {releases["docker"]} new Docker catalog images. On the hosted panel, where there\'s no release to review, {fmt(H["removed_a_tool"])} servers removed at least one tool.'),
     'VEND_ROWS': vend_rows, 'TAKE_BREAKING': take('breaking'),
     'Q3': e(Q['failures'][0]), 'Q3_FIND': e(Q['failures'][1]),
     'CAUSES': bars(cause_rows, accent=(0,)),
@@ -396,7 +397,7 @@ page = open(os.path.join(HERE, 'monthly-report.html')).read()
 card = open(os.path.join(HERE, 'monthly-card.html')).read()
 card_sub = {'MONTH': e(month_name), 'WEEKS': str(len(weeks)), 'CELLS': cells, 'PCT': f'{pct}%', 'CHANGED': fmt(H['changed']),
             'ALL': fmt(H['menus_all_month']), 'FAILS': str(fails[-1] if fails else 0), 'EVERY': fmt(churn[-1]),
-            'BREAKING': str(n_breaking), 'REVIEWED': str(n_reviewed)}
+            'BREAKING': str(n_breaking), 'REVIEWED': str(n_reviewed), 'BPCT': f'{bpct}%'}
 for k, v in sub.items():
     page = page.replace('{{' + k + '}}', v)
 for k, v in card_sub.items():

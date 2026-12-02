@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>MCP tool menus don&#x27;t hold still</title>
-<meta name="description" content="4 weekly runs against 2,109 hosted MCP servers, 3,214 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 12 of 76 reviewed vendor menu changes would break a caller.">
+<meta name="description" content="4 weekly runs against 2,109 hosted MCP servers, 3,214 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller.">
 <meta property="og:title" content="MCP tool menus don&#x27;t hold still">
-<meta property="og:description" content="4 weekly runs against 2,109 hosted MCP servers, 3,214 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 12 of 76 reviewed vendor menu changes would break a caller.">
+<meta property="og:description" content="4 weekly runs against 2,109 hosted MCP servers, 3,214 stdio servers and the servers vendors publish. 36% of the hosted panel changed its tool menu at least once; 16% of reviewed vendor menu changes (12 of 76) would break a caller.">
 <meta property="og:image" content="state-of-mcp-2026-11.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="text/markdown" href="state-of-mcp-2026-11.md">
@@ -44,13 +44,14 @@ p{margin:0 0 14px;max-width:68ch}
 .opening p{font-size:clamp(17px,1.5vw,19px);line-height:1.6}
 .opening p:first-child{font-weight:600}
 .hero{border-top:2px solid var(--ink);padding-top:14px;margin-top:clamp(0px,6vw,92px)}
-.hero b{display:block;font-size:clamp(72px,10vw,128px);line-height:.9;letter-spacing:-.04em;font-weight:800;color:var(--brick)}
+.hero>b{display:block;font-size:clamp(72px,10vw,128px);line-height:.9;letter-spacing:-.04em;font-weight:800;color:var(--brick)}
 .hero>span{display:block;font-size:18px;line-height:1.35;margin-top:10px;max-width:22em}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:26px;border-top:1px solid var(--rule)}
 .fig1{padding:12px 10px 0 0}
 .fig1+.fig1{padding-left:12px;border-left:1px solid var(--rule)}
 .fig1 b{display:block;font-size:clamp(22px,2.4vw,28px);line-height:1.05;font-weight:800;letter-spacing:-.015em;white-space:nowrap}
-.fig1 span{display:block;font-size:13px;line-height:1.35;margin-top:6px;color:var(--muted)}
+.fig1 span{display:block;font-size:13px;line-height:1.35;margin-top:6px}
+.fig1 small{display:block;font-size:13px;line-height:1.35;margin-top:2px;color:var(--muted)}
 .field{margin:clamp(28px,3.5vw,44px) 0 0}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9px,1fr));gap:2px}
 .grid i{display:block;aspect-ratio:1;border-radius:1.5px;background:var(--c0)}
@@ -83,8 +84,8 @@ p{margin:0 0 14px;max-width:68ch}
 .ct i{display:block;width:100%;background:var(--muted);border-radius:3px 3px 0 0;opacity:.55}
 .col:last-child .ct i{background:var(--brick);opacity:1}
 .cw{font-size:13px;color:var(--muted);white-space:nowrap}
-.bars{display:grid;gap:9px;margin:12px 0 10px}
-.bar{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr) 3.6em;gap:12px;align-items:center;font-size:15px}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) 3.6em;gap:9px 12px;align-items:center;margin:12px 0 10px;font-size:15px}
+.bar{display:contents}
 .bl{white-space:nowrap}
 .bt{height:14px;background:var(--track);border-radius:0 3px 3px 0;display:block;overflow:hidden}
 .bt i{display:block;height:100%;background:var(--muted);opacity:.55;border-radius:0 3px 3px 0}
@@ -114,7 +115,7 @@ details li{margin:0 0 10px;break-inside:avoid}
 footer{font-size:14px;color:var(--muted)}
 footer p{max-width:none;margin:0}
 @media(max-width:900px){.lead,.ev,.ev.wide,.ev.meaning{grid-template-columns:minmax(0,1fr)}.hero{margin-top:0}.cav{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13px}td,thead th{padding-right:8px}td.n{white-space:normal}td.vb{min-width:84px;gap:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(7px,1fr));gap:1.5px}.bar{grid-template-columns:minmax(5.5em,auto) minmax(0,1fr) 3em;font-size:14px}.bl{white-space:normal;line-height:1.25}.ct{height:84px}.mults{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:minmax(0,1fr)}.fig1+.fig1{padding-left:0;border-left:0;border-top:1px solid var(--rule)}.fig1{padding-bottom:10px}}
+@media(max-width:600px){table{font-size:13px}td,thead th{padding-right:8px}td.n{white-space:normal}td.vb{min-width:84px;gap:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(7px,1fr));gap:1.5px}.bars{grid-template-columns:minmax(0,max-content) minmax(3em,1fr) 3em;font-size:14px}.bl{white-space:normal;line-height:1.25}.ct{height:84px}.mults{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:minmax(0,1fr)}.fig1+.fig1{padding-left:0;border-left:0;border-top:1px solid var(--rule)}.fig1{padding-bottom:10px}}
 </style>
 </head>
 <body>
@@ -131,7 +132,7 @@ footer p{max-width:none;margin:0}
       <div class="hero">
         <b>36%</b>
         <span>of the 1,044 hosted servers up in every run changed their tool menu at least once</span>
-        <div class="figs"><div class="fig1"><b>74</b><span>changed it every week</span></div><div class="fig1"><b>12 of 76</b><span>vendor menu changes would break a caller</span></div><div class="fig1"><b>27</b><span>hosted servers the official SDK client rejects</span></div></div>
+        <div class="figs"><div class="fig1"><b>74</b><span>changed their menu every week</span><small>53 of them added or removed tools</small></div><div class="fig1"><b>16%</b><span>of reviewed vendor menu changes were breaking</span><small>12 of 76 menu changes</small></div><div class="fig1"><b>27</b><span>hosted servers the official SDK client rejects</span><small>23 for one reason</small></div></div>
       </div>
     </div>
     <figure class="field">
@@ -148,24 +149,24 @@ footer p{max-width:none;margin:0}
     <div class="ev">
       <div>
         <p class="lbl">What the changes were</p>
-        <div class="bars"><div class="bar" title="same tools, definitions changed: 392 changes"><span class="bl">same tools, definitions changed</span><span class="bt"><i style="width:100.0%"></i></span><span class="bv">392</span></div><div class="bar" title="tools added, none removed: 173 changes"><span class="bl">tools added, none removed</span><span class="bt"><i style="width:44.1%"></i></span><span class="bv">173</span></div><div class="bar hi" title="a tool removed: 43 changes"><span class="bl">a tool removed</span><span class="bt"><i style="width:11.0%"></i></span><span class="bv">43</span></div></div>
+        <div class="bars"><div class="bar"><span class="bl">same tools, definitions changed</span><span class="bt" title="same tools, definitions changed: 392 changes"><i style="width:100.0%"></i></span><span class="bv">392</span></div><div class="bar"><span class="bl">tools added, none removed</span><span class="bt" title="tools added, none removed: 173 changes"><i style="width:44.1%"></i></span><span class="bv">173</span></div><div class="bar hi"><span class="bl">a tool removed</span><span class="bt" title="a tool removed: 43 changes"><i style="width:11.0%"></i></span><span class="bv">43</span></div></div>
         <p class="fnote">608 week-to-week changes across the 377 servers that changed. Of the 74 that changed every week, 53 added or removed tools at least once.</p>
       </div>
       <div><figure class="mult"><figcaption>Hosted menus that changed, each week</figcaption><div class="cols"><div class="col" title="9 Nov: no data"><b>–</b><span class="ct"><i style="height:0.0%"></i></span><span class="cw">9 Nov</span></div><div class="col" title="15 Nov: 225"><b>225</b><span class="ct"><i style="height:100.0%"></i></span><span class="cw">15 Nov</span></div><div class="col" title="22 Nov: 201"><b>201</b><span class="ct"><i style="height:89.3%"></i></span><span class="cw">22 Nov</span></div><div class="col" title="29 Nov: 211"><b>211</b><span class="ct"><i style="height:93.8%"></i></span><span class="cw">29 Nov</span></div></div></figure></div>
     </div>
     <div class="take"><p>More than a third of the servers in this panel changed their available tools during the month. That doesn't mean every change was breaking, or that clients couldn't cope: most changes reworded a description or adjusted a schema, and only about 1 in 14 took a tool away. It does mean that a tool menu captured once is not a reliable description of the same server a month later.</p>
-<p>The servers that changed every week aren't mostly noise, either. 53 of the 74 added or removed tools at least once. They are being built in public, and their tool menu is effectively their changelog.</p></div>
+<p>The 74 servers that changed every week are worth a closer look: 53 of them added or removed tools at least once in the month. They are being built in public, and their tool menu is effectively their changelog.</p></div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <div class="q"><h2>How often do those changes break callers?</h2><p class="find">Of 76 vendor menu changes reviewed against the week before, 12 would break a client written against the old menu.</p></div>
+    <div class="q"><h2>How often do those changes break callers?</h2><p class="find">16% of the vendor menu changes toolmenu reviewed would break a client written against the week before: 12 of 76.</p></div>
     <div class="ev wide">
       <div>
         <p class="lbl">Vendor menu changes, reviewed</p>
-        <div class="bars"><div class="bar" title="safe for a pinned caller: 64 menu changes"><span class="bl">safe for a pinned caller</span><span class="bt"><i style="width:100.0%"></i></span><span class="bv">64</span></div><div class="bar hi" title="breaking: 12 menu changes"><span class="bl">breaking</span><span class="bt"><i style="width:18.8%"></i></span><span class="bv">12</span></div></div>
-        <p class="fnote">77 vendor releases and 9 new Docker catalog images, each compared by toolmenu review with the menu a week earlier. On the hosted panel, where there&#x27;s no release to review, 41 servers removed at least one tool.</p>
+        <div class="bars"><div class="bar"><span class="bl">safe for a pinned caller</span><span class="bt" title="safe for a pinned caller: 64 menu changes"><i style="width:100.0%"></i></span><span class="bv">64</span></div><div class="bar hi"><span class="bl">breaking</span><span class="bt" title="breaking: 12 menu changes"><i style="width:18.8%"></i></span><span class="bv">12</span></div></div>
+        <p class="fnote">A menu change is counted whenever a vendor server&#x27;s menu differs from the week before, new release or not: 76 this month, each checked by toolmenu review. The same weeks brought 77 vendor releases and 9 new Docker catalog images. On the hosted panel, where there&#x27;s no release to review, 41 servers removed at least one tool.</p>
       </div>
       <div class="scroll">
         <table>
@@ -174,8 +175,8 @@ footer p{max-width:none;margin:0}
         </table>
       </div>
     </div>
-    <div class="take"><p>For the servers vendors publish, toolmenu can say more than "it changed": it compares each week's menu with the week before and asks whether a client written against the old one still works. Most changes passed. About 1 in 6 did not.</p>
-<p>What stands out is how little warning the version numbers gave. Six of the twelve breaking changes shipped in releases at 1.0 or later that only raised the minor or patch number, the kind of upgrade a <code>^</code> range or an unpinned <code>npx</code> pulls in without asking. For MCP tool menus, semver isn't yet a reliable signal of what will break.</p></div>
+    <div class="take"><p>For the servers vendors publish, toolmenu can say more than "it changed". Each week it compares the menu with the week before and asks whether a client written against the old one still works. Of the 76 menu changes it reviewed, 64 passed and 12, about 16%, did not.</p>
+<p>The version numbers gave little warning. Six of the twelve breaking changes shipped in releases at 1.0 or later that only raised the minor or patch number, the kind of upgrade a <code>^</code> range or an unpinned <code>npx</code> pulls in without asking. In these releases, semver didn't reliably signal whether a tool menu had changed in a breaking way.</p></div>
   </div>
 </section>
 
@@ -186,18 +187,18 @@ footer p{max-width:none;margin:0}
       <div class="stack">
         <div>
           <p class="lbl">Why hosted servers fail, in the last run</p>
-          <div class="bars"><div class="bar hi" title="missing 2026-07-28 fields: 23 servers"><span class="bl">missing 2026-07-28 fields</span><span class="bt"><i style="width:100.0%"></i></span><span class="bv">23</span></div><div class="bar" title="breaks its own outputSchema: 5 servers"><span class="bl">breaks its own outputSchema</span><span class="bt"><i style="width:21.7%"></i></span><span class="bv">5</span></div><div class="bar" title="list off the schema: 2 servers"><span class="bl">list off the schema</span><span class="bt"><i style="width:8.7%"></i></span><span class="bv">2</span></div></div>
+          <div class="bars"><div class="bar hi"><span class="bl">missing 2026-07-28 fields</span><span class="bt" title="missing 2026-07-28 fields: 23 servers"><i style="width:100.0%"></i></span><span class="bv">23</span></div><div class="bar"><span class="bl">breaks its own outputSchema</span><span class="bt" title="breaks its own outputSchema: 5 servers"><i style="width:21.7%"></i></span><span class="bv">5</span></div><div class="bar"><span class="bl">list off the schema</span><span class="bt" title="list off the schema: 2 servers"><i style="width:8.7%"></i></span><span class="bv">2</span></div></div>
         </div>
         <div>
           <p class="lbl">Protocol version negotiated by open servers</p>
-          <div class="bars"><div class="bar" title="2025-11-25: 527 servers"><span class="bl">2025-11-25</span><span class="bt"><i style="width:100.0%"></i></span><span class="bv">527</span></div><div class="bar hi" title="2026-07-28: 312 servers"><span class="bl">2026-07-28</span><span class="bt"><i style="width:59.2%"></i></span><span class="bv">312</span></div><div class="bar" title="2025-06-18: 203 servers"><span class="bl">2025-06-18</span><span class="bt"><i style="width:38.5%"></i></span><span class="bv">203</span></div><div class="bar" title="2025-03-26: 33 servers"><span class="bl">2025-03-26</span><span class="bt"><i style="width:6.3%"></i></span><span class="bv">33</span></div><div class="bar" title="2024-11-05: 31 servers"><span class="bl">2024-11-05</span><span class="bt"><i style="width:5.9%"></i></span><span class="bv">31</span></div></div>
+          <div class="bars"><div class="bar"><span class="bl">2025-11-25</span><span class="bt" title="2025-11-25: 527 servers"><i style="width:100.0%"></i></span><span class="bv">527</span></div><div class="bar hi"><span class="bl">2026-07-28</span><span class="bt" title="2026-07-28: 312 servers"><i style="width:59.2%"></i></span><span class="bv">312</span></div><div class="bar"><span class="bl">2025-06-18</span><span class="bt" title="2025-06-18: 203 servers"><i style="width:38.5%"></i></span><span class="bv">203</span></div><div class="bar"><span class="bl">2025-03-26</span><span class="bt" title="2025-03-26: 33 servers"><i style="width:6.3%"></i></span><span class="bv">33</span></div><div class="bar"><span class="bl">2024-11-05</span><span class="bt" title="2024-11-05: 31 servers"><i style="width:5.9%"></i></span><span class="bv">31</span></div></div>
           <p class="fnote">2026-07-28, in red, adds required fields: resultType on every result, ttlMs and cacheScope on lists.</p>
         </div>
       </div>
       <div class="mults"><figure class="mult"><figcaption>Hosted servers failing in a client</figcaption><div class="cols"><div class="col" title="9 Nov: 26"><b>26</b><span class="ct"><i style="height:92.9%"></i></span><span class="cw">9 Nov</span></div><div class="col" title="15 Nov: 28"><b>28</b><span class="ct"><i style="height:100.0%"></i></span><span class="cw">15 Nov</span></div><div class="col" title="22 Nov: 28"><b>28</b><span class="ct"><i style="height:100.0%"></i></span><span class="cw">22 Nov</span></div><div class="col" title="29 Nov: 27"><b>27</b><span class="ct"><i style="height:96.4%"></i></span><span class="cw">29 Nov</span></div></div></figure><figure class="mult"><figcaption>Stdio servers failing in a client</figcaption><div class="cols"><div class="col" title="9 Nov: 12"><b>12</b><span class="ct"><i style="height:10.4%"></i></span><span class="cw">9 Nov</span></div><div class="col" title="15 Nov: 115"><b>115</b><span class="ct"><i style="height:100.0%"></i></span><span class="cw">15 Nov</span></div><div class="col" title="22 Nov: 103"><b>103</b><span class="ct"><i style="height:89.6%"></i></span><span class="cw">22 Nov</span></div><div class="col" title="29 Nov: 2"><b>2</b><span class="ct"><i style="height:1.7%"></i></span><span class="cw">29 Nov</span></div></div></figure></div>
     </div>
     <div class="take"><p>Hard failures are much rarer than change, and they cluster. Most hosted servers that the official client rejects fail the same way: they announce the newest protocol version, 2026-07-28, and then send results shaped like the version before it. The client takes the announcement at its word and refuses the answer.</p>
-<p>That looks like a migration problem rather than a design one, and the stdio side shows how quickly it can clear. 219 npm packages from one publisher, all forwarding to a shared gateway, went from failing to passing in a single week when the gateway started sending the missing fields. Not one of the packages needed a new release.</p></div>
+<p>These servers look partway through a migration to the new version, and the stdio side shows how quickly that can clear. 219 npm packages from one publisher, all forwarding to a shared gateway, went from failing to passing in a single week when the gateway started sending the missing fields. Not one of the packages needed a new release.</p></div>
   </div>
 </section>
 
@@ -205,11 +206,11 @@ footer p{max-width:none;margin:0}
   <div class="wrap">
     <div class="q"><h2>What this means for people building on MCP</h2></div>
     <div class="ev meaning">
-      <div><div class="take"><p>The common thread is that an MCP server's tool menu behaves like a live API, not a fixed manifest, and most of the ecosystem doesn't yet treat it that way.</p>
-<ul><li><strong>If you build an MCP client</strong>, assume the tool list can change between sessions. List tools again when you reconnect, cope with a tool disappearing, and don't let a cached menu outlive the session that fetched it. And expect servers that claim the newest protocol version without meeting it.</li><li><strong>If you maintain an MCP server</strong>, your tool menu is a public interface whether you version it or not. Removing a tool, adding a required parameter or narrowing a type breaks someone's agent; a major version, or at least a changelog line, is what lets them upgrade safely. If you announce 2026-07-28, send its fields.</li><li><strong>If you depend on MCP tools in production</strong>, pin the server version where you can, keep a copy of the menu you tested against, and compare before you upgrade. A changed menu isn't necessarily a broken one, but you want to find out before your agent does.</li></ul></div></div>
+      <div><div class="take"><p>The common thread is that an MCP server's tool menu behaves like a live API, not a fixed manifest. The tooling around it doesn't always account for that.</p>
+<ul><li><strong>If you build an MCP client</strong>: in this panel, 36% of servers changed their menu during the month, and 41 removed at least one tool. If your client caches tool definitions, make sure it can refresh them and handle a tool that has gone. Of the hosted servers the official SDK client rejected, 23 of 27 claimed 2026-07-28 without sending its fields, so a strict client will meet them.</li><li><strong>If you maintain an MCP server</strong>: six of this month's twelve breaking vendor changes came in minor or patch releases of servers already at 1.0 or later. Removing a tool, adding a required parameter or narrowing a type breaks someone's agent, and a major version, or at least a changelog line, is what lets them see it coming. If you announce 2026-07-28, send its fields.</li><li><strong>If you depend on MCP tools in production</strong>: about 1 in 6 reviewed vendor menu changes would have broken a caller written against the week before. Pin the server version where you can, keep a copy of the menu you tested against, and compare the two before you upgrade, so you find the break before your agent does.</li></ul></div></div>
       <aside class="aside">
         <h3>Menus are also large</h3>
-        <div class="bars"><div class="bar" title="under 1k: 458 servers"><span class="bl">under 1k</span><span class="bt"><i style="width:99.3%"></i></span><span class="bv">458</span></div><div class="bar" title="1k to 5k: 461 servers"><span class="bl">1k to 5k</span><span class="bt"><i style="width:100.0%"></i></span><span class="bv">461</span></div><div class="bar" title="5k to 10k: 98 servers"><span class="bl">5k to 10k</span><span class="bt"><i style="width:21.3%"></i></span><span class="bv">98</span></div><div class="bar hi" title="10k to 50k: 79 servers"><span class="bl">10k to 50k</span><span class="bt"><i style="width:17.1%"></i></span><span class="bv">79</span></div><div class="bar hi" title="50k or more: 10 servers"><span class="bl">50k or more</span><span class="bt"><i style="width:2.2%"></i></span><span class="bv">10</span></div></div>
+        <div class="bars"><div class="bar"><span class="bl">under 1k</span><span class="bt" title="under 1k: 458 servers"><i style="width:99.3%"></i></span><span class="bv">458</span></div><div class="bar"><span class="bl">1k to 5k</span><span class="bt" title="1k to 5k: 461 servers"><i style="width:100.0%"></i></span><span class="bv">461</span></div><div class="bar"><span class="bl">5k to 10k</span><span class="bt" title="5k to 10k: 98 servers"><i style="width:21.3%"></i></span><span class="bv">98</span></div><div class="bar hi"><span class="bl">10k to 50k</span><span class="bt" title="10k to 50k: 79 servers"><i style="width:17.1%"></i></span><span class="bv">79</span></div><div class="bar hi"><span class="bl">50k or more</span><span class="bt" title="50k or more: 10 servers"><i style="width:2.2%"></i></span><span class="bv">10</span></div></div>
         <p class="fnote" style="margin:0">Open hosted servers by the tokens their tool definitions take (estimate). 15 list more than 128 tools, VS Code&#x27;s limit for a chat request; the largest lists 755.</p>
       </aside>
     </div>
