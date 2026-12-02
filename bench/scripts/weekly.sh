@@ -3,7 +3,9 @@
 #   1. every server on bench/corpus/http-panel.tsv (109 vendor endpoints, then a seeded
 #      2,000 from the registry's long tail): auth check, snapshot, read-only session;
 #   2. stdio servers with a new release since they were last checked, and new ones (at
-#      most MAX_STDIO, 1,000), in containers, with the sealed every-tool pass (SEALED=1);
+#      most MAX_STDIO, 1,000), ranked by last week's npm downloads (npm-downloads.py, cached
+#      in bench/results/weekly/npm-downloads.tsv) with at most PER_PUBLISHER (2) from one
+#      publisher, in containers, with the sealed every-tool pass (SEALED=1);
 #   3. the servers vendors publish (bench/corpus/vendors-{npm,pypi,images}.tsv), each at
 #      its latest release, with dummy credentials and the same sealed pass;
 #   4. every local server in Docker's MCP catalog, fetched fresh (docker-catalog.py), each
@@ -25,7 +27,11 @@ python3 -I bench/scripts/build-http.py "$WORK/http/out" "$R/http" bench/corpus/h
 
 echo "== stdio: new releases and new servers"
 python3 -I bench/scripts/registry-stdio.py /dev/null > "$WORK/stdio/registry.tsv"
-python3 -I bench/scripts/stdio-delta.py pick bench/results/weekly/stdio-versions.tsv "$WORK/stdio/registry.tsv" "${MAX_STDIO:-1000}" > "$WORK/stdio/try.tsv"
+python3 -I bench/scripts/stdio-delta.py candidates bench/results/weekly/stdio-versions.tsv "$WORK/stdio/registry.tsv" > "$WORK/stdio/candidates.tsv"
+python3 -I bench/scripts/npm-downloads.py bench/results/weekly/npm-downloads.tsv "$WORK/stdio/candidates.tsv" "${NPM_BUDGET:-2700}" || true
+mkdir -p "$R/stdio"
+python3 -I bench/scripts/stdio-delta.py pick bench/results/weekly/stdio-versions.tsv "$WORK/stdio/registry.tsv" "${MAX_STDIO:-1000}" \
+  --downloads bench/results/weekly/npm-downloads.tsv --per-publisher "${PER_PUBLISHER:-2}" --log "$R/stdio/picked.tsv" > "$WORK/stdio/try.tsv"
 if [ -s "$WORK/stdio/try.tsv" ]; then
   SEALED=1 bench/scripts/batch-full.sh "$WORK/stdio/try.tsv" "$WORK/stdio/out" > "$WORK/stdio/log.txt" 2>&1 || true
   python3 -I bench/scripts/build-results.py "$WORK/stdio" "$R/stdio" "$WORK/stdio/page.json"

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Bench
+
+- **The weekly stdio pick favours packages people use.** Candidates are ranked by last
+  week's npm downloads (`bench/scripts/npm-downloads.py`, cached in
+  `bench/results/weekly/npm-downloads.tsv`), with at most 2 per publisher (the GitHub
+  owner, else the npm scope). Before, the first 1,000 in a seeded order went to 590
+  publishers, three of which held about 350 slots with generated packages; a dry run on
+  the 2026-11-29 registry gives 953 publishers, and every package picked had 361 or more
+  downloads that week. `picked.tsv` in each week's results lists what was picked and why.
+
 ## 0.30.2
 
 ### Fixed

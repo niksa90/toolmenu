@@ -108,6 +108,17 @@ is wrong until shown otherwise.
   the sealed pass that calls every tool (`SEALED=1`) and `snapshot --read-resources`.
   `results/weekly/stdio-versions.tsv` records which version of each package was last
   checked.
+  - The candidates are ranked by last week's npm downloads (`scripts/npm-downloads.py`,
+    cached in `results/weekly/npm-downloads.tsv` and refreshed after 28 days), and at
+    most 2 come from one publisher (`PER_PUBLISHER`): the GitHub owner of the
+    repository, else the npm scope. A few accounts publish thousands of generated
+    packages (three held about 6,800 of the registry's 19,400 stdio entries in November)
+    and filled a third of the week; ranked and capped, they get a few slots, and the
+    rest go to packages people install.
+  - Nearly every npm package shows 60 to 70 downloads a week from mirrors and bots, so a
+    count only means use above that.
+  - `results/weekly/<date>/stdio/picked.tsv` lists what was picked: package, publisher,
+    downloads, rank.
 - **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`): servers that
   went up, down or behind a login, menus that changed (and, for the vendors, `toolmenu
   review` of last week's menu against this week's), findings that appeared or went away.
