@@ -17,6 +17,11 @@ one() {
   name=$1; url=$2; d="$OUT/$(printf '%s' "${url#https://}" | tr -c 'A-Za-z0-9._-' '_')"; mkdir -p "$d"; cd "$d" || return
   printf '%s\n' "$url" > url.txt; printf '%s\n' "$name" > name.txt
   timeout 120 node "$T" auth check --json "$url" > auth.json 2> auth-err.txt
+  # The metadata names another URL on the same host (the registry lists https://host, the
+  # server is at https://host/mcp): check discovery there too, so build-http.py can tell a
+  # wrong registry entry from a server that gets its metadata wrong. Discovery only.
+  res=$(node -e 'try{const a=JSON.parse(require("fs").readFileSync("auth.json","utf8"));const u=new URL(process.argv[1]),r=new URL(a.resource);if(r.host===u.host&&r.href!==u.href)console.log(r.href)}catch{}' "$url")
+  [ -n "$res" ] && timeout 120 node "$T" auth check --json "$res" > auth-resource.json 2>> auth-err.txt
   timeout 420 node "$T" snapshot --json --timeout 30000 --lists prompts,resources --read-resources --max-reads 5 --client claude-code $AUTH_FLAG --out menu.json "$url" > snapshot.json 2> snapshot-err.txt
   sc=$?
   tools=$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync("snapshot.json","utf8")).tools||0)}catch{console.log(0)}')

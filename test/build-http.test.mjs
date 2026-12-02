@@ -93,3 +93,21 @@ test('build-http: failed calls that were the run\'s (busy, needing access) are k
   assert.notEqual(by('Output validation').kind, 'run', 'x402 in a field name is not a payment');
   assert.equal(by('timed out').severity, 'error', 'severity is never changed, only the kind');
 });
+
+test('build-http: a registry URL the server\'s metadata doesn\'t name is the registry\'s when discovery passes at the one it does', () => {
+  const E = 'https://e.example', F = 'https://f.example';
+  const w = build({ [E]: [], [F]: [] });
+  const mismatch = (url, resource) => ({ command: 'auth check', url, status: 401, resource, metadataUrl: `${url}/.well-known/oauth-protected-resource`,
+    findings: [{ rule: 'auth/resource-metadata', severity: 'error', message: `The protected resource metadata says resource "${resource}", not "${url}", the URL the client called.` }] });
+  for (const [u, there] of [[E, []], [F, [{ rule: 'auth/server-metadata', severity: 'error', message: 'No authorization server metadata.' }]]]) {
+    const d = join(w.out, folder(u));
+    writeFileSync(join(d, 'snapshot.json'), JSON.stringify({ findings: [] }));
+    writeFileSync(join(d, 'auth.json'), JSON.stringify(mismatch(u, `${u}/mcp`)));
+    writeFileSync(join(d, 'auth-resource.json'), JSON.stringify({ command: 'auth check', url: `${u}/mcp`, status: 401, findings: there }));
+  }
+  run(w.out, w.data, w.panel);
+  const fs = readFileSync(join(w.data, 'findings.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const e = fs.find((f) => f.url === E && f.rule === 'auth/resource-metadata'), f = fs.find((x) => x.url === F && x.rule === 'auth/resource-metadata');
+  assert.equal(e.kind, 'registry'); assert.equal(e.serves_at, `${E}/mcp`); assert.equal(e.severity, 'error');
+  assert.equal(f.kind, 'spec', 'discovery fails at the named URL too: the server\'s');
+});

@@ -28,7 +28,7 @@ def findings(d):
             if not line.strip():
                 continue
             f = json.loads(line)
-            if f['severity'] != 'info' and f['kind'] != 'run':
+            if f['severity'] != 'info' and f['kind'] not in ('run', 'registry'):
                 out[f['url']].add((f['rule'], f['severity']))
     return out
 
@@ -138,6 +138,28 @@ if new_f or gone_f:
     lines += [f'- new on {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in sorted(v)) for u, v in sorted(new_f.items())]
     lines += [f'- gone from {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in sorted(v)) for u, v in sorted(gone_f.items())]
     lines.append('')
+
+
+def wrong_listings(d):
+    """Hosted servers whose registry URL isn't where they serve (build-http.py: kind registry)."""
+    path, out = os.path.join(d, 'http', 'findings.jsonl'), {}
+    if os.path.exists(path):
+        for line in open(path):
+            if line.strip():
+                f = json.loads(line)
+                if f.get('kind') == 'registry':
+                    out[f['url']] = (f['name'], f.get('serves_at', ''))
+    return out
+
+
+wl, wl_before = wrong_listings(CUR), wrong_listings(PREV)
+if wl:
+    fresh = {u: v for u, v in wl.items() if u not in wl_before}
+    lines += ['### Registry entries with the wrong URL', '',
+              f'{len(wl)} hosted servers are listed at a URL their own metadata doesn\'t name, and pass discovery at the one it does: '
+              'the registry entry is what\'s wrong, so these aren\'t counted among the findings above. '
+              + (f'New this week: {len(fresh)}.' if fresh else 'None new this week.'), '']
+    lines += [f'- {n}: listed at `{u}`, serves at `{at}`' for u, (n, at) in sorted(fresh.items())] + ([''] if fresh else [])
 # stdio: each package rechecked this week against its last check in an earlier week.
 WEEKS = os.path.dirname(os.path.abspath(CUR))
 

@@ -106,3 +106,14 @@ test('compare-weeks: says when toolmenu itself changed between the weeks, with i
   assert.match(r.stdout, /\n- `auth\/pkce` is a warning for Entra\.\n/);
   assert.ok(!r.stdout.includes('- An old fix.'), 'an entry both weeks had is not new');
 });
+
+test('compare-weeks: registry entries with the wrong URL get their own section, not the findings list', () => {
+  const dir = tempDir();
+  const reg = { url: 'https://other.example/mcp', name: 'other', command: 'auth', rule: 'auth/resource-metadata', kind: 'registry', severity: 'error', message: 'm', serves_at: 'https://other.example/mcp/v2' };
+  const prev = week(dir, '2026-11-22', { vendorTools: ['get_a'], mode: 'oauth', httpFindings: [{ ...reg, url: 'https://x.example/mcp' }], stdio: [], stdioFindings: [] });
+  const cur = week(dir, '2026-11-29', { vendorTools: ['get_a'], mode: 'oauth', httpFindings: [reg], stdio: [], stdioFindings: [] });
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /### Registry entries with the wrong URL\n\n1 hosted servers are listed at a URL their own metadata doesn't name[^\n]*New this week: 1\.\n\n- other: listed at `https:\/\/other\.example\/mcp`, serves at `https:\/\/other\.example\/mcp\/v2`/);
+  assert.ok(!/new on other: `auth\/resource-metadata`/.test(r.stdout), 'not listed as a new finding');
+});

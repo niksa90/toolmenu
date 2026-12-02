@@ -111,13 +111,18 @@ for d in dirs:
     status = (auth or {}).get('status')
     mode = 'open' if snap and snap.get('tools') else 'oauth' if status == 401 and (auth or {}).get('metadataUrl') else 'auth' if status == 401 else 'unreachable'
     fs = [(f, 'auth') for f in (auth or {}).get('findings', []) if status == 401]
+    # The registry lists one URL and the server's metadata names another on the same host;
+    # if discovery passes at that one, the registry entry is what's wrong (kind "registry").
+    there = load(os.path.join(d, 'auth-resource.json'))
+    wrong_listing = bool(there) and not any(f['severity'] == 'error' and f['rule'].startswith('auth/') for f in there.get('findings', []))
     fs += [(f, 'snapshot') for f in (snap or {}).get('findings', [])] + [(f, 'session') for f in (sess or {}).get('findings', [])]
     for f, cmd in fs:
         said = f['message'] + ' ' + ' '.join(f.get('detail') or [])
         call = f['rule'] in ('session/step-failed', 'session/tool-error')
         why = None if not call or REAL_FAULT.search(said) else 'transient' if TRANSIENT.search(said) else 'needs_access' if NEEDS_ACCESS.search(said) else None
-        findings.append({'url': url, 'name': name, 'command': cmd, 'rule': f['rule'], 'kind': 'run' if why else KIND.get(f['rule'], 'other'), 'severity': f['severity'],
-                         **({why: True} if why else {}),
+        listing = wrong_listing and f['rule'] == 'auth/resource-metadata'
+        findings.append({'url': url, 'name': name, 'command': cmd, 'rule': f['rule'], 'kind': 'registry' if listing else 'run' if why else KIND.get(f['rule'], 'other'), 'severity': f['severity'],
+                         **({why: True} if why else {}), **({'serves_at': there.get('url')} if listing else {}),
                          **({'tool': f['tool']} if f.get('tool') else {}), 'message': f['message'], **({'detail': f['detail'][:5]} if f.get('detail') else {})})
     tools = sorted(t['name'] for t in (menu or {}).get('tools', []))
     exact = digest((menu or {}).get('tools', [])) if menu else ''

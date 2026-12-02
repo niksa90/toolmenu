@@ -116,6 +116,10 @@ is wrong until shown otherwise.
     for a key, a token, a paid plan or an x402 payment, which the bench never has.
     Timeouts and schema errors stay the server's: they fail in a client too. Hosted
     servers get 10 calls at most, so a transient failure isn't retried.
+  - When the metadata names another URL on the same host than the one the registry
+    lists, discovery runs there too (`auth-resource.json`); if it passes, the
+    `auth/resource-metadata` error is kept as kind `registry`: the registry entry is
+    wrong, not the server.
 - **Vendor and Docker catalog servers** that need a service (a setting names a URL, host
   or database) get `http://localhost:9`, where nothing answers, in a container with no
   network. `build-vendors.py` keeps their failures to connect, and a hang after them, as

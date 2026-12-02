@@ -33,6 +33,12 @@
   the finding is kept as the run's, marked `needs_service`. On the 2026-11-29 Docker
   catalog run that is 4 of 62 errors and 22 of 210 warnings; calls that refused their
   arguments stay the server's.
+- **A wrong registry URL is reported as the registry's.** When a hosted server's metadata
+  names another URL on the same host (the registry lists `https://mcp.oathlayer.com`, the
+  metadata `…/mcp`), `batch-http.sh` runs discovery there too. If it passes, the
+  `auth/resource-metadata` error is kept as kind `registry`, with `serves_at`, and
+  `CHANGES.md` lists it under "Registry entries with the wrong URL" instead of the
+  server's findings.
 - **The stdio pick leaves out the vendors' own npm servers.** The vendor pass checks them
   every week with their own command and settings; the stdio pass starts every package the
   same generic way, so a vendor server could fail there for the run's reasons.
