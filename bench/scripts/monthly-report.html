@@ -99,6 +99,7 @@ thead th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);paddi
 td{padding:9px 14px 9px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
 td code{white-space:nowrap;overflow-wrap:normal}
 td.n{white-space:nowrap}
+.pub thead th{border-top:0;padding-top:4px}
 td.vb{display:flex;align-items:center;gap:10px;min-width:130px}
 td.vb .bt{flex:1;height:10px}td.vb .bt i{background:var(--brick);opacity:1}
 td.vb b{width:2ch;text-align:right}
@@ -167,9 +168,10 @@ footer p{max-width:none;margin:0}
       </div>
       <div class="scroll">
         <table>
-          <thead><tr><th>Breaking change in</th><th>Release</th><th>Breaks</th></tr></thead>
+          <thead><tr><th>Breaking change in</th><th>Release</th><th>Incompatibilities</th></tr></thead>
           <tbody>{{VEND_ROWS}}</tbody>
         </table>
+        <p class="fnote">{{BREAK_SUM}}</p>
       </div>
     </div>
     {{TAKE_BREAKING}}
@@ -182,7 +184,7 @@ footer p{max-width:none;margin:0}
     <div class="ev">
       <div class="stack">
         <div>
-          <p class="lbl">Why hosted servers fail, in the last run</p>
+          <p class="lbl">Why hosted servers fail, in the last run (each server once)</p>
           {{CAUSES}}
         </div>
         <div>
@@ -191,7 +193,15 @@ footer p{max-width:none;margin:0}
           <p class="fnote">{{PROTO_NOTE}}</p>
         </div>
       </div>
-      <div class="mults">{{FAIL_MULTS}}</div>
+      <div>
+        <div class="mults">{{FAIL_MULTS}}</div>
+        <p class="lbl" style="margin-top:28px">One publisher's stdio packages, run by run</p>
+        <div class="scroll"><table class="pub">
+          <thead><tr><th>Run</th><th>Checked</th><th>Failing</th><th>Protocol</th></tr></thead>
+          <tbody>{{PUB_ROWS}}</tbody>
+        </table></div>
+        <p class="fnote">{{PUB_NOTE}}</p>
+      </div>
     </div>
     {{TAKE_FAILURES}}
   </div>

@@ -31,7 +31,9 @@ Of the 1,044 hosted servers that listed tools in every run from 9 Nov to 29 Nov,
 | 2 of 3 | 83 |
 | 3 of 3 | 74 |
 
-The 608 changes, by kind:
+The 1,044 are the panel servers that listed tools in all 4 runs, out of 2,109. On 29 Nov, 760 of the others needed a login (728 OAuth, 32 another credential), 243 didn't answer, and 62 were open but missing a menu in at least one earlier run.
+
+The changes, by kind. 608 changes in all: 222, 192 and 194 in the 3 weeks after 9 Nov.
 
 | Kind | Changes |
 |---|---|
@@ -51,7 +53,9 @@ The 74 servers that changed every week are worth a closer look: 53 of them added
 
 Each week toolmenu installs the servers vendors publish, and the images in Docker's MCP catalog, at their latest release. A menu change is counted whenever a server's menu differs from the week before, new release or not, and `toolmenu review` checks it: 76 menu changes this month. The same weeks brought 77 vendor releases and 9 new catalog images, many of which left the menu as it was.
 
-| Server | Release | Breaking changes |
+Each row is one breaking menu change. The last column counts the incompatibilities toolmenu review found in it: a removed tool, a newly required parameter or a narrowed type each count once (43 across the 12).
+
+| Server | Release | Incompatibilities |
 |---|---|---|
 | `firecrawl-mcp` | 3.40.0 | 11 |
 | `grafana/mcp-grafana` | image of 15 Nov | 11 |
@@ -74,15 +78,27 @@ The version numbers gave little warning. Six of the twelve breaking changes ship
 
 ## Where does compatibility fail, and why?
 
-**27 hosted servers send results the official SDK client rejects, and the count held at 26 to 28 all month. 23 of them fail for the same reason: missing 2026-07-28 fields.**
+**27 hosted servers send results the official SDK client rejects, and the count held at 26 to 28 all month. 23 of them leave out fields that 2026-07-28 requires.**
 
-Hosted servers failing in a client, week by week: 26, 28, 28, 27. Stdio servers: 12, 115, 103, 2.
+Hosted servers failing in a client, week by week: 26, 28, 28, 27. Stdio servers, a different set of packages each week: 12, 115, 103, 2.
 
-| Cause, last run | Hosted servers |
+Why the 27 hosted servers fail, in the last run. Each server is counted once, under every cause it has:
+
+| Cause | Hosted servers |
 |---|---|
-| missing 2026-07-28 fields | 23 |
-| breaks its own outputSchema | 5 |
+| missing 2026-07-28 fields | 20 |
+| missing fields + breaks its outputSchema | 3 |
 | list off the schema | 2 |
+| breaks its own outputSchema | 2 |
+
+One publisher accounts for 219 of the 232 stdio servers that failed this month. A package is checked again only after a new release, so each run is a different set of its packages.
+
+| Run | Its packages checked | Failing in a client | Protocol negotiated |
+|---|---|---|---|
+| 9 Nov | 242 | 4 | 2025-03-26 |
+| 15 Nov | 114 | 114 | 2026-07-28 |
+| 22 Nov | 101 | 101 | 2026-07-28 |
+| 29 Nov | 99 | 0 | 2026-07-28 |
 
 The protocol version each open server negotiated:
 
@@ -96,15 +112,15 @@ The protocol version each open server negotiated:
 
 Hard failures are much rarer than change, and they cluster. Most hosted servers that the official client rejects fail the same way: they announce the newest protocol version, 2026-07-28, and then send results shaped like the version before it. The client takes the announcement at its word and refuses the answer.
 
-These servers look partway through a migration to the new version, and the stdio side shows how quickly that can clear. 219 npm packages from one publisher, all forwarding to a shared gateway, went from failing to passing in a single week when the gateway started sending the missing fields. Not one of the packages needed a new release.
+These servers look partway through a migration to the new version. The stdio side shows the same failure, and how quickly it can clear. One publisher's npm packages all forward to a shared gateway. Once toolmenu started offering 2026-07-28, on 15 Nov, every one of those packages it checked failed: 114 that week and 101 the next. On 29 Nov, none of the 99 it checked did, most of them at the same version as the ones that had failed, and a rerun of one earlier failure now passes too. The gateway had started sending the missing fields; no package needed a new release.
 
 ## What this means for people building on MCP
 
-The common thread is that an MCP server's tool menu behaves like a live API, not a fixed manifest. The tooling around it doesn't always account for that.
+The common thread is that an MCP server's tool menu behaves like a live API, not a fixed manifest. Client tooling doesn't always account for that churn.
 
 - **If you build an MCP client**: in this panel, 36% of servers changed their menu during the month, and 41 removed at least one tool. If your client caches tool definitions, make sure it can refresh them and handle a tool that has gone. Of the hosted servers the official SDK client rejected, 23 of 27 claimed 2026-07-28 without sending its fields, so a strict client will meet them.
 - **If you maintain an MCP server**: six of this month's twelve breaking vendor changes came in minor or patch releases of servers already at 1.0 or later. Removing a tool, adding a required parameter or narrowing a type breaks someone's agent, and a major version, or at least a changelog line, is what lets them see it coming. If you announce 2026-07-28, send its fields.
-- **If you depend on MCP tools in production**: about 1 in 6 reviewed vendor menu changes would have broken a caller written against the week before. Pin the server version where you can, keep a copy of the menu you tested against, and compare the two before you upgrade, so you find the break before your agent does.
+- **If you depend on MCP tools in production**, keep the menu you tested against and compare it before upgrading. In this sample, 12 of 76 reviewed vendor menu changes would have broken a caller written against the previous version, and six of those came in minor or patch releases of servers already at 1.0 or later. Pin the server version where you can.
 
 ### Menus are also large
 

@@ -108,7 +108,39 @@
    "missing 2026-07-28 fields": 23,
    "breaks its own outputSchema": 5,
    "list off the schema": 2
-  }
+  },
+  "client_fail_groups": [
+   [
+    "missing 2026-07-28 fields",
+    20
+   ],
+   [
+    "missing fields + breaks its outputSchema",
+    3
+   ],
+   [
+    "list off the schema",
+    2
+   ],
+   [
+    "breaks its own outputSchema",
+    2
+   ]
+  ],
+  "step_changes": [
+   {
+    "week": "2026-11-15",
+    "value": 222
+   },
+   {
+    "week": "2026-11-22",
+    "value": 192
+   },
+   {
+    "week": "2026-11-29",
+    "value": 194
+   }
+  ]
  },
  "trend": {
   "hosted_open": [
@@ -187,7 +219,33 @@
  "stdio": {
   "with_menu": 3214,
   "client_fail": 232,
-  "top_publisher": 219
+  "top_publisher": 219,
+  "top_publisher_weeks": [
+   {
+    "week": "2026-11-09",
+    "checked": 242,
+    "failing": 4,
+    "protocol": "2025-03-26"
+   },
+   {
+    "week": "2026-11-15",
+    "checked": 114,
+    "failing": 114,
+    "protocol": "2026-07-28"
+   },
+   {
+    "week": "2026-11-22",
+    "checked": 101,
+    "failing": 101,
+    "protocol": "2026-07-28"
+   },
+   {
+    "week": "2026-11-29",
+    "checked": 99,
+    "failing": 0,
+    "protocol": "2026-07-28"
+   }
+  ]
  },
  "vendors": {
   "releases": {

@@ -97,7 +97,17 @@ test('monthly report: vendor and Docker verdicts come from CHANGES.md', () => {
 
 test('monthly report: stdio failures over the month, the headline, and every placeholder filled', () => {
   const { data, md, html, out } = run(tempDir());
-  assert.deepEqual(data.stdio, { with_menu: 3, client_fail: 1, top_publisher: 1 });
+  assert.deepEqual(data.stdio, {
+    with_menu: 3, client_fail: 1, top_publisher: 1,
+    top_publisher_weeks: [
+      { week: '2026-11-01', checked: 1, failing: 1, protocol: 'none' },
+      { week: '2026-11-08', checked: 1, failing: 0, protocol: 'none' },
+    ],
+  });
+  // Every breakdown adds up to the total it breaks down.
+  const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+  assert.equal(sum(data.hosted.step_changes.map((x) => x.value)), sum(Object.values(data.hosted.change_kinds)), 'weekly bars sum to the changes by kind');
+  assert.equal(sum(data.hosted.client_fail_groups.map(([, n]) => n)), 1, 'each failing server counted once');
   assert.match(md, /^# 50% of hosted MCP servers changed their tool list in November$/m, 'no notes: the computed finding is the title');
   assert.ok(!html.includes('{{'), 'no placeholder left in the page');
   assert.ok(!readFileSync(join(out, 'card.html'), 'utf8').includes('{{'), 'no placeholder left in the card');
