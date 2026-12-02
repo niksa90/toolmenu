@@ -71,7 +71,7 @@ test('compare-weeks: menus changed, servers moved, fixes and regressions, and th
   assert.match(out, /3 rechecked: 2 new releases of servers checked before, 1 servers new to the bench/);
   assert.match(out, /fixed in `fixed-pkg@1\.1\.0` \(was `fixed-pkg@1\.0\.0`\): `spec\/schema`/);
   assert.match(out, /new in `broken-pkg@1\.1\.0` \(was `broken-pkg@1\.0\.0`\): `menu\/duplicate-name` \(error\)/);
-  assert.match(out, /### Vendors' own servers\n\n2 this week, 2 also last week: 2 new releases, 1 menus changed, 0 started that didn't, 1 stopped\./);
+  assert.match(out, /### Vendors' own servers\n\n2 this week and 2 last week, 2 in both: 2 new releases, 1 menus changed, 0 started that didn't, 1 stopped\./);
   assert.match(out, /- stopped starting: `gone-mcp@1\.1\.0`: ModuleNotFoundError/);
   assert.match(out, /- menu changed: `@pay\/mcp@1\.1\.0`: removed refund \(2 → 1 tools\) · review: \*\*breaking\*\*/);
   assert.match(out, /- fixed in `@pay\/mcp@1\.1\.0`: `menu\/nondeterministic`/);

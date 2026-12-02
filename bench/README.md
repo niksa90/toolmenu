@@ -119,6 +119,9 @@ is wrong until shown otherwise.
     count only means use above that.
   - `results/weekly/<date>/stdio/picked.tsv` lists what was picked: package, publisher,
     downloads, rank.
+  - The vendors' own npm servers (`corpus/vendors-npm.tsv`) are left out: their pass
+    checks them every week, started with their own command and settings, where a
+    generic start could fail for the run's reasons and count against them.
 - **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`): servers that
   went up, down or behind a login, menus that changed (and, for the vendors, `toolmenu
   review` of last week's menu against this week's), findings that appeared or went away.

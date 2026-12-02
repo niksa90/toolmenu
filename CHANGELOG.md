@@ -11,6 +11,12 @@
   publishers, three of which held about 350 slots with generated packages; a dry run on
   the 2026-11-29 registry gives 953 publishers, and every package picked had 361 or more
   downloads that week. `picked.tsv` in each week's results lists what was picked and why.
+- **The stdio pick leaves out the vendors' own npm servers.** The vendor pass checks them
+  every week with their own command and settings; the stdio pass starts every package the
+  same generic way, so a vendor server could fail there for the run's reasons.
+- **`CHANGES.md` counts vendor and Docker catalog servers both weeks.** It said "231 this
+  week, 231 also last week" when last week had 236: the second number was the servers in
+  both. It now gives this week's, last week's and those in both.
 
 ## 0.30.2
 

@@ -26,7 +26,7 @@ bench/scripts/batch-http.sh bench/corpus/http-panel.tsv "$WORK/http/out" > "$WOR
 python3 -I bench/scripts/build-http.py "$WORK/http/out" "$R/http" bench/corpus/http-panel.tsv
 
 echo "== stdio: new releases and new servers"
-python3 -I bench/scripts/registry-stdio.py /dev/null > "$WORK/stdio/registry.tsv"
+python3 -I bench/scripts/registry-stdio.py bench/corpus/vendors-npm.tsv > "$WORK/stdio/registry.tsv"  # the vendors' own servers have their own pass, started their way
 python3 -I bench/scripts/stdio-delta.py candidates bench/results/weekly/stdio-versions.tsv "$WORK/stdio/registry.tsv" > "$WORK/stdio/candidates.tsv"
 python3 -I bench/scripts/npm-downloads.py bench/results/weekly/npm-downloads.tsv "$WORK/stdio/candidates.tsv" "${NPM_BUDGET:-2700}" || true
 mkdir -p "$R/stdio"

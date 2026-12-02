@@ -168,7 +168,7 @@ def own_servers(kind, title):
         old, new = os.path.join(PREV, kind, 'menus', i + '.json'), os.path.join(CUR, kind, 'menus', i + '.json')
         if menu_tools(old) is not None and menu_tools(new) is not None and menu_tools(old) != menu_tools(new):
             changed.append((i, old, new))
-    lines.extend([f'### {title}', '', f'{len(pb)} this week, {len(both)} also last week: {len(bumped)} new releases, {len(changed)} menus changed, {len(started)} started that didn\'t, {len(stopped)} stopped.', ''])
+    lines.extend([f'### {title}', '', f'{len(pb)} this week and {len(pa)} last week, {len(both)} in both: {len(bumped)} new releases, {len(changed)} menus changed, {len(started)} started that didn\'t, {len(stopped)} stopped.', ''])
     for i in sorted(bumped):
         lines.append(f'- new release: `{pa[i]["server"]}` → `{pb[i]["server"]}`')
     for i in sorted(started):
