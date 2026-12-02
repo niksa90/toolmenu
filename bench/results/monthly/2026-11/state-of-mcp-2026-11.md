@@ -118,7 +118,7 @@ These servers look partway through a migration to the new version. The stdio sid
 
 ### What a refreshed menu could change
 
-565 of the 608 menu changes (92.9%) did not remove a tool. These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. The remaining 43 removed a tool. This is a measure of what a refreshed menu could expose to a model, not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.
+565 of the 608 menu changes (92.9%) kept the existing tools available. That doesn't make them harmless: a tool can stay on the menu while its definition changes in a breaking way, with a parameter newly required or a type narrowed. These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. The remaining 43 removed a tool. This is a measure of what a refreshed menu could expose to a model, not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.
 
 The 27 hosted servers the official SDK client rejects are a separate category. The client refuses their results before a model can respond, so model capability isn't the variable there; 23 of them are the 2026-07-28 failures.
 

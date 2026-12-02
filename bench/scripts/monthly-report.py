@@ -265,7 +265,8 @@ STEPS_LINE = f'{fmt(n_changes)} changes in all: {and_list([fmt(x["value"]) for x
 pub = data['stdio']['top_publisher_weeks']
 R = H['refresh']
 REFRESH_HEAD = 'What a refreshed menu could change'
-REFRESH_TEXT = (f'{fmt(R["kept_every_tool"])} of the {fmt(R["changes"])} menu changes ({100 * R["kept_every_tool"] / R["changes"]:.1f}%) did not remove a tool. '
+REFRESH_TEXT = (f'{fmt(R["kept_every_tool"])} of the {fmt(R["changes"])} menu changes ({100 * R["kept_every_tool"] / R["changes"]:.1f}%) kept the existing tools available. '
+                'That doesn\'t make them harmless: a tool can stay on the menu while its definition changes in a breaking way, with a parameter newly required or a type narrowed. '
                 'These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. '
                 f'The remaining {fmt(R["removed_a_tool"])} removed a tool. This is a measure of what a refreshed menu could expose to a model, '
                 'not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.') if R['changes'] else 'No menu changed this month.'
