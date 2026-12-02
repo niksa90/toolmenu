@@ -104,6 +104,11 @@ td.vb{display:flex;align-items:center;gap:10px;min-width:130px}
 td.vb .bt{flex:1;height:10px}td.vb .bt i{background:var(--brick);opacity:1}
 td.vb b{width:2ch;text-align:right}
 .sub{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.refresh{display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:clamp(20px,4vw,56px);margin:clamp(22px,3vw,34px) 0 clamp(26px,3.4vw,40px);padding:20px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--rule)}
+.refresh h3{font-size:18px;margin-bottom:8px}
+.refresh p{font-size:16px}
+.rfig b{display:block;font-size:clamp(40px,5vw,56px);line-height:1;font-weight:800;letter-spacing:-.03em}
+.rfig span{display:block;font-size:14px;line-height:1.4;margin-top:8px;color:var(--muted)}
 .aside{background:var(--panel);padding:20px 22px;border-top:2px solid var(--ink)}
 .aside h3{font-size:18px;margin-bottom:6px}
 .cav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px;margin-top:18px}
@@ -115,7 +120,7 @@ details ul{margin:12px 0 0;padding-left:20px;columns:2 340px;column-gap:40px;col
 details li{margin:0 0 10px;break-inside:avoid}
 footer{font-size:14px;color:var(--muted)}
 footer p{max-width:none;margin:0}
-@media(max-width:900px){.lead,.ev,.ev.wide,.ev.meaning{grid-template-columns:minmax(0,1fr)}.hero{margin-top:0}.cav{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.refresh{grid-template-columns:minmax(0,1fr)}.lead,.ev,.ev.wide,.ev.meaning{grid-template-columns:minmax(0,1fr)}.hero{margin-top:0}.cav{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}td,thead th{padding-right:8px}td.n{white-space:normal}td.vb{min-width:84px;gap:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(7px,1fr));gap:1.5px}.bars{grid-template-columns:minmax(0,max-content) minmax(3em,1fr) 3em;font-size:14px}.bl{white-space:normal;line-height:1.25}.ct{height:84px}.mults{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:minmax(0,1fr)}.fig1+.fig1{padding-left:0;border-left:0;border-top:1px solid var(--rule)}.fig1{padding-bottom:10px}}
 </style>
 </head>
@@ -210,6 +215,14 @@ footer p{max-width:none;margin:0}
 <section class="band">
   <div class="wrap">
     <div class="q"><h2>{{Q4}}</h2></div>
+    <div class="refresh">
+      <div class="rfig"><b>{{REFRESH_PCT}}</b><span>of menu changes removed no tool: {{REFRESH_KEPT}}, against {{REFRESH_REMOVED}} that removed one</span></div>
+      <div>
+        <h3>{{REFRESH_HEAD}}</h3>
+        <p>{{REFRESH_TEXT}}</p>
+        <p class="fnote" style="margin:0">{{REJECT_TEXT}}</p>
+      </div>
+    </div>
     <div class="ev meaning">
       <div>{{TAKE_MEANING}}</div>
       <aside class="aside">

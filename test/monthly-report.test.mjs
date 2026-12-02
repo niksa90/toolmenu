@@ -108,6 +108,10 @@ test('monthly report: stdio failures over the month, the headline, and every pla
   const sum = (xs) => xs.reduce((a, b) => a + b, 0);
   assert.equal(sum(data.hosted.step_changes.map((x) => x.value)), sum(Object.values(data.hosted.change_kinds)), 'weekly bars sum to the changes by kind');
   assert.equal(sum(data.hosted.client_fail_groups.map(([, n]) => n)), 1, 'each failing server counted once');
+  assert.deepEqual(data.hosted.refresh, { changes: 3, kept_every_tool: 2, removed_a_tool: 1 });
+  assert.match(md, /### What a refreshed menu could change\n\n2 of the 3 menu changes \(66\.7%\) did not remove a tool\./);
+  assert.match(md, /not of how successfully a model would adapt/);
+  assert.match(md, /The 1 hosted servers the official SDK client rejects are a separate category\./);
   assert.match(md, /^# 50% of hosted MCP servers changed their tool list in November$/m, 'no notes: the computed finding is the title');
   assert.ok(!html.includes('{{'), 'no placeholder left in the page');
   assert.ok(!readFileSync(join(out, 'card.html'), 'utf8').includes('{{'), 'no placeholder left in the card');

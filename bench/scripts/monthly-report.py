@@ -214,6 +214,9 @@ data = {
         'token_buckets': token_buckets, 'protocols': sorted(protocols.items(), key=lambda p: -p[1]),
         'cuts': cuts, 'client_fail_causes': {k: len(v) for k, v in causes.items() if v},
         'client_fail_groups': client_fail_groups, 'step_changes': step_changes,
+        # What a refreshed menu could expose to a model: the changes that removed no tool.
+        # A measure of interface change, not of how well a model adapts.
+        'refresh': {'changes': sum(kinds.values()), 'kept_every_tool': sum(kinds.values()) - kinds['a tool removed'], 'removed_a_tool': kinds['a tool removed']},
     },
     'trend': series,
     'stdio': {'with_menu': len(stdio_menu), 'client_fail': len(stdio_fail), 'top_publisher': top_pub, 'top_publisher_weeks': pub_weeks},
@@ -260,6 +263,14 @@ PANEL_LINE = (f'The {fmt(H["menus_all_month"])} are the panel servers that liste
               + (f'; {open_empty} listed no tools.' if open_empty else '.'))
 STEPS_LINE = f'{fmt(n_changes)} changes in all: {and_list([fmt(x["value"]) for x in H["step_changes"]])} in the {len(steps)} weeks after {day(window[0])}.'
 pub = data['stdio']['top_publisher_weeks']
+R = H['refresh']
+REFRESH_HEAD = 'What a refreshed menu could change'
+REFRESH_TEXT = (f'{fmt(R["kept_every_tool"])} of the {fmt(R["changes"])} menu changes ({100 * R["kept_every_tool"] / R["changes"]:.1f}%) did not remove a tool. '
+                'These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. '
+                f'The remaining {fmt(R["removed_a_tool"])} removed a tool. This is a measure of what a refreshed menu could expose to a model, '
+                'not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.') if R['changes'] else 'No menu changed this month.'
+REJECT_TEXT = (f'The {fails[-1] if fails else 0} hosted servers the official SDK client rejects are a separate category. The client refuses their results before a model can respond, '
+               'so model capability isn\'t the variable there' + (f'; {fields_n} of them are the 2026-07-28 failures.' if fields_n else '.'))
 PUB_NOTE = (f'One publisher accounts for {top_pub} of the {fmt(data["stdio"]["client_fail"])} stdio servers that failed this month. '
             'A package is checked again only after a new release, so each run is a different set of its packages.')
 proto_rows = list(H['protocols'])
@@ -326,7 +337,7 @@ L += [f'## {Q["failures"][0]}', '', f'**{Q["failures"][1]}**', '',
       PUB_NOTE, '', '| Run | Its packages checked | Failing in a client | Protocol negotiated |', '|---|---|---|---|'] + [f'| {day(x["week"])} | {x["checked"]} | {x["failing"]} | {x["protocol"] or "–"} |' for x in pub] + ['',
       'The protocol version each open server negotiated:', '', '| Version | Servers |', '|---|---|'] + [f'| {v} | {fmt(n)} |' for v, n in proto_rows] + ['']
 L += [story['failures'], ''] if story.get('failures') else []
-L += [f'## {Q["meaning"][0]}', ''] + ([story['meaning'], ''] if story.get('meaning') else []) + [
+L += [f'## {Q["meaning"][0]}', '', f'### {REFRESH_HEAD}', '', REFRESH_TEXT, '', REJECT_TEXT, ''] + ([story['meaning'], ''] if story.get('meaning') else []) + [
       '### Menus are also large', '',
       f'Half the {fmt(H["listing"])} open servers spend under {fmt(int(H["tokens_median"]))} tokens on their tool definitions; {H["over_10k_tokens"]} spend over 10,000 before the conversation starts, and {H["over_vs_code"]} list more than {VS_CODE_MAX_TOOLS} tools, VS Code\'s limit for a chat request. The largest lists {fmt(H["tools_max"])} tools.', '']
 L += [story['next'], ''] if story.get('next') else []
@@ -425,6 +436,9 @@ sub = {
     'PROTO_NOTE': e(f'{newest}, in red, adds required fields: resultType on every result, ttlMs and cacheScope on lists.' if newest == '2026-07-28' else 'The newest version is in red.'),
     'TAKE_FAILURES': take('failures'),
     'Q4': e(Q['meaning'][0]), 'TAKE_MEANING': take('meaning'),
+    'REFRESH_HEAD': e(REFRESH_HEAD), 'REFRESH_TEXT': e(REFRESH_TEXT), 'REJECT_TEXT': e(REJECT_TEXT),
+    'REFRESH_KEPT': fmt(H['refresh']['kept_every_tool']), 'REFRESH_REMOVED': fmt(H['refresh']['removed_a_tool']), 'REJECTED': str(fails[-1] if fails else 0),
+    'REFRESH_PCT': f'{100 * H["refresh"]["kept_every_tool"] / H["refresh"]["changes"]:.1f}%' if H['refresh']['changes'] else '–',
     'SIZE': bars([(b['label'], b['servers']) for b in token_buckets], accent=(3, 4)),
     'SIZE_NOTE': e(f'Open hosted servers by the tokens their tool definitions take (estimate). {H["over_vs_code"]} list more than {VS_CODE_MAX_TOOLS} tools, VS Code\'s limit for a chat request; the largest lists {fmt(H["tools_max"])}.'),
     'NEXT': f'<div class="take next">{md_blocks(story["next"])}</div>' if story.get('next') else '',

@@ -119,11 +119,11 @@
     3
    ],
    [
-    "list off the schema",
+    "breaks its own outputSchema",
     2
    ],
    [
-    "breaks its own outputSchema",
+    "list off the schema",
     2
    ]
   ],
@@ -140,7 +140,12 @@
     "week": "2026-11-29",
     "value": 194
    }
-  ]
+  ],
+  "refresh": {
+   "changes": 608,
+   "kept_every_tool": 565,
+   "removed_a_tool": 43
+  }
  },
  "trend": {
   "hosted_open": [

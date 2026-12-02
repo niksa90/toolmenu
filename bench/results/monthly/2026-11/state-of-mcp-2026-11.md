@@ -88,8 +88,8 @@ Why the 27 hosted servers fail, in the last run. Each server is counted once, un
 |---|---|
 | missing 2026-07-28 fields | 20 |
 | missing fields + breaks its outputSchema | 3 |
-| list off the schema | 2 |
 | breaks its own outputSchema | 2 |
+| list off the schema | 2 |
 
 One publisher accounts for 219 of the 232 stdio servers that failed this month. A package is checked again only after a new release, so each run is a different set of its packages.
 
@@ -116,6 +116,12 @@ These servers look partway through a migration to the new version. The stdio sid
 
 ## What this means for people building on MCP
 
+### What a refreshed menu could change
+
+565 of the 608 menu changes (92.9%) did not remove a tool. These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. The remaining 43 removed a tool. This is a measure of what a refreshed menu could expose to a model, not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.
+
+The 27 hosted servers the official SDK client rejects are a separate category. The client refuses their results before a model can respond, so model capability isn't the variable there; 23 of them are the 2026-07-28 failures.
+
 The common thread is that an MCP server's tool menu behaves like a live API, not a fixed manifest. Client tooling doesn't always account for that churn.
 
 - **If you build an MCP client**: in this panel, 36% of servers changed their menu during the month, and 41 removed at least one tool. If your client caches tool definitions, make sure it can refresh them and handle a tool that has gone. Of the hosted servers the official SDK client rejected, 23 of 27 claimed 2026-07-28 without sending its fields, so a strict client will meet them.
@@ -126,7 +132,7 @@ The common thread is that an MCP server's tool menu behaves like a live API, not
 
 Half the 1,106 open servers spend under 1,330 tokens on their tool definitions; 89 spend over 10,000 before the conversation starts, and 15 list more than 128 tools, VS Code's limit for a chat request. The largest lists 755 tools.
 
-The same panel runs again in December. The question I most want answered is whether the 2026-07-28 failures shrink as servers finish migrating, or whether announcing a version before implementing it becomes the norm.
+The same panel runs again in December. Two questions I most want answered. First, whether the 2026-07-28 failures shrink as servers finish migrating, or whether announcing a version before implementing it becomes the norm. Second, one this panel can't answer on its own: when a client does refresh the menu, how much of that change does a model actually absorb? That needs a different experiment, and the before-and-after menus from these runs are a starting point for it.
 
 ## Read the numbers with this in mind
 

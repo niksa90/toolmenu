@@ -38,4 +38,4 @@ The common thread is that an MCP server's tool menu behaves like a live API, not
 
 ## next
 
-The same panel runs again in December. The question I most want answered is whether the 2026-07-28 failures shrink as servers finish migrating, or whether announcing a version before implementing it becomes the norm.
+The same panel runs again in December. Two questions I most want answered. First, whether the 2026-07-28 failures shrink as servers finish migrating, or whether announcing a version before implementing it becomes the norm. Second, one this panel can't answer on its own: when a client does refresh the menu, how much of that change does a model actually absorb? That needs a different experiment, and the before-and-after menus from these runs are a starting point for it.
