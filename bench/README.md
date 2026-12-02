@@ -116,6 +116,10 @@ is wrong until shown otherwise.
     for a key, a token, a paid plan or an x402 payment, which the bench never has.
     Timeouts and schema errors stay the server's: they fail in a client too. Hosted
     servers get 10 calls at most, so a transient failure isn't retried.
+- **Vendor and Docker catalog servers** that need a service (a setting names a URL, host
+  or database) get `http://localhost:9`, where nothing answers, in a container with no
+  network. `build-vendors.py` keeps their failures to connect, and a hang after them, as
+  the run's (`needs_service`); a call that refused its arguments stays the server's.
 - **stdio servers with a new release, and new ones** (at most 1,000), in containers, with
   the sealed pass that calls every tool (`SEALED=1`) and `snapshot --read-resources`.
   `results/weekly/stdio-versions.tsv` records which version of each package was last

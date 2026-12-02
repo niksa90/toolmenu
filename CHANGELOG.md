@@ -27,6 +27,12 @@
   like a server fixing something. It now opens with the version step and the CHANGELOG
   entries that are new since the week before. A week with no hosted findings no longer
   stops the script on the empty file's blank line.
+- **A server given a dummy service isn't blamed for failing to reach it.** Vendor and
+  Docker catalog servers whose settings name a URL, host or database get one that nothing
+  answers. When they then can't connect, or hang trying (`schemacrawler-ai`, `couchbase`),
+  the finding is kept as the run's, marked `needs_service`. On the 2026-11-29 Docker
+  catalog run that is 4 of 62 errors and 22 of 210 warnings; calls that refused their
+  arguments stay the server's.
 - **The stdio pick leaves out the vendors' own npm servers.** The vendor pass checks them
   every week with their own command and settings; the stdio pass starts every package the
   same generic way, so a vendor server could fail there for the run's reasons.

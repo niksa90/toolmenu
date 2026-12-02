@@ -74,6 +74,22 @@ def sealed_grade(f):
 
 
 servers, findings = [], []
+# A server whose settings point at a service (a URL, a host, a database) gets a dummy one
+# (http://localhost:9) that nothing answers, in a container with no network. When it then
+# can't connect, or hangs trying, that's the run's: the finding is kept as kind "run",
+# marked needs_service, so it isn't counted as the server's fault. A call that refused its
+# arguments, or anything else, stays the server's.
+SERVICE_SETTING = re.compile(r'(?:^|\s)[A-Z0-9_]*(?:URL|URI|HOST|ENDPOINT|ADDR|DATABASE|DB|DSN|CONNECTION|JDBC|SERVER)[A-Z0-9_]*=', re.I)
+NO_SERVICE = re.compile(r'localhost:9\b|127\.0\.0\.1:9\b|connection refused|econnrefused|fetch failed|bad port|error sending request|'
+                        r'failed to connect|could not connect|unable to connect|httpconnectionpool|dial tcp|error state|not available', re.I)
+
+
+def run_caused(f, needs_service):
+    if not needs_service or f['rule'] not in ('session/server-unresponsive', 'session/step-failed', 'session/tool-error'):
+        return False
+    return f['rule'] == 'session/server-unresponsive' or bool(NO_SERVICE.search(f['message'] + ' ' + ' '.join(f.get('detail') or [])))
+
+
 for lst, run in zip(pairs[::2], pairs[1::2]):
     status = {}
     for name in ('status.txt',):
@@ -84,6 +100,7 @@ for lst, run in zip(pairs[::2], pairs[1::2]):
     for line in open(lst):
         cols = line.rstrip('\n').split('\t')
         sid, spec = cols[0], cols[1]
+        needs_service = len(cols) > 3 and bool(SERVICE_SETTING.search(cols[3]))
         d = os.path.join(run, sid)
         st = status.get(sid, 'not-run')
         row = {'id': sid, 'server': spec, 'via': 'image' if lst.endswith('images.tsv') else ('pypi' if 'pypi' in lst else 'npm'),
@@ -103,7 +120,9 @@ for lst, run in zip(pairs[::2], pairs[1::2]):
         seen = {(f['rule'], f.get('tool')) for f, _ in fs}
         fs += [(sealed_grade(f), 'sealed') for f in (sealed or {}).get('findings', []) if (f['rule'], f.get('tool')) not in seen]
         for f, cmd in fs:
-            findings.append({'server': spec, 'command': cmd, 'rule': f['rule'], 'kind': kind(f['rule']), 'severity': f['severity'],
+            caused = run_caused(f, needs_service)
+            findings.append({'server': spec, 'command': cmd, 'rule': f['rule'], 'kind': 'run' if caused else kind(f['rule']), 'severity': f['severity'],
+                             **({'needs_service': True} if caused else {}),
                              **({'confidence': f['confidence']} if f.get('confidence') else {}), **({'tool': f['tool']} if f.get('tool') else {}),
                              'message': f['message'], **({'detail': f['detail'][:5]} if f.get('detail') else {}),
                              **({'graded': f['graded']} if f.get('graded') else {})})
