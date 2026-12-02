@@ -72,3 +72,24 @@ test('build-http: with --prev, the menus of servers that changed are kept; witho
   assert.ok(existsSync(join(w2.data, 'menus', folder(A) + '.json.gz')), 'A changed: kept, gzipped');
   assert.ok(!existsSync(join(w2.data, 'menus', folder(B) + '.json.gz')), 'B did not change: not kept');
 });
+
+test('build-http: failed calls that were the run\'s (busy, needing access) are kept as run notes; timeouts and schema errors stay', () => {
+  const w = build({ [A]: week1[A] });
+  const step = (message, rule = 'session/step-failed', severity = 'error') => ({ rule, severity, message });
+  writeFileSync(join(w.out, folder(A), 'session.json'), JSON.stringify({ steps: [], findings: [
+    step('Calling get_network_summary failed: “server busy, retry shortly”.'),
+    step('Calling get_signal failed: “\'get_signal\' requires GammaRips Pro ($29/month ($299/year), 7-day free trial).”'),
+    step('Calling prices failed: “{"x402Version":2,"error":"X-PAYMENT header is required"}”'),
+    step('Calling pysr_run failed: “Request timed out”.'),
+    step('get_pricing returned an error: “Output validation error: Invalid structured content for tool get_pricing: x402.prices: Invalid input”.', 'session/tool-error', 'warn'),
+  ] }));
+  run(w.out, w.data, w.panel);
+  const fs = readFileSync(join(w.data, 'findings.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const by = (text) => fs.find((f) => f.message.includes(text));
+  assert.equal(by('server busy').kind, 'run'); assert.equal(by('server busy').transient, true);
+  assert.equal(by('GammaRips Pro').kind, 'run'); assert.equal(by('GammaRips Pro').needs_access, true);
+  assert.equal(by('X-PAYMENT').needs_access, true);
+  assert.notEqual(by('timed out').kind, 'run', 'a timeout fails in a client too');
+  assert.notEqual(by('Output validation').kind, 'run', 'x402 in a field name is not a payment');
+  assert.equal(by('timed out').severity, 'error', 'severity is never changed, only the kind');
+});

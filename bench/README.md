@@ -110,6 +110,12 @@ is wrong until shown otherwise.
     the first every week and not the second; `CHANGES.md` counts both.
   - `http/menus/` keeps the vendors' menus, and, gzipped, every other menu that changed
     since the week before (about 4 MB a week), so a change can be read, not only counted.
+  - A failed call whose answer says the run caused it is kept as the run's (kind `run`,
+    left out of `CHANGES.md`'s findings): `transient` when the server was busy,
+    restarting, rate-limited or behind a 5xx gateway; `needs_access` when the tool asked
+    for a key, a token, a paid plan or an x402 payment, which the bench never has.
+    Timeouts and schema errors stay the server's: they fail in a client too. Hosted
+    servers get 10 calls at most, so a transient failure isn't retried.
 - **stdio servers with a new release, and new ones** (at most 1,000), in containers, with
   the sealed pass that calls every tool (`SEALED=1`) and `snapshot --read-resources`.
   `results/weekly/stdio-versions.tsv` records which version of each package was last

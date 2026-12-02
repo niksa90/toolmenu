@@ -16,6 +16,12 @@
   dates, times and IDs in descriptions, titles, defaults and examples, and with `--prev`
   keeps (gzipped) every menu that changed since the week before. `CHANGES.md` says how many
   changes went beyond numbers and dates, and labels the ones that didn't.
+- **Failed calls the run caused aren't counted against hosted servers.** A tool that
+  answered "server busy, retry shortly" or a gateway 502 is marked `transient`; one that
+  asked for a key, a token, a paid plan or an x402 payment, which the bench never sends,
+  is marked `needs_access`. Both are kept as the run's, so `CHANGES.md` no longer lists
+  them as new errors. On the 2026-11-29 run that is 13 of 42 `session/step-failed` errors
+  and 11 `session/tool-error` warnings. Timeouts and output-schema errors stay findings.
 - **The stdio pick leaves out the vendors' own npm servers.** The vendor pass checks them
   every week with their own command and settings; the stdio pass starts every package the
   same generic way, so a vendor server could fail there for the run's reasons.

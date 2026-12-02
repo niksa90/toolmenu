@@ -63,6 +63,21 @@ def loose(value, key=None):
     return value
 
 
+# Failed calls that say they were the run's, not the tool's. Hosted servers get 10 calls
+# at most, so there's none left to try again; the finding is kept, as the run's ("run"),
+# and marked, so it isn't read as a new fault of the server's.
+#   transient: the server busy or restarting, a gateway error, a rate limit. A timeout
+#     isn't here: a tool slower than the client's limit fails in a client too.
+#   needs_access: the bench calls without credentials, so a tool that asks for a key, a
+#     token, a paid plan or a payment (x402) answered as it should.
+TRANSIENT = re.compile(r'\bbusy\b|warming up|try again|retry (?:shortly|later|in)|temporar(?:il)?y unavailable|'
+                       r'\b(?:429|502|503|504)\b|rate.?limit|too many requests|bad gateway|service unavailable', re.I)
+NEEDS_ACCESS = re.compile(r'requires? (?:an? )?(?:api key|key|token|capability token|bearer|auth\w*|login|subscription|paid|payment|pro\b|premium)|'
+                          r'requires [\w-]+ (?:pro|premium|plus|plan|tier|subscription)\b|\$\d[\d.,]*\s*/\s*(?:month|mo|year|yr)\b|'
+                          r'x-payment|x402version|payment.required|\b402\b|upgrade to|paid (?:tier|plan|tool)|sign in|signed-in|log in to', re.I)
+REAL_FAULT = re.compile(r'output validation|invalid structured content|outputSchema', re.I)
+
+
 def digest(tools):
     return hashlib.sha256(json.dumps(tools, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -98,7 +113,11 @@ for d in dirs:
     fs = [(f, 'auth') for f in (auth or {}).get('findings', []) if status == 401]
     fs += [(f, 'snapshot') for f in (snap or {}).get('findings', [])] + [(f, 'session') for f in (sess or {}).get('findings', [])]
     for f, cmd in fs:
-        findings.append({'url': url, 'name': name, 'command': cmd, 'rule': f['rule'], 'kind': KIND.get(f['rule'], 'other'), 'severity': f['severity'],
+        said = f['message'] + ' ' + ' '.join(f.get('detail') or [])
+        call = f['rule'] in ('session/step-failed', 'session/tool-error')
+        why = None if not call or REAL_FAULT.search(said) else 'transient' if TRANSIENT.search(said) else 'needs_access' if NEEDS_ACCESS.search(said) else None
+        findings.append({'url': url, 'name': name, 'command': cmd, 'rule': f['rule'], 'kind': 'run' if why else KIND.get(f['rule'], 'other'), 'severity': f['severity'],
+                         **({why: True} if why else {}),
                          **({'tool': f['tool']} if f.get('tool') else {}), 'message': f['message'], **({'detail': f['detail'][:5]} if f.get('detail') else {})})
     tools = sorted(t['name'] for t in (menu or {}).get('tools', []))
     exact = digest((menu or {}).get('tools', [])) if menu else ''
