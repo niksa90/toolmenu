@@ -11,6 +11,11 @@
   publishers, three of which held about 350 slots with generated packages; a dry run on
   the 2026-11-29 registry gives 953 publishers, and every package picked had 361 or more
   downloads that week. `picked.tsv` in each week's results lists what was picked and why.
+- **Menu changes on the hosted panel can be read, and told apart from rebuilt text.**
+  `build-http.py` writes a second hash, `menu_hash_loose`, that leaves out numbers,
+  dates, times and IDs in descriptions, titles, defaults and examples, and with `--prev`
+  keeps (gzipped) every menu that changed since the week before. `CHANGES.md` says how many
+  changes went beyond numbers and dates, and labels the ones that didn't.
 - **The stdio pick leaves out the vendors' own npm servers.** The vendor pass checks them
   every week with their own command and settings; the stdio pass starts every package the
   same generic way, so a vendor server could fail there for the run's reasons.

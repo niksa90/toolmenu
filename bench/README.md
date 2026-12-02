@@ -104,6 +104,12 @@ is wrong until shown otherwise.
   --max-reads 5`: five resource reads at most), and a read-only `session --auto` of at
   most 10 calls (`scripts/batch-http.sh`). The same panel every week, so a change
   is the server's.
+  - `servers.tsv` has two menu hashes: `menu_hash`, exact, and `menu_hash_loose`, which
+    leaves out numbers, dates, times and IDs in descriptions, titles, defaults and
+    examples (names stay exact). A menu rebuilt with today's date or a live count changes
+    the first every week and not the second; `CHANGES.md` counts both.
+  - `http/menus/` keeps the vendors' menus, and, gzipped, every other menu that changed
+    since the week before (about 4 MB a week), so a change can be read, not only counted.
 - **stdio servers with a new release, and new ones** (at most 1,000), in containers, with
   the sealed pass that calls every tool (`SEALED=1`) and `snapshot --read-resources`.
   `results/weekly/stdio-versions.tsv` records which version of each package was last

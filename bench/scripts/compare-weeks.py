@@ -5,7 +5,7 @@
 # week's); findings that appeared or went away. Each week's dir holds http/ (build-http.py),
 # when stdio servers were rechecked stdio/ (build-results.py), vendors/ (build-vendors.py: the
 # servers vendors publish, at their latest release) and docker/ (Docker's MCP catalog).
-import json, os, subprocess, sys, collections
+import gzip, json, os, subprocess, sys, tempfile, collections
 
 PREV, CUR = sys.argv[1], sys.argv[2]
 CLI = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), '..', '..', 'dist', 'cli.js')
@@ -35,12 +35,33 @@ def folder(url):
     return ''.join(c if c.isalnum() or c in '._-' else '_' for c in url.removeprefix('https://'))
 
 
+UNPACKED = tempfile.mkdtemp(prefix='toolmenu-menus-')
+
+
+def menu_file(d, url):
+    """A hosted server's kept menu: the vendors' as .json, the rest gzipped (build-http.py)."""
+    path = os.path.join(d, 'http', 'menus', folder(url) + '.json')
+    if os.path.exists(path):
+        return path
+    if os.path.exists(path + '.gz'):
+        out = os.path.join(UNPACKED, os.path.basename(d.rstrip('/')) + '-' + folder(url) + '.json')
+        with gzip.open(path + '.gz', 'rt') as src, open(out, 'w') as dst:
+            dst.write(src.read())
+        return out
+    return None
+
+
 a, b = servers(PREV), servers(CUR)
 fa, fb = findings(PREV), findings(CUR)
 lines = [f'## What changed: {os.path.basename(PREV.rstrip("/"))} → {os.path.basename(CUR.rstrip("/"))}', '']
 moved = [(u, a[u]['mode'], b[u]['mode']) for u in b if u in a and a[u]['mode'] != b[u]['mode']]
 changed = [u for u in b if u in a and a[u]['menu_hash'] and b[u]['menu_hash'] and a[u]['menu_hash'] != b[u]['menu_hash']]
-lines.append(f'{len(b)} hosted servers this week, {len(a)} last week. {len(changed)} menus changed, {len(moved)} servers changed how they answer.')
+# The loose hash (build-http.py) leaves out numbers, dates and IDs in the text: a menu
+# rebuilt with today's date changes its hash every week but not its loose hash.
+has_loose = lambda u: a[u].get('menu_hash_loose') and b[u].get('menu_hash_loose')
+text_only = {u for u in changed if has_loose(u) and a[u]['menu_hash_loose'] == b[u]['menu_hash_loose']}
+beyond = f' ({len(changed) - len(text_only)} beyond numbers, dates and IDs)' if any(has_loose(u) for u in changed) else ''
+lines.append(f'{len(b)} hosted servers this week, {len(a)} last week. {len(changed)} menus changed{beyond}, {len(moved)} servers changed how they answer.')
 lines.append('')
 if moved:
     lines += ['### Up, down or behind a login', '', '| Server | Last week | This week |', '|---|---|---|']
@@ -53,10 +74,10 @@ if changed:
         what = []
         if added: what.append(f'added {", ".join(added[:8])}{" …" if len(added) > 8 else ""}')
         if removed: what.append(f'removed {", ".join(removed[:8])}{" …" if len(removed) > 8 else ""}')
-        if not what: what.append('same tools, definitions changed')
+        if not what: what.append('only numbers, dates or IDs in the text changed' if u in text_only else 'same tools, definitions changed')
         verdict = ''
-        old, new = os.path.join(PREV, 'http', 'menus', folder(u) + '.json'), os.path.join(CUR, 'http', 'menus', folder(u) + '.json')
-        if os.path.exists(old) and os.path.exists(new):
+        old, new = menu_file(PREV, u), menu_file(CUR, u)
+        if old and new:
             r = subprocess.run(['node', CLI, 'review', '--json', old, new], capture_output=True, text=True)
             try:
                 j = json.loads(r.stdout)

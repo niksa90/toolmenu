@@ -23,7 +23,8 @@ if ! docker info > /dev/null 2>&1; then (nohup dockerd > "$WORK/dockerd.log" 2>&
 
 echo "== hosted panel"
 bench/scripts/batch-http.sh bench/corpus/http-panel.tsv "$WORK/http/out" > "$WORK/http/log.txt" 2>&1 || true
-python3 -I bench/scripts/build-http.py "$WORK/http/out" "$R/http" bench/corpus/http-panel.tsv
+PREV=$(ls -d bench/results/weekly/*/ 2>/dev/null | grep -v "/$DATE/" | sort | tail -1 || true)
+python3 -I bench/scripts/build-http.py "$WORK/http/out" "$R/http" bench/corpus/http-panel.tsv ${PREV:+--prev "${PREV}http"}
 
 echo "== stdio: new releases and new servers"
 python3 -I bench/scripts/registry-stdio.py bench/corpus/vendors-npm.tsv > "$WORK/stdio/registry.tsv"  # the vendors' own servers have their own pass, started their way
@@ -59,7 +60,6 @@ else
   echo "Docker's catalog couldn't be fetched this week" > "$R/docker-skipped.txt"
 fi
 
-PREV=$(ls -d bench/results/weekly/*/ 2>/dev/null | grep -v "/$DATE/" | sort | tail -1 || true)
 if [ -n "$PREV" ]; then python3 -I bench/scripts/compare-weeks.py "$PREV" "$R" dist/cli.js > "$R/CHANGES.md"; else echo "First weekly run: nothing to compare with." > "$R/CHANGES.md"; fi
 git rev-parse HEAD > "$R/toolmenu-commit.txt"
 echo "== done: $R"

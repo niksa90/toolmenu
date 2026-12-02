@@ -1,14 +1,25 @@
-# usage: python3 -I bench/scripts/build-http.py <batch-http outdir> <dataset dir> [panel.tsv]
+# usage: python3 -I bench/scripts/build-http.py <batch-http outdir> <dataset dir> [panel.tsv] [--prev <last week's dataset dir>]
 # The results of bench/scripts/batch-http.sh as a dataset:
 #   servers.tsv     one row per URL: name, auth (open / oauth / other), tools, tokens,
-#                   menu hash, calls and answers, findings by level, review verdict;
+#                   menu hash, loose menu hash, calls and answers, findings by level,
+#                   review verdict;
 #   findings.jsonl  every finding, auth check's included, with a kind;
 #   menus/          the menu files of the first <keep> rows of the panel (the vendors),
-#                   for next week's review; the rest are compared by hash and tool names.
-import hashlib, json, os, sys, collections
+#                   for next week's review, and with --prev, gzipped, of every other server
+#                   whose menu changed since last week, so a change can be read and not
+#                   only counted.
+# The loose hash leaves out numbers, dates, times and IDs in descriptions, titles,
+# defaults and examples: a menu whose text is rebuilt with today's date or a live count
+# changes its menu_hash every week but not its loose hash. Names stay exact, so a tool or
+# parameter renamed from v1 to v2 is still a change.
+import gzip, hashlib, json, os, re, sys, collections
 
-OUT, DATASET = sys.argv[1], sys.argv[2]
-PANEL = sys.argv[3] if len(sys.argv) > 3 else None
+args = [a for a in sys.argv[1:]]
+PREV = None
+if '--prev' in args:
+    i = args.index('--prev'); PREV = args[i + 1]; del args[i:i + 2]
+OUT, DATASET = args[0], args[1]
+PANEL = args[2] if len(args) > 2 else None
 KEEP = int(os.environ.get('KEEP_MENUS', '109'))
 KIND = {'auth/discovery': 'spec', 'auth/resource-metadata': 'spec', 'auth/server-metadata': 'spec', 'auth/pkce': 'spec', 'auth/registration': 'heuristic'}
 def kinds():
@@ -32,12 +43,46 @@ def load(path):
         return None
 
 
+LOOSE_KEYS = {'description', 'title', 'default', 'examples', 'example'}
+VOLATILE = re.compile(
+    r'\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?'  # dates and timestamps
+    r'|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b'  # UUIDs
+    r'|\b[0-9a-f]{12,}\b'  # long hex IDs
+    r'|\d+(?:[.,]\d+)*', re.I)  # any other number
+
+
+def loose(value, key=None):
+    if isinstance(value, dict):
+        return {k: loose(v, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [loose(v, key) for v in value]
+    if isinstance(value, str) and key in LOOSE_KEYS:
+        return VOLATILE.sub('#', value)
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and key in LOOSE_KEYS:
+        return '#'
+    return value
+
+
+def digest(tools):
+    return hashlib.sha256(json.dumps(tools, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def last_week():
+    path = os.path.join(PREV, 'servers.tsv') if PREV else None
+    if not path or not os.path.exists(path):
+        return {}
+    lines = open(path).read().splitlines()
+    cols = lines[0].split('\t')
+    return {r['url']: r.get('menu_hash', '') for r in (dict(zip(cols, l.split('\t'))) for l in lines[1:])}
+
+
 def folder(url):
     return ''.join(c if c.isalnum() or c in '._-' else '_' for c in url.removeprefix('https://'))
 
 
 order = [line.rstrip('\n').split('\t') for line in open(PANEL)] if PANEL else []
 keep = {u for _, u in order[:KEEP]}
+before = last_week()
 os.makedirs(os.path.join(DATASET, 'menus'), exist_ok=True)
 rows, findings = [], []
 dirs = [os.path.join(OUT, folder(u)) for _, u in order] if order else [os.path.join(OUT, d) for d in sorted(os.listdir(OUT)) if os.path.isdir(os.path.join(OUT, d))]
@@ -56,18 +101,23 @@ for d in dirs:
         findings.append({'url': url, 'name': name, 'command': cmd, 'rule': f['rule'], 'kind': KIND.get(f['rule'], 'other'), 'severity': f['severity'],
                          **({'tool': f['tool']} if f.get('tool') else {}), 'message': f['message'], **({'detail': f['detail'][:5]} if f.get('detail') else {})})
     tools = sorted(t['name'] for t in (menu or {}).get('tools', []))
-    digest = hashlib.sha256(json.dumps((menu or {}).get('tools', []), sort_keys=True).encode()).hexdigest()[:16] if menu else ''
+    exact = digest((menu or {}).get('tools', [])) if menu else ''
+    loose_hash = digest(loose((menu or {}).get('tools', []))) if menu else ''
     calls = [x for x in (sess or {}).get('steps', []) if x['label'].startswith('call ')]
     c = collections.Counter(f['severity'] for f, _ in fs)
     rows.append({'url': url, 'name': name, 'mode': mode, 'protocol': ((snap or {}).get('server') or {}).get('protocolVersion', ''), 'tools': len(tools),
-                 'tokens': (snap or {}).get('totalTokens', 0), 'menu_hash': digest, 'tool_names': ','.join(tools), 'calls': len(calls),
+                 'tokens': (snap or {}).get('totalTokens', 0), 'menu_hash': exact, 'menu_hash_loose': loose_hash, 'tool_names': ','.join(tools), 'calls': len(calls),
                  'answered': sum(x.get('outcome') == 'answered' for x in calls), 'error': c['error'], 'warn': c['warn'], 'info': c['info'],
                  'review': (rev or {}).get('verdict', '')})
-    if url in keep and menu:
+    if menu and url in keep:
         with open(os.path.join(DATASET, 'menus', folder(url) + '.json'), 'w') as h:
             json.dump(menu, h, indent=1)
+    elif menu and before.get(url) and before[url] != exact:
+        # Compressed: a few long-tail menus run to megabytes (755 tools, ~5 MB as JSON).
+        with gzip.open(os.path.join(DATASET, 'menus', folder(url) + '.json.gz'), 'wt') as h:
+            json.dump(menu, h)
 
-cols = ['url', 'name', 'mode', 'protocol', 'tools', 'tokens', 'menu_hash', 'calls', 'answered', 'error', 'warn', 'info', 'review', 'tool_names']
+cols = ['url', 'name', 'mode', 'protocol', 'tools', 'tokens', 'menu_hash', 'menu_hash_loose', 'calls', 'answered', 'error', 'warn', 'info', 'review', 'tool_names']
 with open(os.path.join(DATASET, 'servers.tsv'), 'w') as h:
     h.write('\t'.join(cols) + '\n')
     for r in rows:

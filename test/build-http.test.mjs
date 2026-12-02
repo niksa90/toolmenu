@@ -1,0 +1,74 @@
+// bench/scripts/build-http.py: the loose menu hash (numbers, dates and IDs in the text
+// left out, names kept exact) and the menus it keeps for next week.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, tempDir } from './helpers.mjs';
+
+const folder = (url) => url.replace(/^https:\/\//, '').replace(/[^A-Za-z0-9._-]/g, '_');
+const tool = (name, description, extra = {}) => ({ name, description, inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'Query', ...extra } } } });
+
+function server(out, url, tools) {
+  const d = join(out, folder(url));
+  mkdirSync(d, { recursive: true });
+  writeFileSync(join(d, 'url.txt'), url);
+  writeFileSync(join(d, 'name.txt'), url.split('/')[2]);
+  const menu = { toolmenu: 1, server: { name: 's', version: '1', protocolVersion: '2025-11-25' }, tools, totalTokens: 100 };
+  writeFileSync(join(d, 'snapshot.json'), JSON.stringify({ ...menu, findings: [] }));
+  writeFileSync(join(d, 'menu.json'), JSON.stringify(menu));
+}
+
+function build(week) {
+  const dir = tempDir(), out = join(dir, 'out'), data = join(dir, 'data');
+  const urls = Object.keys(week);
+  for (const u of urls) server(out, u, week[u]);
+  writeFileSync(join(dir, 'panel.tsv'), urls.map((u) => `${u.split('/')[2]}\t${u}`).join('\n') + '\n');
+  return { dir, out, data, panel: join(dir, 'panel.tsv') };
+}
+
+const rows = (data) => {
+  const [head, ...lines] = readFileSync(join(data, 'servers.tsv'), 'utf8').trim().split('\n');
+  const cols = head.split('\t');
+  return Object.fromEntries(lines.map((l) => Object.fromEntries(l.split('\t').map((v, i) => [cols[i], v]))).map((r) => [r.url, r]));
+};
+const run = (out, data, panel, prev) => {
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/build-http.py'), out, data, panel, ...(prev ? ['--prev', prev] : [])],
+    { encoding: 'utf8', env: { ...process.env, KEEP_MENUS: '0' } });
+  assert.equal(r.status, 0, r.stderr);
+  return rows(data);
+};
+
+const A = 'https://a.example/mcp', B = 'https://b.example/mcp', C = 'https://c.example/mcp', D = 'https://d.example/mcp';
+const week1 = {
+  [A]: [tool('prices', 'Prices as of 2026-11-22T08:00:00Z, 1,204 items, id 3f9a2c1d4e5b')],
+  [B]: [tool('search', 'Search the docs.')],
+  [C]: [tool('get_v1', 'Get a record.')],
+  [D]: [tool('find', 'Find things.', { default: 'top 10' })],
+};
+const week2 = {
+  [A]: [tool('prices', 'Prices as of 2026-11-29T08:00:00Z, 1,317 items, id 9b8a7c6d5e4f')],
+  [B]: [tool('search', 'Search the docs and the forum.')],
+  [C]: [tool('get_v2', 'Get a record.')],
+  [D]: [tool('find', 'Find things.', { default: 'top 20' })],
+};
+
+test('build-http: the loose hash ignores numbers, dates and IDs in text, not names or wording', () => {
+  const w1 = build(week1), w2 = build(week2);
+  const r1 = run(w1.out, w1.data, w1.panel), r2 = run(w2.out, w2.data, w2.panel, w1.data);
+  for (const u of [A, B, C, D]) assert.notEqual(r1[u].menu_hash, r2[u].menu_hash, `${u}: the exact hash changed`);
+  assert.equal(r1[A].menu_hash_loose, r2[A].menu_hash_loose, 'a date, a count and an ID in a description');
+  assert.equal(r1[D].menu_hash_loose, r2[D].menu_hash_loose, 'a number in a default');
+  assert.notEqual(r1[B].menu_hash_loose, r2[B].menu_hash_loose, 'reworded');
+  assert.notEqual(r1[C].menu_hash_loose, r2[C].menu_hash_loose, 'a tool renamed from v1 to v2');
+});
+
+test('build-http: with --prev, the menus of servers that changed are kept; without it, only the first rows', () => {
+  const w1 = build(week1), w2 = build({ ...week2, [B]: week1[B] });
+  run(w1.out, w1.data, w1.panel);
+  assert.ok(!existsSync(join(w1.data, 'menus', folder(A) + '.json')), 'no --prev, KEEP_MENUS 0: nothing kept');
+  run(w2.out, w2.data, w2.panel, w1.data);
+  assert.ok(existsSync(join(w2.data, 'menus', folder(A) + '.json.gz')), 'A changed: kept, gzipped');
+  assert.ok(!existsSync(join(w2.data, 'menus', folder(B) + '.json.gz')), 'B did not change: not kept');
+});
