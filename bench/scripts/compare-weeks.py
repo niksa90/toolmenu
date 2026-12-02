@@ -25,6 +25,8 @@ def findings(d):
     out = collections.defaultdict(set)
     if os.path.exists(path):
         for line in open(path):
+            if not line.strip():
+                continue
             f = json.loads(line)
             if f['severity'] != 'info' and f['kind'] != 'run':
                 out[f['url']].add((f['rule'], f['severity']))
@@ -54,6 +56,47 @@ def menu_file(d, url):
 a, b = servers(PREV), servers(CUR)
 fa, fb = findings(PREV), findings(CUR)
 lines = [f'## What changed: {os.path.basename(PREV.rstrip("/"))} → {os.path.basename(CUR.rstrip("/"))}', '']
+
+# toolmenu itself: each week runs the newest one, and a new rule or a changed check moves
+# the numbers as surely as a server does. Last week's commit is in its toolmenu-commit.txt;
+# this week's isn't written yet when this runs, so it's the checkout's. TOOLMENU_REPO
+# points the git calls at another repository (tests).
+REPO = os.environ.get('TOOLMENU_REPO', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+
+
+def git(*args):
+    r = subprocess.run(['git', '-C', REPO, *args], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def commit_of(d):
+    path = os.path.join(d, 'toolmenu-commit.txt')
+    return open(path).read().strip() if os.path.exists(path) else (git('rev-parse', 'HEAD') or '').strip()
+
+
+def entries(sha):
+    """The CHANGELOG's entries at a commit, by their bold lead: '- **Lead.** …'."""
+    text = git('show', f'{sha}:CHANGELOG.md') or ''
+    return [l[4:l.index('**', 4)] for l in text.splitlines() if l.startswith('- **') and '**' in l[4:]]
+
+
+def version(sha):
+    try:
+        return json.loads(git('show', f'{sha}:package.json') or '{}').get('version')
+    except ValueError:
+        return None
+
+
+was, now = commit_of(PREV), commit_of(CUR)
+if was and now and was != now:
+    v1, v2 = version(was), version(now)
+    label = lambda v, sha: f'{v} ({sha[:7]})' if v else sha[:7]
+    new = [e for e in entries(now) if e not in set(entries(was))]
+    lines += ['### toolmenu changed', '', f'This week ran toolmenu {label(v2, now)}; last week {label(v1, was)}. '
+              + ('New in its CHANGELOG since then, any of which can move the numbers below:' if new else
+                 'Its CHANGELOG has no new entry; check the commits between them if numbers moved.' if v1 or v2 else
+                 'Its history isn\'t in this checkout, so what changed can\'t be listed.'), '']
+    lines += [f'- {e}' for e in new[:25]] + ([f'- … and {len(new) - 25} more'] if len(new) > 25 else []) + ([''] if new else [])
 moved = [(u, a[u]['mode'], b[u]['mode']) for u in b if u in a and a[u]['mode'] != b[u]['mode']]
 changed = [u for u in b if u in a and a[u]['menu_hash'] and b[u]['menu_hash'] and a[u]['menu_hash'] != b[u]['menu_hash']]
 # The loose hash (build-http.py) leaves out numbers, dates and IDs in the text: a menu
@@ -109,6 +152,8 @@ def stdio_findings(d):
     out = collections.defaultdict(set)
     if os.path.exists(path):
         for line in open(path):
+            if not line.strip():
+                continue
             f = json.loads(line)
             if f['severity'] != 'info' and f['kind'] in ('spec', 'client'):
                 out[f['pkg']].add((f['rule'], f['severity']))

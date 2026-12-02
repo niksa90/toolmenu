@@ -134,7 +134,10 @@ is wrong until shown otherwise.
   - The vendors' own npm servers (`corpus/vendors-npm.tsv`) are left out: their pass
     checks them every week, started with their own command and settings, where a
     generic start could fail for the run's reasons and count against them.
-- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`): servers that
+- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`). It opens with
+  toolmenu's own change when there is one, the version step and the CHANGELOG entries
+  that are new since last week, since a new rule moves the numbers as surely as a server
+  does. Then: servers that
   went up, down or behind a login, menus that changed (and, for the vendors, `toolmenu
   review` of last week's menu against this week's), findings that appeared or went away.
 

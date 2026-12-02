@@ -22,6 +22,11 @@
   is marked `needs_access`. Both are kept as the run's, so `CHANGES.md` no longer lists
   them as new errors. On the 2026-11-29 run that is 13 of 42 `session/step-failed` errors
   and 11 `session/tool-error` warnings. Timeouts and output-schema errors stay findings.
+- **`CHANGES.md` says when toolmenu itself changed.** Each week runs the newest toolmenu,
+  and in November a check that moved from error to warning (Microsoft Entra's PKCE) looked
+  like a server fixing something. It now opens with the version step and the CHANGELOG
+  entries that are new since the week before. A week with no hosted findings no longer
+  stops the script on the empty file's blank line.
 - **The stdio pick leaves out the vendors' own npm servers.** The vendor pass checks them
   every week with their own command and settings; the stdio pass starts every package the
   same generic way, so a vendor server could fail there for the run's reasons.

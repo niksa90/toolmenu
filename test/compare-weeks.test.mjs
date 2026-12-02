@@ -82,3 +82,27 @@ test('compare-weeks: menus changed, servers moved, fixes and regressions, and th
   spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8' });
   assert.equal(readFileSync(join(dir, 'trend.tsv'), 'utf8').trim().split('\n').length, 2);
 });
+
+test('compare-weeks: says when toolmenu itself changed between the weeks, with its new CHANGELOG entries', () => {
+  const dir = tempDir(), repo = join(dir, 'repo');
+  mkdirSync(repo);
+  const g = (...args) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).stdout.trim();
+  g('init', '-q');
+  const commit = (version, entries) => {
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ version }));
+    writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n\n' + entries.map((e) => `- **${e}** More.\n`).join(''));
+    g('add', '-A'); g('commit', '-q', '-m', version);
+    return g('rev-parse', 'HEAD');
+  };
+  const old = commit('0.29.0', ['An old fix.']);
+  const now = commit('0.30.2', ['`auth/pkce` is a warning for Entra.', 'An old fix.']);
+  const args = { vendorTools: ['get_a'], mode: 'open', httpFindings: [], stdio: [], stdioFindings: [] };
+  const prev = week(dir, '2026-11-22', args), cur = week(dir, '2026-11-29', args);
+  writeFileSync(join(prev, 'toolmenu-commit.txt'), old + '\n');
+  writeFileSync(join(cur, 'toolmenu-commit.txt'), now + '\n');
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8', env: { ...process.env, TOOLMENU_REPO: repo } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /### toolmenu changed\n\nThis week ran toolmenu 0\.30\.2 \([0-9a-f]{7}\); last week 0\.29\.0 \([0-9a-f]{7}\)\. New in its CHANGELOG since then/);
+  assert.match(r.stdout, /\n- `auth\/pkce` is a warning for Entra\.\n/);
+  assert.ok(!r.stdout.includes('- An old fix.'), 'an entry both weeks had is not new');
+});
