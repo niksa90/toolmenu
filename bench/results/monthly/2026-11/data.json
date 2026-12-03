@@ -26,15 +26,17 @@
    "unreachable": 243
   },
   "listing": 1106,
-  "menus_all_month": 1044,
+  "menus_all_month": 1043,
   "changed": 377,
   "steps": 3,
   "churn": [
-   667,
+   666,
    220,
    83,
    74
   ],
+  "basis": "exact",
+  "text_only_changes": 0,
   "change_kinds": {
    "same tools, definitions changed": 392,
    "tools added, none removed": 173,

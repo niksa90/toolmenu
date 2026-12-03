@@ -1,5 +1,58 @@
 # Changelog
 
+## Unreleased
+
+### Bench
+
+- **The weekly stdio pick favours packages people use.** Candidates are ranked by last
+  week's npm downloads (`bench/scripts/npm-downloads.py`, cached in
+  `bench/results/weekly/npm-downloads.tsv`), with at most 2 per publisher (the GitHub
+  owner, else the npm scope, else the registry namespace). Before, the first 1,000 in a
+  seeded order went to 590 publishers, three of which held about 350 slots with generated
+  packages; a dry run on the 2026-11-29 registry gives 953 publishers, and every package picked had 361 or more
+  downloads that week. `picked.tsv` in each week's results lists what was picked and why.
+- **Menu changes on the hosted panel can be read, and told apart from rebuilt text.**
+  `build-http.py` writes a second hash, `menu_hash_loose`, that leaves out numbers,
+  dates, times and IDs in descriptions, titles, defaults and examples, and with `--prev`
+  keeps (gzipped) every menu that changed since the week before. `CHANGES.md` says how many
+  changes went beyond numbers and dates, and labels the ones that didn't.
+- **Failed calls the run caused aren't counted against hosted servers.** A tool that
+  answered "server busy, retry shortly" or a gateway 502 is marked `transient`; one that
+  asked for a key, a token, a paid plan or an x402 payment, which the bench never sends,
+  is marked `needs_access`. Both are kept as the run's, so `CHANGES.md` no longer lists
+  them as new errors. On the 2026-11-29 run that is 13 of 42 `session/step-failed` errors
+  and 11 `session/tool-error` warnings. Timeouts and output-schema errors stay findings.
+- **`CHANGES.md` says when toolmenu itself changed.** Each week runs the newest toolmenu,
+  and in November a check that moved from error to warning (Microsoft Entra's PKCE) looked
+  like a server fixing something. It now opens with the version step and the CHANGELOG
+  entries that are new since the week before. A week with no hosted findings no longer
+  stops the script on the empty file's blank line.
+- **A server given a dummy service isn't blamed for failing to reach it.** Vendor and
+  Docker catalog servers whose settings name a URL, host or database get one that nothing
+  answers. When they then can't connect, or hang trying (`schemacrawler-ai`, `couchbase`),
+  the finding is kept as the run's, marked `needs_service`. A setting needs a service when
+  its value is the dummy address or its name has a whole word for one (`GHOST_KEY` doesn't),
+  and a hang counts only after a failed connection. On the 2026-11-29 Docker catalog run
+  that is 5 of 62 errors and 22 of 210 warnings; calls that refused their arguments stay
+  the server's.
+- **A wrong registry URL is reported as the registry's.** When a hosted server's metadata
+  names another URL on the same host (the registry lists `https://mcp.oathlayer.com`, the
+  metadata `…/mcp`), `batch-http.sh` runs discovery there too. If it passes, the
+  `auth/resource-metadata` error is kept as kind `registry`, with `serves_at`, and
+  `CHANGES.md` lists it under "Registry entries with the wrong URL" instead of the
+  server's findings.
+- **The monthly report counts menu changes beyond numbers and dates** once every week of
+  its window has the loose hash, and says how many changes were text alone. It counts
+  only servers that list tools, keeps its prose to the month's own weeks, skips blank
+  lines in findings files, and orders tied rows the same way every run. November's base
+  is 1,043 servers, not 1,044: one listed no tools in a run.
+- **The stdio pick leaves out the vendors' own npm servers.** The vendor pass checks them
+  every week with their own command and settings; the stdio pass starts every package the
+  same generic way, so a vendor server could fail there for the run's reasons.
+- **`CHANGES.md` counts vendor and Docker catalog servers both weeks.** It said "231 this
+  week, 231 also last week" when last week had 236: the second number was the servers in
+  both. It now gives this week's, last week's and those in both.
+
 ## 0.30.2
 
 ### Fixed

@@ -94,6 +94,10 @@ findings on every run.
 - Scripts are read while they run: don't edit one that a batch is using.
 - Reports and issue drafts about other projects stay out of the repository; the datasets
   are the record.
+- The monthly State of MCP report (`bench/results/monthly/<YYYY-MM>/`) is the one exception:
+  research the maintainer publishes, built from the datasets by `monthly-report.py`. It
+  names vendors' own servers only, never a one-person server, and every claim in its
+  `notes.md` is checked against the data before it's committed.
 - In Claude Code, the `bench-finding-checker` subagent does the ruling-out for one
   finding and answers "holds", "the run's" or "can't tell".
 

@@ -71,7 +71,7 @@ test('compare-weeks: menus changed, servers moved, fixes and regressions, and th
   assert.match(out, /3 rechecked: 2 new releases of servers checked before, 1 servers new to the bench/);
   assert.match(out, /fixed in `fixed-pkg@1\.1\.0` \(was `fixed-pkg@1\.0\.0`\): `spec\/schema`/);
   assert.match(out, /new in `broken-pkg@1\.1\.0` \(was `broken-pkg@1\.0\.0`\): `menu\/duplicate-name` \(error\)/);
-  assert.match(out, /### Vendors' own servers\n\n2 this week, 2 also last week: 2 new releases, 1 menus changed, 0 started that didn't, 1 stopped\./);
+  assert.match(out, /### Vendors' own servers\n\n2 this week and 2 last week, 2 in both: 2 new releases, 1 menus changed, 0 started that didn't, 1 stopped\./);
   assert.match(out, /- stopped starting: `gone-mcp@1\.1\.0`: ModuleNotFoundError/);
   assert.match(out, /- menu changed: `@pay\/mcp@1\.1\.0`: removed refund \(2 → 1 tools\) · review: \*\*breaking\*\*/);
   assert.match(out, /- fixed in `@pay\/mcp@1\.1\.0`: `menu\/nondeterministic`/);
@@ -81,4 +81,45 @@ test('compare-weeks: menus changed, servers moved, fixes and regressions, and th
   // Run again for the same week: the line is replaced, not added twice.
   spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8' });
   assert.equal(readFileSync(join(dir, 'trend.tsv'), 'utf8').trim().split('\n').length, 2);
+});
+
+test('compare-weeks: says when toolmenu itself changed between the weeks, with its new CHANGELOG entries', () => {
+  const dir = tempDir(), repo = join(dir, 'repo');
+  mkdirSync(repo);
+  const g = (...args) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).stdout.trim();
+  g('init', '-q');
+  const commit = (version, entries) => {
+    writeFileSync(join(repo, 'package.json'), JSON.stringify({ version }));
+    writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n\n' + entries.map((e) => `- **${e}** More.\n`).join(''));
+    g('add', '-A'); g('commit', '-q', '-m', version);
+    return g('rev-parse', 'HEAD');
+  };
+  const old = commit('0.29.0', ['An old fix.']);
+  const now = commit('0.30.2', ['`auth/pkce` is a warning for Entra.', 'An old fix.']);
+  const args = { vendorTools: ['get_a'], mode: 'open', httpFindings: [], stdio: [], stdioFindings: [] };
+  const prev = week(dir, '2026-11-22', args), cur = week(dir, '2026-11-29', args);
+  writeFileSync(join(prev, 'toolmenu-commit.txt'), old + '\n');
+  writeFileSync(join(cur, 'toolmenu-commit.txt'), now + '\n');
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8', env: { ...process.env, TOOLMENU_REPO: repo } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /### toolmenu changed\n\nThis week ran toolmenu 0\.30\.2 \([0-9a-f]{7}\); last week 0\.29\.0 \([0-9a-f]{7}\)\. New in its CHANGELOG since then/);
+  assert.match(r.stdout, /\n- `auth\/pkce` is a warning for Entra\.\n/);
+  assert.ok(!r.stdout.includes('- An old fix.'), 'an entry both weeks had is not new');
+  // Last week's commit missing from the checkout (a shallow clone): say so, list nothing.
+  writeFileSync(join(prev, 'toolmenu-commit.txt'), '0123456789abcdef0123456789abcdef01234567\n');
+  const m = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8', env: { ...process.env, TOOLMENU_REPO: repo } });
+  assert.equal(m.status, 0, m.stderr);
+  assert.match(m.stdout, /### toolmenu changed\n\nThis week ran toolmenu 0\.30\.2 \([0-9a-f]{7}\); last week 0123456\. Its history isn't in this checkout/);
+  assert.ok(!m.stdout.includes('- `auth/pkce`'), 'no list against a commit that is not here');
+});
+
+test('compare-weeks: registry entries with the wrong URL get their own section, not the findings list', () => {
+  const dir = tempDir();
+  const reg = { url: 'https://other.example/mcp', name: 'other', command: 'auth', rule: 'auth/resource-metadata', kind: 'registry', severity: 'error', message: 'm', serves_at: 'https://other.example/mcp/v2' };
+  const prev = week(dir, '2026-11-22', { vendorTools: ['get_a'], mode: 'oauth', httpFindings: [{ ...reg, url: 'https://x.example/mcp' }], stdio: [], stdioFindings: [] });
+  const cur = week(dir, '2026-11-29', { vendorTools: ['get_a'], mode: 'oauth', httpFindings: [reg], stdio: [], stdioFindings: [] });
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /### Registry entries with the wrong URL\n\n1 hosted servers are listed at a URL their own metadata doesn't name[^\n]*New this week: 1\.\n\n- other: listed at `https:\/\/other\.example\/mcp`, serves at `https:\/\/other\.example\/mcp\/v2`/);
+  assert.ok(!/new on other: `auth\/resource-metadata`/.test(r.stdout), 'not listed as a new finding');
 });
