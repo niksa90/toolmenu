@@ -42,7 +42,7 @@ def tsv(path):
 
 
 def jsonl(path):
-    return [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+    return [json.loads(l) for l in open(path) if l.strip()] if os.path.exists(path) else []
 
 
 def day(w):
@@ -64,15 +64,22 @@ def toolmenu_version(w):
 
 # --- hosted: the panel, week by week --------------------------------------------------
 hosted = {w: tsv(os.path.join(WEEKS, w, 'http', 'servers.tsv')) for w in window}
-hashes = {w: {r['url']: r['menu_hash'] for r in hosted[w] if r['menu_hash']} for w in window}
+lists = lambda r: r['menu_hash'] and int(r['tools'] or 0) > 0
+exact = {w: {r['url']: r['menu_hash'] for r in hosted[w] if lists(r)} for w in window}
+# The loose hash (build-http.py) leaves out numbers, dates and IDs in the text. When every
+# week has it, a change is counted only when it goes beyond those: a menu rebuilt with
+# today's date isn't a server changing its tools.
+LOOSE = bool(window) and all(hosted[w] and 'menu_hash_loose' in hosted[w][0] for w in window)
+hashes = {w: {r['url']: r['menu_hash_loose'] for r in hosted[w] if lists(r) and r['menu_hash_loose']} for w in window} if LOOSE else exact
 steps = list(zip(window, window[1:]))
 always = set.intersection(*(set(hashes[w]) for w in window)) if window else set()
 changes = {u: sum(1 for a, b in steps if hashes[a][u] != hashes[b][u]) for u in always}
+text_only = sum(1 for u in always for a, b in steps if exact[a].get(u) != exact[b].get(u) and hashes[a][u] == hashes[b][u]) if LOOSE else 0
 churn = [sum(1 for c in changes.values() if c == k) for k in range(len(steps) + 1)]
 changed = sum(churn[1:])
 # What kind of change each step was, from the tool names: a tool gone, tools only added, or
 # the same names with different definitions (descriptions, schemas).
-names = {w: {r['url']: {t for t in r['tool_names'].split(',') if t} for r in hosted[w] if r['menu_hash']} for w in window}
+names = {w: {r['url']: {t for t in r['tool_names'].split(',') if t} for r in hosted[w] if lists(r)} for w in window}
 kinds = {'same tools, definitions changed': 0, 'tools added, none removed': 0, 'a tool removed': 0}
 removers, every_reshaped = set(), 0
 for u in always:
@@ -131,7 +138,7 @@ for u in set().union(*causes.values()):
     has = [k for k in causes if u in causes[k]]
     key = has[0] if len(has) == 1 else ' + '.join({'missing 2026-07-28 fields': 'missing fields', 'breaks its own outputSchema': 'breaks its outputSchema'}.get(k, k) for k in has)
     groups[key] = groups.get(key, 0) + 1
-client_fail_groups = sorted(groups.items(), key=lambda g: -g[1])
+client_fail_groups = sorted(groups.items(), key=lambda g: (-g[1], g[0]))
 
 # --- the trend table ---------------------------------------------------------------------
 trend = [r for r in tsv(os.path.join(WEEKS, 'trend.tsv')) if r['week'] <= last][-8:]
@@ -211,6 +218,7 @@ data = {
     'hosted': {
         'panel': len(cur), 'modes': modes, 'listing': len(listing),
         'menus_all_month': len(always), 'changed': changed, 'steps': len(steps), 'churn': churn,
+        'basis': 'loose' if LOOSE else 'exact', 'text_only_changes': text_only,
         'change_kinds': kinds, 'removed_a_tool': len(removers), 'every_week_reshaped': every_reshaped,
         'tools_median': statistics.median(tools) if tools else 0, 'tools_p90': tools[int(.9 * len(tools))] if tools else 0,
         'tools_max': tools[-1] if tools else 0, 'tokens_median': statistics.median(tokens) if tokens else 0,
@@ -250,8 +258,10 @@ if NOTES:
 H = data['hosted']
 fmt = lambda n: f'{n:,}'
 pct = round(100 * H['changed'] / H['menus_all_month']) if H['menus_all_month'] else 0
-fails = [p['value'] for p in series['hosted_client_fails'] if p['value'] is not None]
-open_ = [p['value'] for p in series['hosted_open'] if p['value'] is not None]
+# Prose speaks of this month only; the charts may show earlier weeks for context.
+month_series = {k: [p for p in v if p['week'] in weeks] for k, v in series.items()}
+fails = [p['value'] for p in month_series['hosted_client_fails'] if p['value'] is not None]
+open_ = [p['value'] for p in month_series['hosted_open'] if p['value'] is not None]
 n_breaking = len(breaking)
 n_reviewed = menus_changed['vendors'] + menus_changed['docker']
 bpct = round(100 * n_breaking / n_reviewed) if n_reviewed else 0
@@ -299,7 +309,8 @@ one_in = lambda part, whole: f'about 1 in {round(whole / part)}' if part else 'n
 # caveats change how the numbers read; the procedural ones say how the runs work.
 Q = {
     'change': ('How much do MCP tool menus change?',
-               f'{pct}% of the panel changed its menu at least once over {len(weeks)} weekly runs. Most changes reworded what was there; {one_in(removed_steps, n_changes)} removed a tool.'),
+               f'{pct}% of the panel changed its menu at least once over {len(weeks)} weekly runs. Most changes reworded what was there; {one_in(removed_steps, n_changes)} removed a tool.'
+               + (f' Changes to numbers, dates or IDs alone aren\'t counted: {fmt(text_only)} more week-to-week changes were only that.' if LOOSE else '')),
     'breaking': ('How often do those changes break backward compatibility?',
                  f'{bpct}% of the vendor menu changes toolmenu reviewed would break a client written against the week before: {n_breaking} of {n_reviewed}.'),
     'failures': ('Where does protocol compliance fail, and why?',

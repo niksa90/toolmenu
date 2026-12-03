@@ -14,7 +14,7 @@ In November I started tracking a fixed panel of 2,109 hosted MCP servers, alongs
 
 Four weeks of observations are not enough to describe the whole MCP ecosystem. They are enough to start seeing patterns.
 
-- **36%** of the 1,044 hosted servers that listed tools in every run changed their menu at least once; 74 changed it every week.
+- **36%** of the 1,043 hosted servers that listed tools in every run changed their menu at least once; 74 changed it every week.
 - **16%** of reviewed vendor menu changes (12 of 76) would break a caller written against the week before.
 - **27** hosted servers send results the official SDK client rejects.
 
@@ -22,16 +22,16 @@ Four weeks of observations are not enough to describe the whole MCP ecosystem. T
 
 **36% of the panel changed its menu at least once over 4 weekly runs. Most changes reworded what was there; about 1 in 14 removed a tool.**
 
-Of the 1,044 hosted servers that listed tools in every run from 9 Nov to 29 Nov, by how many of the 3 week-to-week steps changed the menu:
+Of the 1,043 hosted servers that listed tools in every run from 9 Nov to 29 Nov, by how many of the 3 week-to-week steps changed the menu:
 
 | Steps with a change | Servers |
 |---|---|
-| 0 of 3 | 667 |
+| 0 of 3 | 666 |
 | 1 of 3 | 220 |
 | 2 of 3 | 83 |
 | 3 of 3 | 74 |
 
-The 1,044 are the panel servers that listed tools in all 4 runs, out of 2,109. On 29 Nov, 760 of the others needed a login (728 OAuth, 32 another credential), 243 didn't answer, and 62 were open but missing a menu in at least one earlier run.
+The 1,043 are the panel servers that listed tools in all 4 runs, out of 2,109. On 29 Nov, 760 of the others needed a login (728 OAuth, 32 another credential), 243 didn't answer, and 63 were open but missing a menu in at least one earlier run.
 
 The changes, by kind. 608 changes in all: 222, 192 and 194 in the 3 weeks after 9 Nov.
 
