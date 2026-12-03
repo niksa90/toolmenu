@@ -1,0 +1,141 @@
+// bench/scripts/monthly-report.py on made-up weeks: the window, menu churn, client
+// failures, vendor verdicts read from CHANGES.md, the notes, and the files it writes.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ROOT, tempDir } from './helpers.mjs';
+
+const HTTP_COLS = ['url', 'name', 'mode', 'protocol', 'tools', 'tokens', 'menu_hash', 'calls', 'answered', 'error', 'warn', 'info', 'review', 'tool_names'];
+const STDIO_COLS = ['pkg', 'repo', 'protocol', 'tools', 'tokens', 'calls', 'answered', 'error', 'warn', 'info', 'review'];
+const tsv = (cols, rows) => [cols.join('\t'), ...rows.map((r) => cols.map((c) => r[c] ?? '').join('\t'))].join('\n') + '\n';
+const jsonl = (list) => list.map((x) => JSON.stringify(x)).join('\n') + '\n';
+
+// Three hosted servers: a changes in both steps, b in one, c in none; d is down in one week
+// so it isn't counted; e fails in a client (no resultType) in the last week.
+const HASHES = {
+  '2026-10-25': { a: 'a1', b: 'b1', c: 'c1', d: 'd1', e: 'e1' },
+  '2026-11-01': { a: 'a2', b: 'b1', c: 'c1', e: 'e1' },
+  '2026-11-08': { a: 'a3', b: 'b2', c: 'c1', d: 'd2', e: 'e1' },
+};
+const CHANGES = `## What changed
+
+### Vendors' own servers
+
+98 this week.
+
+- new release: \`acme-mcp@1.4.0\` → \`acme-mcp@1.5.0\`
+- new release: \`other-mcp@2.0.0\` → \`other-mcp@2.0.1\`
+- menu changed: \`acme-mcp@1.5.0\`: removed old_tool (5 → 4 tools) · review: **breaking**, ✗ don't accept as is: 3 breaking changes, and no release versions.
+- menu changed: \`other-mcp@2.0.1\`: same tools, definitions changed (2 → 2 tools) · review: **safe**, ✓ safe to accept.
+
+### Docker's MCP catalog
+
+10 this week.
+
+- new release: \`mcp/thing@sha256:aaa\` → \`mcp/thing@sha256:bbb\`
+- menu changed: \`mcp/thing@sha256:bbb\`: same tools, definitions changed (3 → 3 tools) · review: **breaking**, ✗ don't accept as is: 1 breaking change, and no release versions.
+
+### Trend
+`;
+
+function weeks(dir) {
+  const W = join(dir, 'weekly');
+  for (const [date, hashes] of Object.entries(HASHES)) {
+    const d = join(W, date);
+    mkdirSync(join(d, 'http'), { recursive: true });
+    mkdirSync(join(d, 'stdio'), { recursive: true });
+    const rows = Object.entries(hashes).map(([n, h]) => ({ url: `https://${n}.example/mcp`, name: n, mode: 'open', protocol: n === 'e' ? '2026-07-28' : '2025-11-25', tools: n === 'a' ? 200 : 4, tokens: n === 'a' ? 20000 : 400, menu_hash: h, tool_names: n === 'b' && date === '2026-11-08' ? 'x' : 'x,y' }));
+    rows.push({ url: 'https://locked.example/mcp', name: 'locked', mode: 'oauth', tools: 0, tokens: 0, menu_hash: '' });
+    writeFileSync(join(d, 'http', 'servers.tsv'), tsv(HTTP_COLS, rows));
+    const last = date === '2026-11-08';
+    writeFileSync(join(d, 'http', 'findings.jsonl'), last ? jsonl([{ url: 'https://e.example/mcp', rule: 'session/result-type', kind: 'spec', severity: 'error', message: 'm', detail: ['t (step 2)'] }]) : '');
+    writeFileSync(join(d, 'stdio', 'servers.tsv'), tsv(STDIO_COLS, [{ pkg: `@pub/one@1.0.${date.slice(-1)}`, tools: 2 }, { pkg: 'solo@1.0.0', tools: 1 }]));
+    writeFileSync(join(d, 'stdio', 'findings.jsonl'), date === '2026-11-01' ? jsonl([{ pkg: '@pub/one@1.0.1', rule: 'spec/schema', kind: 'spec', severity: 'error', message: 'm' }]) : '');
+    if (date !== '2026-10-25') writeFileSync(join(d, 'CHANGES.md'), date === '2026-11-08' ? CHANGES : '');
+  }
+  writeFileSync(join(W, 'trend.tsv'), [
+    'week\thosted\thosted_open\thosted_menus_changed\thosted_client_fails\thosted_with_findings\tstdio_rechecked\tstdio_client_fails',
+    '2026-10-25\t6\t5\t0\t0\t0\t2\t0', '2026-11-01\t6\t4\t1\t0\t0\t2\t1', '2026-11-08\t6\t5\t2\t1\t1\t2\t0',
+  ].join('\n') + '\n');
+  return W;
+}
+
+function run(dir, extra = []) {
+  const out = join(dir, 'out');
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/monthly-report.py'), '2026-11', out, '--weeks', weeks(dir), ...extra], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return { out, data: JSON.parse(readFileSync(join(out, 'data.json'), 'utf8')), md: readFileSync(join(out, 'state-of-mcp-2026-11.md'), 'utf8'), html: readFileSync(join(out, 'state-of-mcp-2026-11.html'), 'utf8') };
+}
+
+test('monthly report: the window starts the week before the month, and churn counts servers up in every run', () => {
+  const { data } = run(tempDir());
+  assert.deepEqual(data.window, ['2026-10-25', '2026-11-01', '2026-11-08']);
+  assert.deepEqual(data.weeks, ['2026-11-01', '2026-11-08']);
+  assert.equal(data.hosted.menus_all_month, 4, 'd was down one week, the OAuth server lists nothing');
+  assert.deepEqual(data.hosted.churn, [2, 1, 1]);
+  assert.equal(data.hosted.changed, 2);
+  assert.deepEqual(data.hosted.change_kinds, { 'same tools, definitions changed': 2, 'tools added, none removed': 0, 'a tool removed': 1 });
+  assert.equal(data.hosted.removed_a_tool, 1);
+  assert.equal(data.hosted.every_week_reshaped, 0, 'a changed every step, but only its definitions');
+  assert.equal(data.hosted.over_vs_code, 1);
+  assert.equal(data.hosted.over_10k_tokens, 1);
+  assert.deepEqual(data.hosted.client_fail_causes, { 'missing 2026-07-28 fields': 1 });
+});
+
+test('monthly report: vendor and Docker verdicts come from CHANGES.md', () => {
+  const { data, md } = run(tempDir());
+  assert.deepEqual(data.vendors.releases, { vendors: 2, docker: 1 });
+  assert.deepEqual(data.vendors.menus_changed, { vendors: 2, docker: 1 });
+  assert.deepEqual(data.vendors.breaking.map((b) => [b.server, b.release, b.changes, b.catalog, b.removed]), [
+    ['acme-mcp', '1.5.0', 3, 'vendors', 'old_tool'],
+    ['mcp/thing', 'image of 8 Nov', 1, 'docker', null],
+  ]);
+  assert.match(md, /\| `acme-mcp` \| 1\.5\.0 \| 3 \(removed `old_tool`\) \|/);
+});
+
+test('monthly report: stdio failures over the month, the headline, and every placeholder filled', () => {
+  const { data, md, html, out } = run(tempDir());
+  assert.deepEqual(data.stdio, {
+    with_menu: 2, with_menu_releases: 3, client_fail: 1, client_fail_releases: 1,
+    top_publisher: 1, top_publisher_releases: 1,
+    top_publisher_weeks: [
+      { week: '2026-11-01', checked: 1, failing: 1, protocol: 'none' },
+      { week: '2026-11-08', checked: 1, failing: 0, protocol: 'none' },
+    ],
+  });
+  // Every breakdown adds up to the total it breaks down.
+  const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+  assert.equal(sum(data.hosted.step_changes.map((x) => x.value)), sum(Object.values(data.hosted.change_kinds)), 'weekly bars sum to the changes by kind');
+  assert.equal(sum(data.hosted.client_fail_groups.map(([, n]) => n)), 1, 'each failing server counted once');
+  assert.deepEqual(data.hosted.refresh, { changes: 3, kept_every_tool: 2, removed_a_tool: 1 });
+  assert.match(md, /### What a refreshed menu could change\n\n2 of the 3 menu changes \(66\.7%\) kept the existing tools available\. That doesn't make them harmless/);
+  assert.match(md, /not of how successfully a model would adapt/);
+  assert.match(md, /The 1 hosted servers the official SDK client rejects are a separate category, a failure of protocol compliance\./);
+  assert.match(md, /^# 50% of hosted MCP servers changed their tool list in November$/m, 'no notes: the computed finding is the title');
+  assert.ok(!html.includes('{{'), 'no placeholder left in the page');
+  assert.ok(!readFileSync(join(out, 'card.html'), 'utf8').includes('{{'), 'no placeholder left in the card');
+  const grid = html.match(/<div class="grid"[^>]*>(.*?)<\/div>/s)[1];
+  assert.equal((grid.match(/<i class="c\d"><\/i>/g) || []).length, 4, 'one square per server');
+  assert.ok(!html.includes('class="take"'), 'no notes, no takes');
+  assert.match(md, /^## How much do MCP tool menus change\?\n\n\*\*50% of the panel changed its menu at least once over 2 weekly runs\. Most changes reworded what was there; about 1 in 3 removed a tool\.\*\*/m);
+});
+
+test('monthly report: the notes give the title and a take after each question, escaped', () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'notes.md'), '---\ntitle: Menus move\n---\n\n## opening\n\nServers are not static.\n\n## change\n\n- **A gateway** fixed `ttlMs` <b>once</b>.\n');
+  const { md, html } = run(dir, ['--notes', join(dir, 'notes.md')]);
+  assert.match(md, /^# Menus move$/m);
+  assert.match(md, /Servers are not static\./);
+  assert.match(md, /removed a tool\.\*\*\n\n[^]*?\n- \*\*A gateway\*\* fixed `ttlMs`/, 'the take comes after its evidence');
+  assert.match(html, /<div class="take"><ul><li><strong>A gateway<\/strong> fixed <code>ttlMs<\/code> &lt;b&gt;once&lt;\/b&gt;\.<\/li><\/ul><\/div>/);
+});
+
+test('monthly report: an unknown part in the notes is an error, not a dropped paragraph', () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'notes.md'), '## chnage\n\nTypo.\n');
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/monthly-report.py'), '2026-11', join(dir, 'out'), '--weeks', weeks(dir), '--notes', join(dir, 'notes.md')], { encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /unknown part "## chnage"/);
+});

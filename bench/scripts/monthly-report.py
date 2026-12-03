@@ -1,0 +1,476 @@
+"""python3 -I bench/scripts/monthly-report.py <YYYY-MM> <outdir> [--weeks DIR] [--notes notes.md]
+
+The monthly "State of MCP" report, from the weekly bench datasets
+(bench/results/weekly/<date>/, trend.tsv and each week's CHANGES.md):
+
+  <outdir>/data.json                  every figure the report uses
+  <outdir>/state-of-mcp-<YYYY-MM>.md  the report as Markdown (for AI readers)
+  <outdir>/state-of-mcp-<YYYY-MM>.html the report as a page
+  <outdir>/card.html                  the 1200x630 share card (render with monthly-card.mjs)
+
+The window is the last week before the month (when there is one) and every week in it,
+so menu changes are counted across each step from one week to the next. --notes is the
+month's writing: a `title:` front-matter line, then `## opening`, `## change`,
+`## breaking`, `## failures`, `## meaning` and `## next` (Markdown paragraphs and bullets),
+each placed after the evidence it reads. The figures are computed; what they mean isn't.
+"""
+import csv, html, json, os, re, statistics, subprocess, sys, datetime
+
+args = sys.argv[1:]
+if len(args) < 2:
+    sys.exit(__doc__)
+MONTH, OUT = args[0], args[1]
+opt = dict(zip(args[2::2], args[3::2]))
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+WEEKS = opt.get('--weeks', os.path.join(REPO, 'bench', 'results', 'weekly'))
+NOTES = opt.get('--notes')
+CLIENT_FAILS = {'spec/schema', 'menu/duplicate-name', 'session/result-type', 'session/output-schema'}
+VS_CODE_MAX_TOOLS = 128  # src/clients.ts: "A chat request can have a maximum of 128 tools enabled at a time."
+
+all_weeks = sorted(d for d in os.listdir(WEEKS) if re.fullmatch(r'\d{4}-\d{2}-\d{2}', d))
+weeks = [w for w in all_weeks if w.startswith(MONTH)]
+if not weeks:
+    sys.exit(f'no weekly runs for {MONTH} in {WEEKS}')
+before = [w for w in all_weeks if w < weeks[0]]
+window = before[-1:] + weeks
+month_name = datetime.date(int(MONTH[:4]), int(MONTH[5:]), 1).strftime('%B %Y')
+
+
+def tsv(path):
+    return list(csv.DictReader(open(path), delimiter='\t')) if os.path.exists(path) else []
+
+
+def jsonl(path):
+    return [json.loads(l) for l in open(path)] if os.path.exists(path) else []
+
+
+def day(w):
+    d = datetime.date.fromisoformat(w)
+    return f'{d.day} {d.strftime("%b")}'
+
+
+def toolmenu_version(w):
+    p = os.path.join(WEEKS, w, 'toolmenu-commit.txt')
+    if not os.path.exists(p):
+        return None
+    sha = open(p).read().strip()
+    try:
+        pkg = subprocess.run(['git', '-C', REPO, 'show', f'{sha}:package.json'], capture_output=True, text=True, check=True).stdout
+        return json.loads(pkg)['version']
+    except Exception:
+        return None
+
+
+# --- hosted: the panel, week by week --------------------------------------------------
+hosted = {w: tsv(os.path.join(WEEKS, w, 'http', 'servers.tsv')) for w in window}
+hashes = {w: {r['url']: r['menu_hash'] for r in hosted[w] if r['menu_hash']} for w in window}
+steps = list(zip(window, window[1:]))
+always = set.intersection(*(set(hashes[w]) for w in window)) if window else set()
+changes = {u: sum(1 for a, b in steps if hashes[a][u] != hashes[b][u]) for u in always}
+churn = [sum(1 for c in changes.values() if c == k) for k in range(len(steps) + 1)]
+changed = sum(churn[1:])
+# What kind of change each step was, from the tool names: a tool gone, tools only added, or
+# the same names with different definitions (descriptions, schemas).
+names = {w: {r['url']: {t for t in r['tool_names'].split(',') if t} for r in hosted[w] if r['menu_hash']} for w in window}
+kinds = {'same tools, definitions changed': 0, 'tools added, none removed': 0, 'a tool removed': 0}
+removers, every_reshaped = set(), 0
+for u in always:
+    reshaped = False
+    for a, b in steps:
+        if hashes[a][u] == hashes[b][u]:
+            continue
+        old, new = names[a][u], names[b][u]
+        if old - new:
+            kinds['a tool removed'] += 1; removers.add(u); reshaped = True
+        elif new - old:
+            kinds['tools added, none removed'] += 1; reshaped = True
+        else:
+            kinds['same tools, definitions changed'] += 1
+    every_reshaped += reshaped and changes[u] == len(steps)
+# The same servers, step by step, so the weekly bars add up to the total.
+step_changes = [{'week': b, 'value': sum(1 for u in always if hashes[a][u] != hashes[b][u])} for a, b in steps]
+
+last = weeks[-1]
+cur = hosted[last]
+listing = [r for r in cur if int(r['tools'] or 0) > 0]
+tools = sorted(int(r['tools']) for r in listing)
+tokens = sorted(int(r['tokens']) for r in listing)
+modes = {m: sum(1 for r in cur if r['mode'] == m) for m in ('open', 'oauth', 'auth', 'unreachable')}
+protocols = {}
+for r in listing:
+    protocols[r['protocol'] or 'unknown'] = protocols.get(r['protocol'] or 'unknown', 0) + 1
+BUCKETS = [(0, 1000, 'under 1k'), (1000, 5000, '1k to 5k'), (5000, 10000, '5k to 10k'), (10000, 50000, '10k to 50k'), (50000, 10**12, '50k or more')]
+token_buckets = [{'label': lab, 'servers': sum(1 for t in tokens if lo <= t < hi)} for lo, hi, lab in BUCKETS]
+
+# The biggest menu cuts of the month, without names (most hosted servers are one person's).
+first_tools = {}
+for w in window:
+    for r in hosted[w]:
+        if int(r['tools'] or 0) > 0:
+            first_tools.setdefault(r['url'], int(r['tools']))
+cuts = sorted(((first_tools[r['url']], int(r['tools'])) for r in listing if r['url'] in first_tools and first_tools[r['url']] >= 20 and int(r['tools']) <= first_tools[r['url']] / 4), key=lambda c: c[1] / c[0])[:2]
+
+causes = {'missing 2026-07-28 fields': set(), 'breaks its own outputSchema': set(), 'list off the schema': set(), 'duplicate tool names': set()}
+for f in jsonl(os.path.join(WEEKS, last, 'http', 'findings.jsonl')):
+    if f['severity'] != 'error' or f['rule'] not in CLIENT_FAILS:
+        continue
+    d = ' '.join(f.get('detail') or [])
+    if f['rule'] == 'session/result-type' or any(k in d for k in ('resultType', 'cacheScope', 'ttlMs')):
+        causes['missing 2026-07-28 fields'].add(f['url'])
+    elif f['rule'] == 'session/output-schema':
+        causes['breaks its own outputSchema'].add(f['url'])
+    elif f['rule'] == 'menu/duplicate-name':
+        causes['duplicate tool names'].add(f['url'])
+    else:
+        causes['list off the schema'].add(f['url'])
+
+# Each failing server once, under the causes it has together, so the rows add up.
+groups = {}
+for u in set().union(*causes.values()):
+    has = [k for k in causes if u in causes[k]]
+    key = has[0] if len(has) == 1 else ' + '.join({'missing 2026-07-28 fields': 'missing fields', 'breaks its own outputSchema': 'breaks its outputSchema'}.get(k, k) for k in has)
+    groups[key] = groups.get(key, 0) + 1
+client_fail_groups = sorted(groups.items(), key=lambda g: -g[1])
+
+# --- the trend table ---------------------------------------------------------------------
+trend = [r for r in tsv(os.path.join(WEEKS, 'trend.tsv')) if r['week'] <= last][-8:]
+num = lambda v: int(v) if v not in (None, '') else None
+series = {k: [{'week': r['week'], 'value': None if k == 'hosted_menus_changed' and r['week'] == all_weeks[0] else num(r.get(k))} for r in trend] for k in ('hosted_open', 'hosted_menus_changed', 'hosted_client_fails', 'stdio_client_fails')}
+
+# --- stdio: every package checked this month ---------------------------------------------
+stdio_menu, stdio_fail = set(), set()
+for w in weeks:
+    for r in tsv(os.path.join(WEEKS, w, 'stdio', 'servers.tsv')):
+        if int(r['tools'] or 0) > 0:
+            stdio_menu.add(r['pkg'])
+    for f in jsonl(os.path.join(WEEKS, w, 'stdio', 'findings.jsonl')):
+        if f['severity'] == 'error' and f['rule'] in CLIENT_FAILS:
+            stdio_fail.add(f['pkg'])
+scope = lambda p: p.split('/')[0] if p.startswith('@') else p.rsplit('@', 1)[0]
+# A package can be checked in more than one release in a month: count packages, and keep
+# the release count beside it.
+package = lambda p: p.rsplit('@', 1)[0] if p.rfind('@') > 0 else p
+by_pub, by_pub_releases = {}, {}
+for p in stdio_fail:
+    by_pub_releases[scope(p)] = by_pub_releases.get(scope(p), 0) + 1
+for name in {package(p) for p in stdio_fail}:
+    by_pub[scope(name)] = by_pub.get(scope(name), 0) + 1
+top_pub = max(by_pub.values()) if by_pub else 0
+# The publisher behind the most failures, week by week: a package is checked again only
+# after a new release, so each week is a different set of packages.
+top_scope = max(by_pub, key=by_pub.get) if by_pub else None
+pub_weeks = []
+for w in weeks:
+    rows = [r for r in tsv(os.path.join(WEEKS, w, 'stdio', 'servers.tsv')) if top_scope and scope(r['pkg']) == top_scope]
+    bad = {f['pkg'] for f in jsonl(os.path.join(WEEKS, w, 'stdio', 'findings.jsonl')) if f['severity'] == 'error' and f['rule'] in CLIENT_FAILS and top_scope and scope(f['pkg']) == top_scope}
+    protos = {}
+    for r in rows:
+        protos[r['protocol'] or 'none'] = protos.get(r['protocol'] or 'none', 0) + 1
+    pub_weeks.append({'week': w, 'checked': len(rows), 'failing': len(bad), 'protocol': max(protos, key=protos.get) if protos else None})
+
+# --- vendors and Docker's catalog, from each week's CHANGES.md ---------------------------
+def section(text, title):
+    m = re.search(r'^### ' + re.escape(title) + r'\n(.*?)(?=^### |\Z)', text, re.M | re.S)
+    return m.group(1) if m else ''
+
+
+def short(spec):
+    spec = spec.split('@sha256:')[0]
+    if spec.startswith(('docker.io/', 'ghcr.io/', 'mcr.microsoft.com/')):
+        spec = spec.split('/', 1)[1]
+    m = re.fullmatch(r'(@?[^@=]+)(?:@|==)(\d[^@]*)', spec)
+    return (m.group(1), m.group(2)) if m else (spec, None)
+
+
+releases = {'vendors': 0, 'docker': 0}
+menus_changed = {'vendors': 0, 'docker': 0}
+breaking = []
+for w in weeks:
+    p = os.path.join(WEEKS, w, 'CHANGES.md')
+    text = open(p).read() if os.path.exists(p) else ''
+    for key, title in (('vendors', "Vendors' own servers"), ('docker', "Docker's MCP catalog")):
+        body = section(text, title)
+        releases[key] += len(re.findall(r'^- new release:', body, re.M))
+        for m in re.finditer(r'^- menu changed: `([^`]+)`: (.*?) · review: \*\*(\w+)\*\*(.*)$', body, re.M):
+            menus_changed[key] += 1
+            if m.group(3) != 'breaking':
+                continue
+            n = re.search(r'(\d+) breaking change', m.group(4))
+            name, version = short(m.group(1))
+            removed = re.search(r'removed ([^;(]+)', m.group(2))
+            breaking.append({'server': name, 'release': version or f'image of {day(w)}', 'week': w,
+                             'changes': int(n.group(1)) if n else None, 'catalog': key,
+                             'removed': removed.group(1).strip() if removed and m.group(2).count(',') < 2 else None})
+breaking.sort(key=lambda b: (-(b['changes'] or 0), b['server']))
+
+versions = [v for v in (toolmenu_version(w) for w in weeks) if v]
+data = {
+    'month': MONTH, 'month_name': month_name, 'weeks': weeks, 'window': window,
+    'toolmenu': {'first': versions[0] if versions else None, 'last': versions[-1] if versions else None},
+    'hosted': {
+        'panel': len(cur), 'modes': modes, 'listing': len(listing),
+        'menus_all_month': len(always), 'changed': changed, 'steps': len(steps), 'churn': churn,
+        'change_kinds': kinds, 'removed_a_tool': len(removers), 'every_week_reshaped': every_reshaped,
+        'tools_median': statistics.median(tools) if tools else 0, 'tools_p90': tools[int(.9 * len(tools))] if tools else 0,
+        'tools_max': tools[-1] if tools else 0, 'tokens_median': statistics.median(tokens) if tokens else 0,
+        'tokens_p90': tokens[int(.9 * len(tokens))] if tokens else 0, 'tokens_max': tokens[-1] if tokens else 0,
+        'over_10k_tokens': sum(1 for t in tokens if t > 10000), 'over_vs_code': sum(1 for t in tools if t > VS_CODE_MAX_TOOLS),
+        'token_buckets': token_buckets, 'protocols': sorted(protocols.items(), key=lambda p: -p[1]),
+        'cuts': cuts, 'client_fail_causes': {k: len(v) for k, v in causes.items() if v},
+        'client_fail_groups': client_fail_groups, 'step_changes': step_changes,
+        # What a refreshed menu could expose to a model: the changes that removed no tool.
+        # A measure of interface change, not of how well a model adapts.
+        'refresh': {'changes': sum(kinds.values()), 'kept_every_tool': sum(kinds.values()) - kinds['a tool removed'], 'removed_a_tool': kinds['a tool removed']},
+    },
+    'trend': series,
+    'stdio': {'with_menu': len({package(p) for p in stdio_menu}), 'with_menu_releases': len(stdio_menu),
+              'client_fail': len({package(p) for p in stdio_fail}), 'client_fail_releases': len(stdio_fail),
+              'top_publisher': top_pub, 'top_publisher_releases': by_pub_releases.get(top_scope, 0), 'top_publisher_weeks': pub_weeks},
+    'vendors': {'releases': releases, 'menus_changed': menus_changed, 'breaking': breaking},
+}
+
+# --- the narrative -----------------------------------------------------------------------
+# The figures are computed; what they mean isn't. A month's notes file (--notes) holds the
+# writing: a `title:` line, then `## <part>` sections, one per part below. Missing parts are
+# left out; an unknown one is an error, so a typo doesn't silently drop a paragraph.
+PARTS = ('opening', 'change', 'breaking', 'failures', 'meaning', 'next')
+story = {}
+if NOTES:
+    text = open(NOTES).read()
+    m = re.match(r'^---\n(.*?)\n---\n', text, re.S)
+    if m:
+        story.update(re.findall(r'^(\w+): *"?(.*?)"?$', m.group(1), re.M))
+        text = text[m.end():]
+    for part, body in re.findall(r'^## +(\w+)\n(.*?)(?=^## |\Z)', text, re.M | re.S):
+        if part not in PARTS:
+            sys.exit(f'{NOTES}: unknown part "## {part}" (known: {", ".join(PARTS)})')
+        story[part] = body.strip()
+
+H = data['hosted']
+fmt = lambda n: f'{n:,}'
+pct = round(100 * H['changed'] / H['menus_all_month']) if H['menus_all_month'] else 0
+fails = [p['value'] for p in series['hosted_client_fails'] if p['value'] is not None]
+open_ = [p['value'] for p in series['hosted_open'] if p['value'] is not None]
+n_breaking = len(breaking)
+n_reviewed = menus_changed['vendors'] + menus_changed['docker']
+bpct = round(100 * n_breaking / n_reviewed) if n_reviewed else 0
+n_releases = releases['vendors'] + releases['docker']
+n_changes = sum(kinds.values())
+removed_steps = kinds['a tool removed']
+fail_words = (f'held at {min(fails)} to {max(fails)}' if fails and max(fails) - min(fails) <= 3 else
+              f'went from {fails[0]} to {fails[-1]}' if fails else 'were not measured')
+cause_rows = sorted(H['client_fail_causes'].items(), key=lambda c: -c[1])
+fields_n = H['client_fail_causes'].get('missing 2026-07-28 fields', 0)
+and_list = lambda xs: ', '.join(xs[:-1]) + ' and ' + xs[-1] if len(xs) > 1 else ''.join(xs)
+open_partial, open_empty = H['listing'] - H['menus_all_month'], modes['open'] - H['listing']
+PANEL_LINE = (f'The {fmt(H["menus_all_month"])} are the panel servers that listed tools in all {len(window)} runs, out of {fmt(H["panel"])}. '
+              f'On {day(last)}, {fmt(modes["oauth"] + modes["auth"])} of the others needed a login ({fmt(modes["oauth"])} OAuth, {modes["auth"]} another credential), '
+              f'{fmt(modes["unreachable"])} didn\'t answer, and {fmt(open_partial)} were open but missing a menu in at least one earlier run'
+              + (f'; {open_empty} listed no tools.' if open_empty else '.'))
+STEPS_LINE = f'{fmt(n_changes)} changes in all: {and_list([fmt(x["value"]) for x in H["step_changes"]])} in the {len(steps)} weeks after {day(window[0])}.'
+pub = data['stdio']['top_publisher_weeks']
+R = H['refresh']
+REFRESH_HEAD = 'What a refreshed menu could change'
+REFRESH_TEXT = (f'{fmt(R["kept_every_tool"])} of the {fmt(R["changes"])} menu changes ({100 * R["kept_every_tool"] / R["changes"]:.1f}%) kept the existing tools available. '
+                'That doesn\'t make them harmless: a tool can stay on the menu while its definition changes in a breaking way, with a parameter newly required or a type narrowed. '
+                'These changes are potentially manageable by a client that refreshes its menu and gives the model the updated definitions. '
+                f'The remaining {fmt(R["removed_a_tool"])} removed a tool. This is a measure of what a refreshed menu could expose to a model, '
+                'not of how successfully a model would adapt: this report measures interface change, and model adaptation would take a separate experiment.') if R['changes'] else 'No menu changed this month.'
+REJECT_TEXT = (f'The {fails[-1] if fails else 0} hosted servers the official SDK client rejects are a separate category, a failure of protocol compliance. The client refuses their results before a model can respond, '
+               'so model capability isn\'t the variable there' + (f'; {fields_n} of them are the 2026-07-28 failures.' if fields_n else '.'))
+SD = data['stdio']
+_rel = SD['top_publisher_releases']
+PUB_NOTE = (f'Across the month, {fmt(top_pub)} distinct packages from this publisher failed in a client, out of {fmt(SD["client_fail"])} stdio packages that failed in all. '
+            f'A package is checked again only after a new release, so each run is a different set of releases: the runs add up to {fmt(_rel)} failing releases'
+            + ('.' if _rel == top_pub else ', because one package failed in two.' if _rel - top_pub == 1 else ', because some packages failed in more than one.'))
+TERMS = ('Two kinds of breakage run through the rest of this report, and their numbers shouldn\'t be added together. '
+         'Backward compatibility is whether a client written against last week\'s menu still works with this week\'s; toolmenu review judges it for the vendors\' servers. '
+         'Protocol compliance is whether the official SDK client accepts what a server sends at all; it\'s the next section.')
+proto_rows = list(H['protocols'])
+newest = max((v for v, _ in proto_rows if re.fullmatch(r'\d{4}-\d{2}-\d{2}', v)), default=None)
+title = story.get('title') or f'{pct}% of hosted MCP servers changed their tool list in {month_name.split()[0]}'
+summary = (f'{len(weeks)} weekly runs against {fmt(H["panel"])} hosted MCP servers, {fmt(data["stdio"]["with_menu"])} stdio servers '
+           f'and the servers vendors publish. {pct}% of the hosted panel changed its tool menu at least once; '
+           f'{bpct}% of reviewed vendor menu changes ({n_breaking} of {n_reviewed}) would break a caller.')
+one_in = lambda part, whole: f'about 1 in {round(whole / part)}' if part else 'none'
+
+# Each question: a heading, the finding in a sentence, then the evidence. The essential
+# caveats change how the numbers read; the procedural ones say how the runs work.
+Q = {
+    'change': ('How much do MCP tool menus change?',
+               f'{pct}% of the panel changed its menu at least once over {len(weeks)} weekly runs. Most changes reworded what was there; {one_in(removed_steps, n_changes)} removed a tool.'),
+    'breaking': ('How often do those changes break backward compatibility?',
+                 f'{bpct}% of the vendor menu changes toolmenu reviewed would break a client written against the week before: {n_breaking} of {n_reviewed}.'),
+    'failures': ('Where does protocol compliance fail, and why?',
+                 f'{fails[-1] if fails else 0} hosted servers send results the official SDK client rejects, and the count {fail_words} all month. '
+                 + (f'{fields_n} of them leave out fields that 2026-07-28 requires.' if fields_n else '')),
+    'meaning': ('What this means for people building on MCP', ''),
+}
+essential = [
+    ('A panel, not a census', f'The hosted panel is the same {fmt(H["panel"])} servers every week: vendor endpoints plus a fixed random sample of the MCP registry. The patterns describe that panel, which is a sample of MCP, not all of it.'),
+    ('What an anonymous client sees', f'Tool menus are measured on servers that answer without a login. The {fmt(modes["oauth"])} behind OAuth only have their auth discovery checked, so their menus aren\'t in these numbers.'),
+    (f'{len(weeks)} weeks, and a moving instrument', f'Each week ran the newest toolmenu ({data["toolmenu"]["first"]} to {data["toolmenu"]["last"]}), and rules change between releases. A failure that appears or goes away can be toolmenu\'s doing; the ones discussed here were checked against the raw output.' if data['toolmenu']['first'] != data['toolmenu']['last'] else f'Every week ran toolmenu {data["toolmenu"]["first"]}. A month is a short window for trends.'),
+]
+procedural = [
+    'Hosted servers get read-only calls only, a few per server.',
+    'Stdio and vendor servers have every tool called once, in containers with no network and dummy credentials. Tools that need a real account answer with an error, and those errors aren\'t counted against the server.',
+    f'Stdio servers are the registry\'s npm servers with a new release that week, up to 1,000 a week: {fmt(data["stdio"]["with_menu"])} packages listed tools this month, in {fmt(data["stdio"]["with_menu_releases"])} releases.',
+    '"Fails in a client" means the official MCP SDK client rejects what the server sends: a tool list off the schema, two tools with one name, a call result without resultType, or a result that breaks the tool\'s own outputSchema.',
+    '"Breaking" is toolmenu review\'s verdict on a menu against the week before: a tool removed, a parameter newly required, a type narrowed. It doesn\'t make the release bad.',
+    'Token counts are estimates. A server restarting or timing out that week is in the data, but none is named.',
+]
+DATA_LINE = ('Every week\'s run, with menus, findings and a CHANGES.md against the week before, is on the '
+             '[bench/weekly branch](https://github.com/niksa90/toolmenu/tree/bench/weekly/bench/results/weekly) of the toolmenu repository. '
+             'To check a server yourself: `npx toolmenu snapshot <url>`, or `npx toolmenu snapshot -- <command>` for a local one.')
+
+# --- Markdown ----------------------------------------------------------------------------
+L = ['---', f'title: "{title}"', f'date: {last}', f'summary: "{summary}"', '---', '', f'# {title}', '', f'*State of MCP, {month_name}*', '']
+L += [story.get('opening', summary), '',
+      f'- **{pct}%** of the {fmt(H["menus_all_month"])} hosted servers that listed tools in every run changed their menu at least once; {churn[-1]} changed it every week.',
+      f'- **{bpct}%** of reviewed vendor menu changes ({n_breaking} of {n_reviewed}) would break a caller written against the week before.',
+      f'- **{fails[-1] if fails else 0}** hosted servers send results the official SDK client rejects.', '']
+L += [f'## {Q["change"][0]}', '', f'**{Q["change"][1]}**', '',
+      f'Of the {fmt(H["menus_all_month"])} hosted servers that listed tools in every run from {day(window[0])} to {day(last)}, by how many of the {len(steps)} week-to-week steps changed the menu:', '',
+      '| Steps with a change | Servers |', '|---|---|'] + [f'| {k} of {len(steps)} | {fmt(n)} |' for k, n in enumerate(churn)] + ['', PANEL_LINE, '',
+      f'The changes, by kind. {STEPS_LINE}', '', '| Kind | Changes |', '|---|---|'] + [f'| {k} | {fmt(n)} |' for k, n in kinds.items()] + ['']
+if cuts:
+    L += [f'The deepest cut: one server went from {fmt(cuts[0][0])} tools to {fmt(cuts[0][1])}' + (f', another from {fmt(cuts[1][0])} to {fmt(cuts[1][1])}' if len(cuts) > 1 else '') + '.', '']
+L += [story['change'], ''] if story.get('change') else []
+L += [f'## {Q["breaking"][0]}', '', f'**{Q["breaking"][1]}**', '', TERMS, '',
+      f'Each week toolmenu installs the servers vendors publish, and the images in Docker\'s MCP catalog, at their latest release. A menu change is counted whenever a server\'s menu differs from the week before, new release or not, and `toolmenu review` checks it: {n_reviewed} menu changes this month. The same weeks brought {releases["vendors"]} vendor releases and {releases["docker"]} new catalog images, many of which left the menu as it was.', '']
+if breaking:
+    L += [f'Each row is one breaking menu change. The last column counts the incompatibilities toolmenu review found in it: a removed tool, a newly required parameter or a narrowed type each count once ({sum(b["changes"] or 0 for b in breaking)} across the {n_breaking}).', '',
+          '| Server | Release | Incompatibilities |', '|---|---|---|'] + [f'| `{b["server"]}` | {b["release"]} | {b["changes"] or "?"}{" (removed `" + b["removed"] + "`)" if b["removed"] else ""} |' for b in breaking] + ['']
+L += [f'On the hosted panel, where there\'s no release to review, {fmt(H["removed_a_tool"])} servers removed at least one tool during the month.', '']
+L += [story['breaking'], ''] if story.get('breaking') else []
+L += [f'## {Q["failures"][0]}', '', f'**{Q["failures"][1]}**', '',
+      f'Hosted servers failing in a client, week by week: {", ".join("–" if p["value"] is None else str(p["value"]) for p in series["hosted_client_fails"])}. Stdio servers, a different set of packages each week: {", ".join("–" if p["value"] is None else str(p["value"]) for p in series["stdio_client_fails"])}.', '',
+      f'Why the {fails[-1] if fails else 0} hosted servers fail, in the last run. Each server is counted once, under every cause it has:', '',
+      '| Cause | Hosted servers |', '|---|---|'] + [f'| {k} | {n} |' for k, n in H['client_fail_groups']] + ['',
+      PUB_NOTE, '', '| Run | Its packages checked | Failing in a client | Protocol negotiated |', '|---|---|---|---|'] + [f'| {day(x["week"])} | {x["checked"]} | {x["failing"]} | {x["protocol"] or "–"} |' for x in pub] + ['',
+      'The protocol version each open server negotiated:', '', '| Version | Servers |', '|---|---|'] + [f'| {v} | {fmt(n)} |' for v, n in proto_rows] + ['']
+L += [story['failures'], ''] if story.get('failures') else []
+L += [f'## {Q["meaning"][0]}', '', f'### {REFRESH_HEAD}', '', REFRESH_TEXT, '', REJECT_TEXT, ''] + ([story['meaning'], ''] if story.get('meaning') else []) + [
+      '### Menus are also large', '',
+      f'Half the {fmt(H["listing"])} open servers spend under {fmt(int(H["tokens_median"]))} tokens on their tool definitions; {H["over_10k_tokens"]} spend over 10,000 before the conversation starts, and {H["over_vs_code"]} list more than {VS_CODE_MAX_TOOLS} tools, VS Code\'s limit for a chat request. The largest lists {fmt(H["tools_max"])} tools.', '']
+L += [story['next'], ''] if story.get('next') else []
+L += ['## Read the numbers with this in mind', ''] + [f'- **{k}.** {v}' for k, v in essential] + ['', '### How the runs work', ''] + [f'- {v}' for v in procedural] + ['', '## The data', '', DATA_LINE, '']
+os.makedirs(OUT, exist_ok=True)
+base = f'state-of-mcp-{MONTH}'
+open(os.path.join(OUT, base + '.md'), 'w').write('\n'.join(L))
+json.dump(data, open(os.path.join(OUT, 'data.json'), 'w'), indent=1)
+
+# --- HTML --------------------------------------------------------------------------------
+e = lambda s: html.escape(str(s))
+
+
+def md_inline(t):
+    t = html.escape(t, quote=False)
+    t = re.sub(r'`([^`]+)`', r'<code>\1</code>', t)
+    t = re.sub(r'\*\*([^*]+)\*\*', r'<strong>\1</strong>', t)
+    t = re.sub(r'(?<![*\w])\*([^*]+)\*(?![*\w])', r'<em>\1</em>', t)
+    return re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', r'<a href="\2">\1</a>', t)
+
+
+def md_blocks(text):
+    out, items, para = [], [], []
+    def flush():
+        if para:
+            out.append('<p>' + md_inline(' '.join(para)) + '</p>'); para.clear()
+        if items:
+            out.append('<ul>' + ''.join(f'<li>{md_inline(i)}</li>' for i in items) + '</ul>'); items.clear()
+    for line in text.splitlines():
+        if line.startswith('- '):
+            if para: flush()
+            items.append(line[2:])
+        elif not line.strip():
+            flush()
+        elif items and line.startswith('  '):
+            items[-1] += ' ' + line.strip()
+        else:
+            if items: flush()
+            para.append(line.strip())
+    flush()
+    return '\n'.join(out)
+
+
+def bars(rows, unit='servers', accent=()):
+    top = max((n for _, n in rows), default=1) or 1
+    return '<div class="bars">' + ''.join(
+        f'<div class="bar{" hi" if i in accent else ""}"><span class="bl">{e(lab)}</span>'
+        f'<span class="bt" title="{e(lab)}: {fmt(n)} {unit}"><i style="width:{max(n / top * 100, .6):.1f}%"></i></span><span class="bv">{fmt(n)}</span></div>'
+        for i, (lab, n) in enumerate(rows)) + '</div>'
+
+
+def columns(points, label):
+    vals = [p['value'] for p in points if p['value'] is not None]
+    top = max(vals, default=1) or 1
+    cols = ''.join(
+        f'<div class="col" title="{e(day(p["week"]))}: {"no data" if p["value"] is None else fmt(p["value"])}">'
+        f'<b>{"–" if p["value"] is None else fmt(p["value"])}</b><span class="ct"><i style="height:{0 if p["value"] is None else max(p["value"] / top * 100, 1.5):.1f}%"></i></span>'
+        f'<span class="cw">{e(day(p["week"]))}</span></div>' for p in points)
+    return f'<figure class="mult"><figcaption>{e(label)}</figcaption><div class="cols">{cols}</div></figure>'
+
+
+take = lambda part: f'<div class="take">{md_blocks(story[part])}</div>' if story.get(part) else ''
+shade = lambda k: 0 if k == 0 else 1 + round((k - 1) * 2 / max(len(steps) - 1, 1)) if len(steps) > 1 else 3
+cells = ''.join(f'<i class="c{shade(k)}"></i>' * n for k, n in reversed(list(enumerate(churn))))
+legend = ''.join(f'<span><i class="c{shade(k)}"></i>{"no change" if k == 0 else ("every week" if k == len(steps) else f"{k} of {len(steps)} weeks")} · {fmt(n)}</span>' for k, n in reversed(list(enumerate(churn))))
+vend_rows = ''.join(
+    f'<tr><td><code>{e(b["server"])}</code>{"<span class=sub>Docker catalog</span>" if b["catalog"] == "docker" else ""}{"<span class=sub>removed <code>" + e(b["removed"]) + "</code></span>" if b["removed"] else ""}</td><td class="n">{e(b["release"])}</td>'
+    f'<td class="vb"><span class="bt"><i style="width:{(b["changes"] or 0) / max(x["changes"] or 1 for x in breaking) * 100:.1f}%"></i></span><b>{b["changes"] or "?"}</b></td></tr>' for b in breaking)
+verdicts = [('safe for a pinned caller', n_reviewed - n_breaking), ('breaking', n_breaking)]
+sub = {
+    'TITLE': e(title), 'SUMMARY': e(summary), 'MONTH': e(month_name), 'BASE': base,
+    'OPENING': md_blocks(story['opening']) if story.get('opening') else f'<p>{e(summary)}</p>',
+    'PCT': f'{pct}%', 'PCT_NOTE': e(f'of the {fmt(H["menus_all_month"])} hosted servers up in every run changed their tool menu at least once'),
+    'FIGURES': ''.join(f'<div class="fig1"><b>{e(a)}</b><span>{e(b)}</span><small>{e(c)}</small></div>' for a, b, c in [
+        (fmt(churn[-1]), 'changed their menu every week', f'{H["every_week_reshaped"]} of them added or removed tools'),
+        (f'{bpct}%', 'of reviewed vendor menu changes were breaking', f'{n_breaking} of {n_reviewed} menu changes'),
+        (str(fails[-1] if fails else 0), 'hosted servers the official SDK client rejects', f'{fields_n} leave out 2026-07-28 fields' if fields_n else '')]),
+    'CELLS': cells, 'LEGEND': legend,
+    'GRID_NOTE': e(f'One square per hosted server that listed tools in every run from {day(window[0])} to {day(last)}, shaded by how many of the {len(steps)} week-to-week steps changed its menu. ' + PANEL_LINE),
+    'Q1': e(Q['change'][0]), 'Q1_FIND': e(Q['change'][1]),
+    'KINDS': bars(list(kinds.items()), unit='changes', accent=(2,)),
+    'KINDS_NOTE': e(f'{STEPS_LINE} Of the {churn[-1]} servers that changed every week, {every_reshaped} added or removed tools at least once.'),
+    'CHURN_MULT': columns(H['step_changes'], f'Menu changes among the {fmt(H["menus_all_month"])}, each week'),
+    'TAKE_CHANGE': take('change'),
+    'Q2': e(Q['breaking'][0]), 'Q2_FIND': e(Q['breaking'][1]), 'TERMS': e(TERMS),
+    'VERDICTS': bars(verdicts, unit='menu changes', accent=(1,)),
+    'VERDICT_NOTE': e(f'A menu change is counted whenever a vendor server\'s menu differs from the week before, new release or not: {n_reviewed} this month, each checked by toolmenu review. The same weeks brought {releases["vendors"]} vendor releases and {releases["docker"]} new Docker catalog images. On the hosted panel, where there\'s no release to review, {fmt(H["removed_a_tool"])} servers removed at least one tool.'),
+    'VEND_ROWS': vend_rows, 'TAKE_BREAKING': take('breaking'),
+    'Q3': e(Q['failures'][0]), 'Q3_FIND': e(Q['failures'][1]),
+    'CAUSES': bars(H['client_fail_groups'], accent=tuple(i for i, (k, _) in enumerate(H['client_fail_groups']) if k.startswith('missing'))),
+    'FAIL_MULTS': columns(series['hosted_client_fails'], 'Hosted servers failing in a client') + columns(series['stdio_client_fails'], 'Stdio servers failing in a client (a different set each week)'),
+    'PUB_NOTE': e(PUB_NOTE),
+    'PUB_ROWS': ''.join(f'<tr><td class="n">{e(day(x["week"]))}</td><td class="n">{x["checked"]}</td><td class="n"><b>{x["failing"]}</b></td><td class="n">{e(x["protocol"] or "–")}</td></tr>' for x in pub),
+    'BREAK_SUM': e(f'Each row is one breaking menu change; the last column counts the incompatibilities toolmenu review found in it ({sum(b["changes"] or 0 for b in breaking)} across the {n_breaking}).'),
+    'PROTO': bars(proto_rows, accent=tuple(i for i, (v, _) in enumerate(proto_rows) if v == newest)),
+    'PROTO_NOTE': e(f'{newest}, in red, adds required fields: resultType on every result, ttlMs and cacheScope on lists.' if newest == '2026-07-28' else 'The newest version is in red.'),
+    'TAKE_FAILURES': take('failures'),
+    'Q4': e(Q['meaning'][0]), 'TAKE_MEANING': take('meaning'),
+    'REFRESH_HEAD': e(REFRESH_HEAD), 'REFRESH_TEXT': e(REFRESH_TEXT), 'REJECT_TEXT': e(REJECT_TEXT),
+    'REFRESH_KEPT': fmt(H['refresh']['kept_every_tool']), 'REFRESH_REMOVED': fmt(H['refresh']['removed_a_tool']), 'REJECTED': str(fails[-1] if fails else 0),
+    'REFRESH_PCT': f'{100 * H["refresh"]["kept_every_tool"] / H["refresh"]["changes"]:.1f}%' if H['refresh']['changes'] else '–',
+    'REFRESH_ALL': fmt(H['refresh']['changes']),
+    'SIZE': bars([(b['label'], b['servers']) for b in token_buckets], accent=(3, 4)),
+    'SIZE_NOTE': e(f'Open hosted servers by the tokens their tool definitions take (estimate). {H["over_vs_code"]} list more than {VS_CODE_MAX_TOOLS} tools, VS Code\'s limit for a chat request; the largest lists {fmt(H["tools_max"])}.'),
+    'NEXT': f'<div class="take next">{md_blocks(story["next"])}</div>' if story.get('next') else '',
+    'ESSENTIAL': ''.join(f'<div><h3>{e(k)}</h3><p>{e(v)}</p></div>' for k, v in essential),
+    'PROCEDURAL': ''.join(f'<li>{md_inline(v)}</li>' for v in procedural),
+    'DATA_LINE': md_inline(DATA_LINE),
+}
+page = open(os.path.join(HERE, 'monthly-report.html')).read()
+card = open(os.path.join(HERE, 'monthly-card.html')).read()
+card_sub = {'MONTH': e(month_name), 'WEEKS': str(len(weeks)), 'CELLS': cells, 'PCT': f'{pct}%', 'CHANGED': fmt(H['changed']),
+            'ALL': fmt(H['menus_all_month']), 'FAILS': str(fails[-1] if fails else 0), 'EVERY': fmt(churn[-1]),
+            'BREAKING': str(n_breaking), 'REVIEWED': str(n_reviewed), 'BPCT': f'{bpct}%'}
+for k, v in sub.items():
+    page = page.replace('{{' + k + '}}', v)
+for k, v in card_sub.items():
+    card = card.replace('{{' + k + '}}', v)
+assert '{{' not in page and '{{' not in card, re.findall(r'\{\{\w+\}\}', page + card)
+open(os.path.join(OUT, base + '.html'), 'w').write(page)
+open(os.path.join(OUT, 'card.html'), 'w').write(card)
+print(f'{OUT}: {base}.md, {base}.html, card.html, data.json ({len(weeks)} weeks, {fmt(H["panel"])} hosted, {n_breaking} breaking)')
