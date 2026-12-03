@@ -6,7 +6,8 @@
 #   python3 -I bench/scripts/stdio-delta.py record <versions.tsv> <try.tsv> <date>
 # pick ranks the candidates by last week's npm downloads (npm-downloads.py's cache; packages
 # not counted yet come after, in the registry list's seeded order) and takes at most N from
-# one publisher: the GitHub owner of the repository, else the npm scope, else the package.
+# one publisher: the GitHub owner of the repository, else the npm scope, else the
+# namespace of the registry name (column 6, from registry-stdio.py), else the package.
 # A few accounts publish thousands of generated packages; the cap keeps them from filling
 # the week. --log writes what was picked: package, publisher, downloads, rank.
 # versions.tsv: package<TAB>version<TAB>date checked. Every package tried is recorded,
@@ -31,11 +32,20 @@ except FileNotFoundError:
     pass
 
 def publisher(cols):
+    """Who published a candidate: the GitHub owner of its repository, else its npm scope,
+    else the namespace of its registry name (io.github.<owner>/…, or com.example/…), else
+    the package itself."""
     m = re.match(r'https?://github\.com/([^/]+)/', cols[2] if len(cols) > 2 else '')
     if m:
         return m.group(1).lower()
     pkg = split(cols[1])[0]
-    return pkg.split('/')[0] if pkg.startswith('@') else pkg
+    if pkg.startswith('@'):
+        return pkg.split('/')[0]
+    name = cols[5] if len(cols) > 5 else ''
+    if '/' in name:
+        space = name.split('/')[0].lower()
+        return space.removeprefix('io.github.') if space.startswith('io.github.') else space
+    return pkg
 
 
 def candidates(registry):

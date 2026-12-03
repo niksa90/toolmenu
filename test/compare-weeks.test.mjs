@@ -105,6 +105,12 @@ test('compare-weeks: says when toolmenu itself changed between the weeks, with i
   assert.match(r.stdout, /### toolmenu changed\n\nThis week ran toolmenu 0\.30\.2 \([0-9a-f]{7}\); last week 0\.29\.0 \([0-9a-f]{7}\)\. New in its CHANGELOG since then/);
   assert.match(r.stdout, /\n- `auth\/pkce` is a warning for Entra\.\n/);
   assert.ok(!r.stdout.includes('- An old fix.'), 'an entry both weeks had is not new');
+  // Last week's commit missing from the checkout (a shallow clone): say so, list nothing.
+  writeFileSync(join(prev, 'toolmenu-commit.txt'), '0123456789abcdef0123456789abcdef01234567\n');
+  const m = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8', env: { ...process.env, TOOLMENU_REPO: repo } });
+  assert.equal(m.status, 0, m.stderr);
+  assert.match(m.stdout, /### toolmenu changed\n\nThis week ran toolmenu 0\.30\.2 \([0-9a-f]{7}\); last week 0123456\. Its history isn't in this checkout/);
+  assert.ok(!m.stdout.includes('- `auth/pkce`'), 'no list against a commit that is not here');
 });
 
 test('compare-weeks: registry entries with the wrong URL get their own section, not the findings list', () => {

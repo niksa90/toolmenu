@@ -64,7 +64,7 @@ test('stdio pick: without --downloads or --per-publisher, the registry order and
 
 test('npm downloads: fetches stale and missing counts only, bulk for unscoped, one by one for scoped, backs off on 429', async () => {
   const dir = tempDir();
-  writeFileSync(join(dir, 'candidates.tsv'), ['x\talpha@1.0.0', 'y\tbeta@1.0.0', 'z\t@s/gamma@1.0.0', 'w\tfresh@1.0.0'].join('\n') + '\n');
+  writeFileSync(join(dir, 'candidates.tsv'), ['x\talpha@1.0.0', 'y\tbeta@1.0.0', 'z\t@s/gamma@1.0.0', 'w\tfresh@1.0.0', 'n\t@s/nosuch@1.0.0', 'b\t@s/broken@1.0.0'].join('\n') + '\n');
   writeFileSync(join(dir, 'cache.tsv'), `fresh\t7\t${today}\nalpha\t1\t2020-01-01\n`);
   const seen = [];
   let throttled = false;
@@ -75,15 +75,62 @@ test('npm downloads: fetches stale and missing counts only, bulk for unscoped, o
     res.setHeader('content-type', 'application/json');
     if (path.includes(',')) return res.end(JSON.stringify(Object.fromEntries(path.split(',').map((p) => [p, { downloads: p.length * 10 }]))));
     if (path === '@s/gamma') return res.end(JSON.stringify({ downloads: 123, package: path }));
+    if (path === '@s/broken') { res.writeHead(500); return res.end('{}'); }
     res.writeHead(404); res.end('{}');
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const env = { ...process.env, NPM_DOWNLOADS_API: `http://127.0.0.1:${server.address().port}`, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' };
-  const code = await new Promise((ok) => spawn('python3', ['-I', DOWNLOADS, join(dir, 'cache.tsv'), join(dir, 'candidates.tsv'), '60'], { env, stdio: 'ignore' }).on('exit', ok));
+  let stderr = '';
+  const code = await new Promise((ok) => {
+    const p = spawn('python3', ['-I', DOWNLOADS, join(dir, 'cache.tsv'), join(dir, 'candidates.tsv'), '60'], { env });
+    p.stderr.on('data', (d) => { stderr += d; });
+    p.on('exit', ok);
+  });
   server.close();
   assert.equal(code, 0);
   assert.ok(!seen.some((p) => p.split(',').includes('fresh')), 'a count fetched today is not fetched again');
   assert.ok(seen.includes('alpha,beta'), 'unscoped packages go together');
   const cache = Object.fromEntries(readFileSync(join(dir, 'cache.tsv'), 'utf8').trim().split('\n').map((l) => l.split('\t')).map(([p, n, d]) => [p, [Number(n), d]]));
-  assert.deepEqual(cache, { alpha: [50, today], beta: [40, today], '@s/gamma': [123, today], fresh: [7, today] });
+  assert.deepEqual(cache, { alpha: [50, today], beta: [40, today], '@s/gamma': [123, today], fresh: [7, today], '@s/nosuch': [0, today] },
+    'a package npm doesn\'t know is cached as 0, so it isn\'t asked again next week');
+  assert.ok(seen.includes('@s/gamma'), 'scoped names go as @scope/name');
+  assert.match(stderr, /1 failed requests/, 'a 500 is a failed request, not a lost budget');
+});
+
+test('registry-stdio: the exclude file removes exact packages, not ones that share a name with a scoped package\'s tail', async () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'exclude.tsv'), '_x_proxy\t@x/mcp-proxy@1.0.0\t\tAPI_KEY=toolmenu\t\n');
+  const pkg = (identifier) => ({ server: { name: identifier, repository: { url: '' }, packages: [{ registryType: 'npm', identifier, version: '1.0.0', transport: { type: 'stdio' } }] } });
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ servers: [pkg('@x/mcp-proxy'), pkg('mcp-proxy'), pkg('alpha')], metadata: {} }));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const env = { ...process.env, MCP_REGISTRY: `http://127.0.0.1:${server.address().port}`, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' };
+  let stdout = '';
+  const code = await new Promise((ok) => {
+    const p = spawn('python3', ['-I', join(ROOT, 'bench/scripts/registry-stdio.py'), join(dir, 'exclude.tsv')], { env });
+    p.stdout.on('data', (d) => { stdout += d; });
+    p.on('exit', ok);
+  });
+  server.close();
+  assert.equal(code, 0);
+  assert.deepEqual(stdout.trim().split('\n').map((l) => l.split('\t')[1]).sort(), ['alpha@1.0.0', 'mcp-proxy@1.0.0']);
+});
+
+test('stdio pick: unscoped packages with no repository are capped by their registry namespace', () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'versions.tsv'), '');
+  writeFileSync(join(dir, 'registry.tsv'), [
+    ['u1', 'gen-one@1.0.0', '', '', '', 'com.genco/one'],
+    ['u2', 'gen-two@1.0.0', '', '', '', 'com.genco/two'],
+    ['u3', 'gen-three@1.0.0', '', '', '', 'io.github.Genco/three'],
+    ['solo', 'solo@1.0.0', '', '', '', 'io.github.someone/solo'],
+    ['bare', 'bare@1.0.0'],
+  ].map((r) => r.join('\t')).join('\n') + '\n');
+  const r = py([DELTA, 'pick', join(dir, 'versions.tsv'), join(dir, 'registry.tsv'), '10', '--per-publisher', '1', '--log', join(dir, 'picked.tsv')]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trim().split('\n').map((l) => l.split('\t')[0]), ['u1', 'u3', 'solo', 'bare'],
+    'com.genco once; io.github.Genco is the owner genco, a different namespace from com.genco; no namespace: the package');
+  assert.deepEqual(readFileSync(join(dir, 'picked.tsv'), 'utf8').trim().split('\n').slice(1).map((l) => l.split('\t')[1]), ['com.genco', 'genco', 'someone', 'bare']);
 });

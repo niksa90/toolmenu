@@ -1,11 +1,15 @@
 # usage: python3 -I bench/scripts/registry-stdio.py <exclude-file> > list.tsv
 # npm stdio servers from the MCP registry: latest version, no required arguments, none
 # whose package@ appears in <exclude-file> (earlier corpora; /dev/null for none), in a
-# seeded random order. Writes id<TAB>pkg@ver<TAB>repo<TAB>KEY=value pairs: each env var the
+# seeded random order. Writes id<TAB>pkg@ver<TAB>repo<TAB>KEY=value pairs<TAB><TAB>registry name: each env var the
 # registry marks required gets a dummy value that fits its name (batch-full.sh sets them),
 # so servers that need a key start and say how they meet a key that opens nothing.
-import json, sys, urllib.request, urllib.parse, re, random
-corpus = open(sys.argv[1]).read()
+import json, os, sys, urllib.request, urllib.parse, re, random
+# Exact package names from the exclude file: every pkg@version token in it. (A search for
+# "name@" anywhere in the file also matched the tail of a scoped package: the vendors'
+# @x/mcp-proxy@1.0 excluded the unrelated mcp-proxy.)
+excluded = {tok[:tok.rfind('@')] for line in open(sys.argv[1]) for tok in re.split(r'\s+', line) if tok.rfind('@') > 0}
+REGISTRY = os.environ.get('MCP_REGISTRY', 'https://registry.modelcontextprotocol.io').rstrip('/')
 
 
 def dummy(name):
@@ -25,7 +29,7 @@ seen, rows, cursor = set(), [], None
 while True:
     q = {'limit': '100', 'version': 'latest'}
     if cursor: q['cursor'] = cursor
-    with urllib.request.urlopen('https://registry.modelcontextprotocol.io/v0/servers?' + urllib.parse.urlencode(q), timeout=60) as r:
+    with urllib.request.urlopen(REGISTRY + '/v0/servers?' + urllib.parse.urlencode(q), timeout=60) as r:
         d = json.load(r)
     for item in d['servers']:
         s = item['server']
@@ -33,11 +37,13 @@ while True:
             if p.get('registryType') != 'npm' or (p.get('transport') or {}).get('type') != 'stdio': continue
             if any(a.get('isRequired') for a in (p.get('packageArguments') or []) + (p.get('runtimeArguments') or [])): continue
             name, ver = p.get('identifier'), p.get('version')
-            if not name or not ver or name in seen or re.search(r'(^|[\s@/])' + re.escape(name) + r'@', corpus): continue
+            if not name or not ver or name in seen or name in excluded: continue
             seen.add(name)
             repo = (s.get('repository') or {}).get('url', '')
             env = ' '.join(f"{e['name']}={dummy(e['name'])}" for e in p.get('environmentVariables') or [] if e.get('isRequired') and e.get('name') and re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', e['name']))
-            rows.append((re.sub(r'[^A-Za-z0-9._-]', '_', name), f'{name}@{ver}', repo, env))
+            # Column 6: the registry's own server name, so a publisher without a repository
+            # or an npm scope can still be told apart (stdio-delta.py's per-publisher cap).
+            rows.append((re.sub(r'[^A-Za-z0-9._-]', '_', name), f'{name}@{ver}', repo, env, '', s.get('name', '')))
     cursor = d.get('metadata', {}).get('nextCursor')
     if not cursor: break
 print(len(rows), file=sys.stderr)

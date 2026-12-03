@@ -20,7 +20,8 @@ one() {
   # The metadata names another URL on the same host (the registry lists https://host, the
   # server is at https://host/mcp): check discovery there too, so build-http.py can tell a
   # wrong registry entry from a server that gets its metadata wrong. Discovery only.
-  res=$(node -e 'try{const a=JSON.parse(require("fs").readFileSync("auth.json","utf8"));const u=new URL(process.argv[1]),r=new URL(a.resource);if(r.host===u.host&&r.href!==u.href)console.log(r.href)}catch{}' "$url")
+  rm -f auth-resource.json  # a rerun on the same date reuses the folder
+  res=$(node -e 'try{const a=JSON.parse(require("fs").readFileSync("auth.json","utf8"));const u=new URL(process.argv[1]),r=new URL(a.resource);const bare=(x)=>x.href.replace(/\/$/,"");if(r.host===u.host&&bare(r)!==bare(u))console.log(r.href)}catch{}' "$url")
   [ -n "$res" ] && timeout 120 node "$T" auth check --json "$res" > auth-resource.json 2>> auth-err.txt
   timeout 420 node "$T" snapshot --json --timeout 30000 --lists prompts,resources --read-resources --max-reads 5 --client claude-code $AUTH_FLAG --out menu.json "$url" > snapshot.json 2> snapshot-err.txt
   sc=$?

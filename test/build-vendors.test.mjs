@@ -23,11 +23,15 @@ test('build-vendors: failures to reach a dummy service are the run\'s; argument 
   const args = { rule: 'session/tool-error', severity: 'warn', message: 'get_datasource returned an error: “either uid or name must be provided”.' };
   image(run, 'db', [refused, hung, args]);
   image(run, 'plain', [refused, hung]);
+  image(run, 'ghost', [hung]);
+  image(run, 'calm', [hung]);
   writeFileSync(join(dir, 'images.tsv'), [
     'db\tmcp/db@sha256:aa\thttps://example.com/db\tDB_HOST=http://localhost:9 DB_PASSWORD=toolmenu\t',
     'plain\tmcp/plain@sha256:bb\thttps://example.com/plain\tAPI_KEY=toolmenu\t',
+    'ghost\tmcp/ghost@sha256:cc\thttps://example.com/ghost\tGHOST_KEY=toolmenu ACME_SECURITY_TOKEN=toolmenu MCP_SERVER_NAME=toolmenu\t',
+    'calm\tmcp/calm@sha256:dd\thttps://example.com/calm\tCALM_DATABASE_URL=http://localhost:9\t',
   ].join('\n') + '\n');
-  writeFileSync(join(run, 'status.txt'), 'ok db\nok plain\n');
+  writeFileSync(join(run, 'status.txt'), 'ok db\nok plain\nok ghost\nok calm\n');
   const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/build-vendors.py'), out, join(dir, 'images.tsv'), run], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const fs = readFileSync(join(out, 'findings.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -38,4 +42,6 @@ test('build-vendors: failures to reach a dummy service are the run\'s; argument 
   assert.notEqual(find('mcp/db', 'session/tool-error').kind, 'run', 'an argument error is the server\'s');
   assert.notEqual(find('mcp/plain', 'session/step-failed').kind, 'run', 'no service setting: the server\'s');
   assert.notEqual(find('mcp/plain', 'session/server-unresponsive').kind, 'run');
+  assert.notEqual(find('mcp/ghost', 'session/server-unresponsive').kind, 'run', 'GHOST, SECURITY_TOKEN and SERVER_NAME are not service settings');
+  assert.notEqual(find('mcp/calm', 'session/server-unresponsive').kind, 'run', 'a hang with no failed connection before it stays the server\'s');
 });

@@ -5,7 +5,7 @@
 # week's); findings that appeared or went away. Each week's dir holds http/ (build-http.py),
 # when stdio servers were rechecked stdio/ (build-results.py), vendors/ (build-vendors.py: the
 # servers vendors publish, at their latest release) and docker/ (Docker's MCP catalog).
-import gzip, json, os, subprocess, sys, tempfile, collections
+import atexit, gzip, hashlib, json, os, shutil, subprocess, sys, tempfile, collections
 
 PREV, CUR = sys.argv[1], sys.argv[2]
 CLI = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), '..', '..', 'dist', 'cli.js')
@@ -38,18 +38,29 @@ def folder(url):
 
 
 UNPACKED = tempfile.mkdtemp(prefix='toolmenu-menus-')
+atexit.register(shutil.rmtree, UNPACKED, ignore_errors=True)
 
 
-def menu_file(d, url):
-    """A hosted server's kept menu: the vendors' as .json, the rest gzipped (build-http.py)."""
-    path = os.path.join(d, 'http', 'menus', folder(url) + '.json')
-    if os.path.exists(path):
-        return path
-    if os.path.exists(path + '.gz'):
-        out = os.path.join(UNPACKED, os.path.basename(d.rstrip('/')) + '-' + folder(url) + '.json')
-        with gzip.open(path + '.gz', 'rt') as src, open(out, 'w') as dst:
-            dst.write(src.read())
-        return out
+def menu_file(d, url, digest=None):
+    """A hosted server's menu as of week d: the newest copy kept in d or an earlier week
+    (build-http.py keeps the vendors' as .json, the rest gzipped, the first time it sees a
+    menu and when it changes). With digest, only a copy whose tools hash to it."""
+    weeks = os.path.dirname(os.path.abspath(d))
+    for w in sorted((x for x in os.listdir(weeks) if x <= os.path.basename(os.path.abspath(d))), reverse=True):
+        path = os.path.join(weeks, w, 'http', 'menus', folder(url) + '.json')
+        if os.path.exists(path + '.gz'):
+            out = os.path.join(UNPACKED, w + '-' + folder(url) + '.json')
+            with gzip.open(path + '.gz', 'rt') as src, open(out, 'w') as dst:
+                dst.write(src.read())
+            path = out
+        elif not os.path.exists(path):
+            continue
+        try:
+            tools = json.load(open(path)).get('tools', [])
+        except ValueError:
+            return None
+        ok = digest is None or hashlib.sha256(json.dumps(tools, sort_keys=True).encode()).hexdigest()[:16] == digest
+        return path if ok else None
     return None
 
 
@@ -91,11 +102,14 @@ was, now = commit_of(PREV), commit_of(CUR)
 if was and now and was != now:
     v1, v2 = version(was), version(now)
     label = lambda v, sha: f'{v} ({sha[:7]})' if v else sha[:7]
-    new = [e for e in entries(now) if e not in set(entries(was))]
+    # Both commits must be here: against a missing one, every entry would look new.
+    known = all(git('cat-file', '-e', f'{c}^{{commit}}') is not None for c in (was, now))
+    old = set(entries(was)) if known else set()
+    new = [e for e in entries(now) if e not in old] if known else []
     lines += ['### toolmenu changed', '', f'This week ran toolmenu {label(v2, now)}; last week {label(v1, was)}. '
-              + ('New in its CHANGELOG since then, any of which can move the numbers below:' if new else
-                 'Its CHANGELOG has no new entry; check the commits between them if numbers moved.' if v1 or v2 else
-                 'Its history isn\'t in this checkout, so what changed can\'t be listed.'), '']
+              + ('Its history isn\'t in this checkout, so what changed can\'t be listed; numbers that moved may be toolmenu\'s.' if not known else
+                 'New in its CHANGELOG since then, any of which can move the numbers below:' if new else
+                 'Its CHANGELOG has no new entry; check the commits between them if numbers moved.'), '']
     lines += [f'- {e}' for e in new[:25]] + ([f'- … and {len(new) - 25} more'] if len(new) > 25 else []) + ([''] if new else [])
 moved = [(u, a[u]['mode'], b[u]['mode']) for u in b if u in a and a[u]['mode'] != b[u]['mode']]
 changed = [u for u in b if u in a and a[u]['menu_hash'] and b[u]['menu_hash'] and a[u]['menu_hash'] != b[u]['menu_hash']]
@@ -119,7 +133,7 @@ if changed:
         if removed: what.append(f'removed {", ".join(removed[:8])}{" …" if len(removed) > 8 else ""}')
         if not what: what.append('only numbers, dates or IDs in the text changed' if u in text_only else 'same tools, definitions changed')
         verdict = ''
-        old, new = menu_file(PREV, u), menu_file(CUR, u)
+        old, new = menu_file(PREV, u, a[u]['menu_hash']), menu_file(CUR, u, b[u]['menu_hash'])
         if old and new:
             r = subprocess.run(['node', CLI, 'review', '--json', old, new], capture_output=True, text=True)
             try:

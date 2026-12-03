@@ -5,9 +5,9 @@
 #                   review verdict;
 #   findings.jsonl  every finding, auth check's included, with a kind;
 #   menus/          the menu files of the first <keep> rows of the panel (the vendors),
-#                   for next week's review, and with --prev, gzipped, of every other server
-#                   whose menu changed since last week, so a change can be read and not
-#                   only counted.
+#                   for next week's review, and with --prev, gzipped, every other menu the
+#                   first time it's seen and whenever it changes: the newest kept copy of a
+#                   server's menu is its menu, so every change can be read and reviewed.
 # The loose hash leaves out numbers, dates, times and IDs in descriptions, titles,
 # defaults and examples: a menu whose text is rebuilt with today's date or a live count
 # changes its menu_hash every week but not its loose hash. Names stay exact, so a tool or
@@ -70,11 +70,13 @@ def loose(value, key=None):
 #     isn't here: a tool slower than the client's limit fails in a client too.
 #   needs_access: the bench calls without credentials, so a tool that asks for a key, a
 #     token, a paid plan or a payment (x402) answered as it should.
-TRANSIENT = re.compile(r'\bbusy\b|warming up|try again|retry (?:shortly|later|in)|temporar(?:il)?y unavailable|'
-                       r'\b(?:429|502|503|504)\b|rate.?limit|too many requests|bad gateway|service unavailable', re.I)
+TRANSIENT = re.compile(r'server (?:is )?busy|\bbusy,? (?:please )?(?:retry|try)|warming up|try again (?:later|shortly|in\b)|please try again\.?\s*[”"]|'
+                       r'retry (?:shortly|later|in\b)|temporar(?:il)?y unavailable|(?:http|status|error|code)[\s:]*(?:429|502|503|504)\b|'
+                       r'rate.?limit|too many requests|bad gateway|service unavailable', re.I)
 NEEDS_ACCESS = re.compile(r'requires? (?:an? )?(?:api key|key|token|capability token|bearer|auth\w*|login|subscription|paid|payment|pro\b|premium)|'
                           r'requires [\w-]+ (?:pro|premium|plus|plan|tier|subscription)\b|\$\d[\d.,]*\s*/\s*(?:month|mo|year|yr)\b|'
-                          r'x-payment|x402version|payment.required|\b402\b|upgrade to|paid (?:tier|plan|tool)|sign in|signed-in|log in to', re.I)
+                          r'x-payment|x402version|payment.required|(?:http|status|error|code)[\s:]*402\b|upgrade to (?:a |the )?(?:paid|pro|premium|plus|plan)\b|'
+                          r'paid (?:tier|plan|tool)|sign in (?:to|with|first)|signed-in|log in to', re.I)
 REAL_FAULT = re.compile(r'output validation|invalid structured content|outputSchema', re.I)
 
 
@@ -98,6 +100,23 @@ def folder(url):
 order = [line.rstrip('\n').split('\t') for line in open(PANEL)] if PANEL else []
 keep = {u for _, u in order[:KEEP]}
 before = last_week()
+
+
+def saved_earlier():
+    """Hosted menus kept by earlier weeks (folder names), so every menu is kept once."""
+    if not PREV:
+        return set()
+    weeks = os.path.dirname(os.path.dirname(os.path.abspath(PREV)))
+    this = os.path.basename(os.path.dirname(os.path.abspath(DATASET)))
+    names = set()
+    for w in os.listdir(weeks):
+        m = os.path.join(weeks, w, 'http', 'menus')
+        if w < this and os.path.isdir(m):
+            names.update(f.removesuffix('.gz').removesuffix('.json') for f in os.listdir(m))
+    return names
+
+
+kept_before = saved_earlier()
 os.makedirs(os.path.join(DATASET, 'menus'), exist_ok=True)
 rows, findings = [], []
 dirs = [os.path.join(OUT, folder(u)) for _, u in order] if order else [os.path.join(OUT, d) for d in sorted(os.listdir(OUT)) if os.path.isdir(os.path.join(OUT, d))]
@@ -114,7 +133,12 @@ for d in dirs:
     # The registry lists one URL and the server's metadata names another on the same host;
     # if discovery passes at that one, the registry entry is what's wrong (kind "registry").
     there = load(os.path.join(d, 'auth-resource.json'))
-    wrong_listing = bool(there) and not any(f['severity'] == 'error' and f['rule'].startswith('auth/') for f in there.get('findings', []))
+    # Only when discovery really ran there and holds up: a 401 with metadata that names
+    # that URL, and no auth error. A 404 or 200 there means no discovery, so no verdict.
+    bare = lambda u: (u or '').rstrip('/')
+    wrong_listing = (bool(there) and there.get('status') == 401 and bool(there.get('metadataUrl'))
+                     and bare(there.get('resource')) == bare(there.get('url'))
+                     and not any(f['severity'] == 'error' and f['rule'].startswith('auth/') for f in there.get('findings', [])))
     fs += [(f, 'snapshot') for f in (snap or {}).get('findings', [])] + [(f, 'session') for f in (sess or {}).get('findings', [])]
     for f, cmd in fs:
         said = f['message'] + ' ' + ' '.join(f.get('detail') or [])
@@ -136,7 +160,9 @@ for d in dirs:
     if menu and url in keep:
         with open(os.path.join(DATASET, 'menus', folder(url) + '.json'), 'w') as h:
             json.dump(menu, h, indent=1)
-    elif menu and before.get(url) and before[url] != exact:
+    elif menu and PREV and (before.get(url) != exact or folder(url) not in kept_before):
+        # Kept the first time it's seen and whenever it changes, so the newest kept copy is
+        # always the server's menu, and compare-weeks can review a change against it.
         # Compressed: a few long-tail menus run to megabytes (755 tools, ~5 MB as JSON).
         with gzip.open(os.path.join(DATASET, 'menus', folder(url) + '.json.gz'), 'wt') as h:
             json.dump(menu, h)

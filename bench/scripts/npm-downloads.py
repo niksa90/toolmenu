@@ -44,11 +44,16 @@ start = time.monotonic()
 out_of_time = lambda: time.monotonic() - start > budget
 
 
+class OutOfTime(Exception):
+    """The budget ran out: what's left waits for next week. Not a failed request."""
+
+
 def get(path):
-    """GET a downloads path; None when the package is unknown, retries 429 with backoff."""
+    """GET a downloads path; None when npm doesn't know the package. 429s back off and are
+    retried; anything else (a stalled socket, a 5xx, seven 429s running) raises."""
     for attempt in range(7):
         if out_of_time():
-            raise TimeoutError
+            raise OutOfTime
         try:
             with urllib.request.urlopen(API + '/downloads/point/last-week/' + path, timeout=30) as r:
                 return json.load(r)
@@ -58,15 +63,17 @@ def get(path):
             if err.code != 429:
                 raise
             time.sleep(min(60, 2 ** attempt))
-    raise TimeoutError
+    raise RuntimeError('still rate-limited after 7 tries')
 
 
 def fetch(batch):
+    """Counts for a batch. A package npm doesn't know counts 0, so it isn't asked again for
+    28 days (a registry entry for a package never published, or since removed)."""
     if len(batch) == 1:
-        d = get(urllib.parse.quote(batch[0], safe='@'))
-        return {batch[0]: d.get('downloads', 0)} if d else {}
+        d = get(urllib.parse.quote(batch[0], safe='@/'))
+        return {batch[0]: (d or {}).get('downloads', 0)}
     d = get(','.join(urllib.parse.quote(p, safe='') for p in batch)) or {}
-    return {p: (v or {}).get('downloads', 0) for p, v in d.items() if p in batch}
+    return {p: ((d.get(p) or {}).get('downloads', 0)) for p in batch}
 
 
 scoped = [[p] for p in wanted if p.startswith('@')]
@@ -79,7 +86,7 @@ with concurrent.futures.ThreadPoolExecutor(4) as pool:
             for pkg, n in future.result().items():
                 cache[pkg] = (n, today.isoformat())
                 fetched += 1
-        except TimeoutError:
+        except OutOfTime:
             pass
         except Exception:
             errors += 1
