@@ -164,7 +164,15 @@ uses). `node bench/scripts/monthly-card.mjs <outdir> <YYYY-MM>` renders the card
   counts across each step from one week to the next, and "changed at least once" is out
   of the hosted servers that listed tools in every run of the window.
 - Vendor and Docker catalog releases, and the `toolmenu review` verdicts, come from each
-  week's `CHANGES.md`.
+  week's `CHANGES.md`. So does toolmenu's own change: the caveat on it lists the version
+  each run used and the CHANGELOG entries new over the month, each once (for a week whose
+  `CHANGES.md` predates that section, from git between the two runs' commits), or says
+  the whole month ran one version.
+- The hosted change figures (servers up in every run, changed at least once, changed
+  every week, the kinds of change) and the count of servers failing in a client are also
+  given for the vendor endpoints and the long tail, next to the totals. The vendors are
+  the panel's first 109 rows, as `build-http.py` reads them: `KEEP_MENUS` changes the
+  count, `--panel` the file. The headline figures stay the whole panel's.
 - The report answers four questions in order: how much tool menus change, how often the
   changes break callers, where compatibility fails and why, and what that means for
   people building on MCP. Each gets its finding in a sentence, then the evidence.

@@ -52,6 +52,16 @@
 - **`CHANGES.md` counts vendor and Docker catalog servers both weeks.** It said "231 this
   week, 231 also last week" when last week had 236: the second number was the servers in
   both. It now gives this week's, last week's and those in both.
+- **The monthly report splits the hosted panel into vendor endpoints and the long tail.**
+  Servers up in every run, changed at least once, changed every week, change kinds and
+  servers failing in a client are each given for the panel's first 109 rows (the vendors,
+  `KEEP_MENUS` as in `build-http.py`; `--panel` for another file) and the rest, next to
+  the totals. In November: 12 of 29 vendor endpoints changed their menu, none removed a
+  tool, and none of the 27 servers failing in a client is a vendor's.
+- **The monthly report's caveat on toolmenu lists what changed.** "A moving instrument"
+  becomes the versions each run used and the CHANGELOG entries new over the month, each
+  once, from each week's `CHANGES.md`; for a week written before that section existed,
+  from git between the two runs' commits. A month on one version says so.
 
 ## 0.30.2
 
