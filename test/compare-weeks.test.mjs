@@ -90,12 +90,12 @@ test('compare-weeks: says when toolmenu itself changed between the weeks, with i
   g('init', '-q');
   const commit = (version, entries) => {
     writeFileSync(join(repo, 'package.json'), JSON.stringify({ version }));
-    writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n\n' + entries.map((e) => `- **${e}** More.\n`).join(''));
+    writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n\n' + entries.map((e) => (e.startsWith('- ') ? `${e}\n` : `- **${e}** More.\n`)).join(''));
     g('add', '-A'); g('commit', '-q', '-m', version);
     return g('rev-parse', 'HEAD');
   };
   const old = commit('0.29.0', ['An old fix.']);
-  const now = commit('0.30.2', ['`auth/pkce` is a warning for Entra.', 'An old fix.']);
+  const now = commit('0.30.2', ['`auth/pkce` is a warning for Entra.', '- **`rule/x`** (warn): a tool says one thing\n  and does another. It fires on every call.', '- **An old fix.** Its text, edited.']);
   const args = { vendorTools: ['get_a'], mode: 'open', httpFindings: [], stdio: [], stdioFindings: [] };
   const prev = week(dir, '2026-11-22', args), cur = week(dir, '2026-11-29', args);
   writeFileSync(join(prev, 'toolmenu-commit.txt'), old + '\n');
@@ -104,7 +104,8 @@ test('compare-weeks: says when toolmenu itself changed between the weeks, with i
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /### toolmenu changed\n\nThis week ran toolmenu 0\.30\.2 \([0-9a-f]{7}\); last week 0\.29\.0 \([0-9a-f]{7}\)\. New in its CHANGELOG since then/);
   assert.match(r.stdout, /\n- `auth\/pkce` is a warning for Entra\.\n/);
-  assert.ok(!r.stdout.includes('- An old fix.'), 'an entry both weeks had is not new');
+  assert.match(r.stdout, /\n- `rule\/x` \(warn\): a tool says one thing and does another\.\n/, 'a lead that isn\'t a sentence: the rest of its first sentence');
+  assert.ok(!r.stdout.includes('- An old fix.'), 'an entry both weeks had is not new, even edited');
   // Last week's commit missing from the checkout (a shallow clone): say so, list nothing.
   writeFileSync(join(prev, 'toolmenu-commit.txt'), '0123456789abcdef0123456789abcdef01234567\n');
   const m = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8', env: { ...process.env, TOOLMENU_REPO: repo } });

@@ -15,10 +15,10 @@ month's writing: a `title:` front-matter line, then `## opening`, `## change`,
 each placed after the evidence it reads. The figures are computed; what they mean isn't.
 
 The hosted figures are also split into vendor endpoints and the long tail. The vendors
-are the first KEEP_MENUS rows (109) of the panel, --panel (bench/corpus/http-panel.tsv),
-as build-http.py reads them.
+are the first KEEP_MENUS rows of the panel, as build-http.py reads them (its default when
+KEEP_MENUS isn't set): bench/corpus/http-panel.tsv as of the last run's commit, or --panel.
 """
-import csv, html, itertools, json, os, re, statistics, subprocess, sys, datetime
+import csv, html, itertools, json, os, re, runpy, statistics, subprocess, sys, datetime
 
 args = sys.argv[1:]
 if len(args) < 2:
@@ -29,18 +29,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 WEEKS = opt.get('--weeks', os.path.join(REPO, 'bench', 'results', 'weekly'))
 NOTES = opt.get('--notes')
-PANEL = opt.get('--panel', os.path.join(REPO, 'bench', 'corpus', 'http-panel.tsv'))
-# The panel lists the vendor endpoints first, then the registry's long tail; build-http.py
-# keeps the menus of its first KEEP_MENUS rows as the vendors'. The same rows here.
-VENDOR_ROWS = int(os.environ.get('KEEP_MENUS', '109'))
-if not os.path.exists(PANEL):
-    sys.exit(f'{PANEL}: no such panel file (--panel)')
-vendor_urls = {row[1] for row in (line.rstrip('\n').split('\t') for line in open(PANEL).readlines()[:VENDOR_ROWS]) if len(row) > 1}
-GROUPS = {'vendor_endpoints': 'Vendor endpoints', 'long_tail': 'Long tail'}
-group = lambda url: 'vendor_endpoints' if url in vendor_urls else 'long_tail'
+PANEL_PATH = 'bench/corpus/http-panel.tsv'
+PANEL = opt.get('--panel')
 # git runs in this checkout; TOOLMENU_REPO points it at another repository (tests), as
 # for compare-weeks.py.
 GIT = os.environ.get('TOOLMENU_REPO', REPO)
+# The CHANGELOG's entries as compare-weeks.py lists them: shared, so the two can't drift.
+CHANGELOG_ENTRIES = runpy.run_path(os.path.join(HERE, 'changelog.py'))['entries']
+
+
+def keep_default():
+    """build-http.py's KEEP_MENUS default: the vendor rows it keeps menus for."""
+    m = re.search(r"os\.environ\.get\('KEEP_MENUS', '(\d+)'\)", open(os.path.join(HERE, 'build-http.py')).read())
+    if not m:
+        sys.exit('build-http.py: no KEEP_MENUS default to read the vendor rows from; set KEEP_MENUS')
+    return int(m.group(1))
+
+
+# The panel lists the vendor endpoints first, then the registry's long tail; build-http.py
+# keeps the menus of its first KEEP_MENUS rows as the vendors'. The same rows here.
+VENDOR_ROWS = int(os.environ.get('KEEP_MENUS') or keep_default())
+GROUPS = {'vendor_endpoints': 'Vendor endpoints', 'long_tail': 'Long tail'}
 CLIENT_FAILS = {'spec/schema', 'menu/duplicate-name', 'session/result-type', 'session/output-schema'}
 VS_CODE_MAX_TOOLS = 128  # src/clients.ts: "A chat request can have a maximum of 128 tools enabled at a time."
 
@@ -67,7 +76,10 @@ def day(w):
 
 
 def git(*a):
-    r = subprocess.run(['git', '-C', GIT, *a], capture_output=True, text=True)
+    try:
+        r = subprocess.run(['git', '-C', GIT, *a], capture_output=True, text=True)
+    except OSError:  # no git here: nothing it would answer is known
+        return None
     return r.stdout if r.returncode == 0 else None
 
 
@@ -85,9 +97,28 @@ def toolmenu_version(w):
 
 
 def changelog(sha):
-    """The CHANGELOG's entries at a commit, by their bold lead, as compare-weeks.py reads them."""
-    text = git('show', f'{sha}:CHANGELOG.md') or ''
-    return [l[4:l.index('**', 4)] for l in text.splitlines() if l.startswith('- **') and '**' in l[4:]]
+    """The CHANGELOG's entries at a commit, as (lead, first sentence) pairs (changelog.py)."""
+    return CHANGELOG_ENTRIES(git('show', f'{sha}:CHANGELOG.md') or '')
+
+
+def panel_text():
+    """The panel the month's last run used: the file at its recorded commit, so a later edit
+    to the panel doesn't move an earlier month's split. --panel, or no such commit here: the
+    file as it is."""
+    if PANEL:
+        if not os.path.exists(PANEL):
+            sys.exit(f'{PANEL}: no such panel file (--panel)')
+        return open(PANEL).read(), os.path.relpath(PANEL, REPO) if os.path.abspath(PANEL).startswith(REPO + os.sep) else PANEL
+    sha = toolmenu_commit(weeks[-1])
+    text = git('show', f'{sha}:{PANEL_PATH}') if sha else None
+    if text:
+        return text, f'{PANEL_PATH} at {sha[:7]}'
+    return open(os.path.join(REPO, PANEL_PATH)).read(), PANEL_PATH
+
+
+panel, panel_source = panel_text()
+vendor_urls = {row[1] for row in (line.split('\t') for line in panel.splitlines()[:VENDOR_ROWS]) if len(row) > 1}
+group = lambda url: 'vendor_endpoints' if url in vendor_urls else 'long_tail'
 
 
 # --- hosted: the panel, week by week --------------------------------------------------
@@ -256,13 +287,12 @@ MORE = re.compile(r'- … and (\d+) more')
 tm_steps = []
 for a, b in steps:
     p = os.path.join(WEEKS, b, 'CHANGES.md')
-    body = section(open(p).read(), 'toolmenu changed') if os.path.exists(p) else ''
+    text = (section(open(p).read(), 'toolmenu changed') if os.path.exists(p) else '').strip().splitlines()
+    m = re.match(r'This week ran toolmenu (.+?); last week (.+?)\. ', text[0]) if text else None
     ca, cb = toolmenu_commit(a), toolmenu_commit(b)
-    if body:
-        text = body.strip().splitlines()
-        m = re.match(r'This week ran toolmenu (.+?); last week (.+?)\. ', text[0])
-        for w, lab in ((b, m and m.group(1)), (a, m and m.group(2))):
-            v = lab and LABEL.fullmatch(lab)
+    if m:
+        for w, lab in ((b, m.group(1)), (a, m.group(2))):
+            v = LABEL.fullmatch(lab)
             ran[w] = ran[w] or (v.group(1) if v else None)
         # The entries are the bullets right after the sentence; the line after them is the
         # hosted count, under no heading of its own.
@@ -271,12 +301,16 @@ for a, b in steps:
                          'more': sum(int(MORE.fullmatch(l).group(1)) for l in bullets if MORE.fullmatch(l)),
                          'listed': 'can\'t be listed' not in text[0], 'source': 'CHANGES.md'})
     elif ca and cb and ca != cb:
+        # No section (a CHANGES.md from before it, or one this script can't read): the same
+        # list from git, new by lead and listed by first sentence, as compare-weeks.py does.
         known = all(git('cat-file', '-e', f'{c}^{{commit}}') is not None for c in (ca, cb))
-        old = set(changelog(ca)) if known else set()
-        tm_steps.append({'week': b, 'entries': [x for x in changelog(cb) if x not in old] if known else [], 'more': 0, 'listed': known, 'source': 'git'})
-    elif not (ca and cb):
-        # No section and a run that didn't record its commit: what changed isn't known.
-        tm_steps.append({'week': b, 'entries': [], 'more': 0, 'listed': False, 'source': None})
+        old = {lead for lead, _ in changelog(ca)} if known else set()
+        tm_steps.append({'week': b, 'entries': [line for lead, line in changelog(cb) if lead not in old] if known else [],
+                         'more': 0, 'listed': known, 'source': 'git'})
+    elif text or not (ca and cb):
+        # A section this script can't read, or a run that didn't record its commit: what
+        # changed isn't known.
+        tm_steps.append({'week': b, 'entries': [], 'more': 0, 'listed': False, 'source': 'CHANGES.md' if text else None})
 for s in tm_steps:
     prev = window[window.index(s['week']) - 1]
     s['from'], s['to'] = ran[prev], ran[s['week']]
@@ -308,10 +342,15 @@ data = {
         # A measure of interface change, not of how well a model adapts.
         'refresh': {'changes': sum(kinds.values()), 'kept_every_tool': sum(kinds.values()) - kinds['a tool removed'], 'removed_a_tool': kinds['a tool removed']},
         'client_fails': len(failing),
+        # Servers that answered the handshake without a login (a protocol was negotiated):
+        # the ones a client call can fail on. One whose tool list is off the schema lists no
+        # tools, so build-http.py doesn't count it open, but it answered.
+        'answered': sum(1 for r in cur if r['protocol']),
         # The same figures for the vendor endpoints (the panel's first rows) and the long
         # tail (every other server); each pair adds up to the total above.
-        'split_by': {'panel': os.path.relpath(PANEL, REPO) if os.path.abspath(PANEL).startswith(REPO + os.sep) else PANEL, 'vendor_rows': VENDOR_ROWS},
-        'split': {g: {'servers': sum(1 for r in cur if group(r['url']) == g), 'menus_all_month': sum(churn_by[g]), 'changed': sum(churn_by[g][1:]),
+        'split_by': {'panel': panel_source, 'vendor_rows': VENDOR_ROWS},
+        'split': {g: {'servers': sum(1 for r in cur if group(r['url']) == g), 'answered': sum(1 for r in cur if group(r['url']) == g and r['protocol']),
+                      'menus_all_month': sum(churn_by[g]), 'changed': sum(churn_by[g][1:]),
                       'churn': churn_by[g], 'change_kinds': kinds_by[g], 'client_fails': sum(1 for u in failing if group(u) == g)} for g in GROUPS},
     },
     'trend': series,
@@ -416,16 +455,20 @@ procedural = [
 ]
 # Vendor endpoints and the long tail, next to the totals. The headline figures stay the whole panel's.
 S = H['split']
-SPLIT_LINE = (f'Vendor endpoints are its first {fmt(S["vendor_endpoints"]["servers"])} servers, the vendors\' own; '
-              f'the long tail is the other {fmt(S["long_tail"]["servers"])}, a fixed random sample of the registry.')
+n_vendors = S['vendor_endpoints']['servers']
+SPLIT_LINE = (f'Vendor endpoints are the panel\'s first {fmt(VENDOR_ROWS)} rows, the vendors\' own'
+              + (f' ({fmt(n_vendors)} of them in the last run)' if n_vendors != VENDOR_ROWS else '')
+              + f'; the long tail is the other {fmt(S["long_tail"]["servers"])} servers, a fixed random sample of the registry.')
 share = lambda part, whole: f'{fmt(part)} ({round(100 * part / whole)}%)' if whole else fmt(part)
 SPLIT_ROWS = ([('Listed tools in every run', *(S[g]['menus_all_month'] for g in GROUPS), H['menus_all_month']),
                ('Changed their menu at least once', *(share(S[g]['changed'], S[g]['menus_all_month']) for g in GROUPS), share(H['changed'], H['menus_all_month'])),
                ('Changed it every week', *(S[g]['churn'][-1] for g in GROUPS), churn[-1])]
               + [(f'Changes: {k}', *(S[g]['change_kinds'][k] for g in GROUPS), n) for k, n in kinds.items()])
 SPLIT_ROWS = [tuple(c if isinstance(c, str) else fmt(c) for c in row) for row in SPLIT_ROWS]
-FAIL_SPLIT = (f'Of the {H["client_fails"]}, {S["vendor_endpoints"]["client_fails"]} are vendor endpoints (out of {fmt(S["vendor_endpoints"]["servers"])}) '
-              f'and {S["long_tail"]["client_fails"]} are in the long tail (out of {fmt(S["long_tail"]["servers"])}).')
+# Out of the servers a client call could fail on: those that answered without a login.
+FAIL_SPLIT = ('By part of the panel, out of the servers that answered without a login: '
+              f'{fmt(S["vendor_endpoints"]["client_fails"])} of {fmt(S["vendor_endpoints"]["answered"])} vendor endpoints '
+              f'and {fmt(S["long_tail"]["client_fails"])} of {fmt(S["long_tail"]["answered"])} in the long tail.')
 
 # toolmenu's own changes: which versions ran, and what was new in its CHANGELOG.
 span = f'from {day(window[0])} to {day(last)}' if len(window) > 1 else f'of {day(last)}'
@@ -433,16 +476,25 @@ by_version = {}
 for w in window:
     if ran[w]:
         by_version.setdefault(ran[w], []).append(day(w))
-no_version = [day(w) for w in window if not ran[w]]
-VERSIONS = (and_list([f'{v} ({and_list(ds)})' for v, ds in by_version.items()])
-            + (f'; the {and_list(no_version)} run{"s" if len(no_version) > 1 else ""} didn\'t record {"their" if len(no_version) > 1 else "its"} version' if no_version else ''))
+# A run with no version known either recorded no commit, or recorded one this checkout
+# doesn't have (the weekly runs' commits are on the bench/weekly branch).
+not_recorded = [day(w) for w in window if not ran[w] and not toolmenu_commit(w)]
+not_here = [day(w) for w in window if not ran[w] and toolmenu_commit(w)]
+unknown = []
+if not_recorded:
+    unknown.append(f'the {and_list(not_recorded)} ' + ("run didn't record which toolmenu it used" if len(not_recorded) == 1 else "runs didn't record which toolmenu they used"))
+if not_here:
+    unknown.append((f'the commit the {and_list(not_here)} run recorded isn\'t' if len(not_here) == 1 else f'the commits the {and_list(not_here)} runs recorded aren\'t')
+                   + ' in this checkout (fetch the bench/weekly branch)')
+RAN = (f'The {len(window)} runs {span} used toolmenu ' + and_list([f'{v} ({and_list(ds)})' for v, ds in by_version.items()]) + ''.join(f'; {u}' for u in unknown)
+       if by_version else '; '.join(unknown)[:1].upper() + '; '.join(unknown)[1:]) + '.'
+changed_tm = len(by_version) > 1 or bool(tm_log) or bool(tm_more)
 if one_version:
     TM = ('One version of toolmenu', f'Every run {span} used toolmenu {ran_known[0]}, and its CHANGELOG gained no entry. A month is a short window for trends.')
-elif not ran_known and not tm_log:
-    TM = ('Which toolmenu ran', 'The runs didn\'t record which toolmenu they used. Each week runs the newest, and a new rule or a changed check moves these numbers as surely as a server does.')
 else:
-    TM = ('toolmenu changed too', f'The {len(window)} runs {span} used toolmenu {VERSIONS}. '
-          'A new rule or a changed check moves these numbers as surely as a server does; the failures discussed here were checked against the raw output.'
+    TM = ('toolmenu changed too' if changed_tm else 'Which toolmenu ran',
+          RAN + ' A new rule or a changed check moves these numbers as surely as a server does'
+          + ('; the failures discussed here were checked against the raw output.' if changed_tm else '.')
           + (f' Its changes before the {and_list([day(w) for w in tm_unlisted])} run{"s" if len(tm_unlisted) > 1 else ""} aren\'t listed.' if tm_unlisted else ''))
 TM_LOG_HEAD = (f'New in toolmenu\'s CHANGELOG over these runs ({len(tm_log)}, each listed once'
                + (f', and {tm_more} more its CHANGES.md didn\'t list' if tm_more else '') + ')')
@@ -463,7 +515,7 @@ L += [f'## {Q["change"][0]}', '', f'**{Q["change"][1]}**', '',
       f'The changes, by kind. {STEPS_LINE}', '', '| Kind | Changes |', '|---|---|'] + [f'| {k} | {fmt(n)} |' for k, n in kinds.items()] + ['']
 if cuts:
     L += [f'The deepest cut: one server went from {fmt(cuts[0][0])} tools to {fmt(cuts[0][1])}' + (f', another from {fmt(cuts[1][0])} to {fmt(cuts[1][1])}' if len(cuts) > 1 else '') + '.', '']
-L += [f'The same figures for the panel\'s two parts. {SPLIT_LINE}', '',
+L += [f'The same figures, by part of the panel. {SPLIT_LINE}', '',
       '| | ' + ' | '.join(GROUPS.values()) + ' | All |', '|---|---|---|---|'] + [f'| {" | ".join(row)} |' for row in SPLIT_ROWS] + ['']
 L += [story['change'], ''] if story.get('change') else []
 L += [f'## {Q["breaking"][0]}', '', f'**{Q["breaking"][1]}**', '', TERMS, '',
@@ -475,7 +527,7 @@ L += [f'On the hosted panel, where there\'s no release to review, {fmt(H["remove
 L += [story['breaking'], ''] if story.get('breaking') else []
 L += [f'## {Q["failures"][0]}', '', f'**{Q["failures"][1]}**', '',
       f'Hosted servers failing in a client, week by week: {", ".join("–" if p["value"] is None else str(p["value"]) for p in series["hosted_client_fails"])}. Stdio servers, a different set of packages each week: {", ".join("–" if p["value"] is None else str(p["value"]) for p in series["stdio_client_fails"])}.', '',
-      f'Why the {fails[-1] if fails else 0} hosted servers fail, in the last run. Each server is counted once, under every cause it has:', '',
+      f'Why the {H["client_fails"]} hosted servers fail, in the last run. Each server is counted once, under every cause it has:', '',
       '| Cause | Hosted servers |', '|---|---|'] + [f'| {k} | {n} |' for k, n in H['client_fail_groups']] + ['', FAIL_SPLIT, '',
       PUB_NOTE, '', '| Run | Its packages checked | Failing in a client | Protocol negotiated |', '|---|---|---|---|'] + [f'| {day(x["week"])} | {x["checked"]} | {x["failing"]} | {x["protocol"] or "–"} |' for x in pub] + ['',
       'The protocol version each open server negotiated:', '', '| Version | Servers |', '|---|---|'] + [f'| {v} | {fmt(n)} |' for v, n in proto_rows] + ['']
@@ -569,7 +621,7 @@ sub = {
     'CHURN_MULT': columns(H['step_changes'], f'Menu changes among the {fmt(H["menus_all_month"])}, each week'),
     'SPLIT_HEAD': ''.join(f'<th>{e(g)}</th>' for g in GROUPS.values()),
     'SPLIT_ROWS': ''.join(f'<tr><td>{e(row[0])}</td>' + ''.join(f'<td class="n r">{e(c)}</td>' for c in row[1:-1]) + f'<td class="n r"><b>{e(row[-1])}</b></td></tr>' for row in SPLIT_ROWS),
-    'SPLIT_NOTE': e('The panel in two parts. ' + SPLIT_LINE + ' The headline figures are the whole panel\'s.'),
+    'SPLIT_NOTE': e(SPLIT_LINE + ' The headline figures are the whole panel\'s.'),
     'TAKE_CHANGE': take('change'),
     'Q2': e(Q['breaking'][0]), 'Q2_FIND': e(Q['breaking'][1]), 'TERMS': e(TERMS),
     'VERDICTS': bars(verdicts, unit='menu changes', accent=(1,)),

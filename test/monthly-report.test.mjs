@@ -72,9 +72,13 @@ function weeks(dir, { toolmenu = {}, commits = {} } = {}) {
   return W;
 }
 
-function run(dir, extra = [], { env = {}, ...fixture } = {}) {
+// The script reads KEEP_MENUS and TOOLMENU_REPO: only what a test passes, never the shell's.
+function run(dir, extra = [], { env = {}, python = 'python3', ...fixture } = {}) {
   const out = join(dir, 'out');
-  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/monthly-report.py'), '2026-11', out, '--weeks', weeks(dir, fixture), ...extra], { encoding: 'utf8', env: { ...process.env, ...env } });
+  const base = { ...process.env };
+  delete base.KEEP_MENUS;
+  delete base.TOOLMENU_REPO;
+  const r = spawnSync(python, ['-I', join(ROOT, 'bench/scripts/monthly-report.py'), '2026-11', out, '--weeks', weeks(dir, fixture), ...extra], { encoding: 'utf8', env: { ...base, ...env } });
   assert.equal(r.status, 0, r.stderr);
   return { out, data: JSON.parse(readFileSync(join(out, 'data.json'), 'utf8')), md: readFileSync(join(out, 'state-of-mcp-2026-11.md'), 'utf8'), html: readFileSync(join(out, 'state-of-mcp-2026-11.html'), 'utf8') };
 }
@@ -87,6 +91,7 @@ function splitAddsUp(data) {
   const parts = Object.values(h.split);
   assert.deepEqual(Object.keys(h.split), ['vendor_endpoints', 'long_tail']);
   assert.equal(sum(parts.map((p) => p.servers)), h.panel, 'servers on the panel');
+  assert.equal(sum(parts.map((p) => p.answered)), h.answered, 'servers that answered without a login');
   assert.equal(sum(parts.map((p) => p.menus_all_month)), h.menus_all_month, 'servers that listed tools in every run');
   assert.equal(sum(parts.map((p) => p.changed)), h.changed, 'changed at least once');
   assert.deepEqual(h.churn.map((_, k) => sum(parts.map((p) => p.churn[k]))), h.churn, 'servers by how many steps changed, every week included');
@@ -176,48 +181,55 @@ test('monthly report: vendor endpoints and the long tail, from the panel file\'s
   const dir = tempDir();
   // KEEP_MENUS=2: a (changed in both steps) and e (fails in a client) are the vendors.
   const { data, md, html } = run(dir, panel(dir, ['a', 'e', 'b', 'c', 'd', 'locked']), { env: { KEEP_MENUS: '2' } });
-  assert.deepEqual(data.hosted.split_by.vendor_rows, 2);
+  assert.deepEqual(data.hosted.split_by, { panel: join(dir, 'panel.tsv'), vendor_rows: 2 });
   assert.deepEqual(data.hosted.split, {
-    vendor_endpoints: { servers: 2, menus_all_month: 2, changed: 1, churn: [1, 0, 1], change_kinds: { 'same tools, definitions changed': 2, 'tools added, none removed': 0, 'a tool removed': 0 }, client_fails: 1 },
-    long_tail: { servers: 4, menus_all_month: 2, changed: 1, churn: [1, 1, 0], change_kinds: { 'same tools, definitions changed': 0, 'tools added, none removed': 0, 'a tool removed': 1 }, client_fails: 0 },
-  });
+    vendor_endpoints: { servers: 2, answered: 2, menus_all_month: 2, changed: 1, churn: [1, 0, 1], change_kinds: { 'same tools, definitions changed': 2, 'tools added, none removed': 0, 'a tool removed': 0 }, client_fails: 1 },
+    long_tail: { servers: 4, answered: 3, menus_all_month: 2, changed: 1, churn: [1, 1, 0], change_kinds: { 'same tools, definitions changed': 0, 'tools added, none removed': 0, 'a tool removed': 1 }, client_fails: 0 },
+  }, 'the OAuth server is long tail, and answered nothing without a login');
   splitAddsUp(data);
-  assert.equal(data.hosted.churn.length, 3);
   // In the Q1 evidence, next to the totals; the headline stays the whole panel's.
   assert.match(md, /\| \| Vendor endpoints \| Long tail \| All \|\n\|---\|---\|---\|---\|\n\| Listed tools in every run \| 2 \| 2 \| 4 \|\n\| Changed their menu at least once \| 1 \(50%\) \| 1 \(50%\) \| 2 \(50%\) \|\n\| Changed it every week \| 1 \| 0 \| 1 \|\n\| Changes: same tools, definitions changed \| 2 \| 0 \| 2 \|\n\| Changes: tools added, none removed \| 0 \| 0 \| 0 \|\n\| Changes: a tool removed \| 0 \| 1 \| 1 \|/);
-  assert.match(md, /Vendor endpoints are its first 2 servers, the vendors' own; the long tail is the other 4/);
+  assert.match(md, /Vendor endpoints are the panel's first 2 rows, the vendors' own; the long tail is the other 4 servers/);
   assert.match(md, /^# 50% of hosted MCP servers changed their tool list in November$/m);
-  // In the Q3 evidence, under the causes.
-  assert.match(md, /\| missing 2026-07-28 fields \| 1 \|\n\nOf the 1, 1 are vendor endpoints \(out of 2\) and 0 are in the long tail \(out of 4\)\./);
+  // In the Q3 evidence, under the causes, out of the servers a call could fail on.
+  assert.match(md, /Why the 1 hosted servers fail[^\n]*\n\n\| Cause \| Hosted servers \|\n\|---\|---\|\n\| missing 2026-07-28 fields \| 1 \|\n\nBy part of the panel, out of the servers that answered without a login: 1 of 2 vendor endpoints and 0 of 3 in the long tail\./);
   assert.match(html, /<tr><td>Changed it every week<\/td><td class="n r">1<\/td><td class="n r">0<\/td><td class="n r"><b>1<\/b><\/td><\/tr>/);
-  assert.match(html, /<p class="fnote">Of the 1, 1 are vendor endpoints \(out of 2\) and 0 are in the long tail \(out of 4\)\.<\/p>/);
+  assert.match(html, /<p class="fnote">By part of the panel, out of the servers that answered without a login: 1 of 2 vendor endpoints and 0 of 3 in the long tail\.<\/p>/);
 });
 
-test('monthly report: the vendors are the panel\'s first 109 rows unless KEEP_MENUS says otherwise', () => {
+test('monthly report: the vendors are the panel\'s first rows as build-http.py counts them, not the shell\'s KEEP_MENUS', () => {
   const dir = tempDir();
   const filler = Array.from({ length: 108 }, (_, i) => `vendor${i}`);
-  const { data } = run(dir, panel(dir, [...filler, 'a', 'e', 'b']));
-  assert.equal(data.hosted.split_by.vendor_rows, 109);
-  assert.equal(data.hosted.split.vendor_endpoints.menus_all_month, 1, 'a, row 109, is a vendor');
-  assert.equal(data.hosted.split.vendor_endpoints.client_fails, 0, 'e, row 110, is not');
-  assert.equal(data.hosted.split.long_tail.client_fails, 1);
-  splitAddsUp(data);
+  const keep = Number(readFileSync(join(ROOT, 'bench/scripts/build-http.py'), 'utf8').match(/os\.environ\.get\('KEEP_MENUS', '(\d+)'\)/)[1]);
+  assert.equal(keep, 109);
+  process.env.KEEP_MENUS = '0'; // a value build-http's tests use: it doesn't reach the script
+  try {
+    const { data, md } = run(dir, panel(dir, [...filler, 'a', 'e', 'b']));
+    assert.equal(data.hosted.split_by.vendor_rows, 109);
+    assert.equal(data.hosted.split.vendor_endpoints.menus_all_month, 1, 'a, row 109, is a vendor');
+    assert.equal(data.hosted.split.vendor_endpoints.client_fails, 0, 'e, row 110, is not');
+    assert.equal(data.hosted.split.long_tail.client_fails, 1);
+    assert.match(md, /Vendor endpoints are the panel's first 109 rows, the vendors' own \(1 of them in the last run\); the long tail is the other 5 servers/, 'rows, and how many of them the run had');
+    splitAddsUp(data);
+  } finally {
+    delete process.env.KEEP_MENUS;
+  }
 });
 
 test('monthly report: the caveat lists the toolmenu versions that ran and its new CHANGELOG entries, each once', () => {
   const { data, md, html } = run(tempDir(), [], {
     toolmenu: {
-      '2026-11-01': toolmenuChanged('0.30.2 (bbbbbbb)', '0.30.1 (aaaaaaa)', ['`rule/a` is new.', 'Fix B.']),
+      '2026-11-01': toolmenuChanged('0.30.2 (bbbbbbb)', '0.30.1 (aaaaaaa)', ['`rule/a` (warn): a thing.', 'Fix B.']),
       '2026-11-08': toolmenuChanged('0.31.0 (ccccccc)', '0.30.2 (bbbbbbb)', ['Fix B.', 'Rule C'], 2),
     },
   });
   assert.deepEqual(data.toolmenu.ran, [{ week: '2026-10-25', version: '0.30.1' }, { week: '2026-11-01', version: '0.30.2' }, { week: '2026-11-08', version: '0.31.0' }]);
   assert.deepEqual([data.toolmenu.first, data.toolmenu.last, data.toolmenu.one_version], ['0.30.2', '0.31.0', false]);
-  assert.deepEqual(data.toolmenu.changelog, ['`rule/a` is new.', 'Fix B.', 'Rule C'], 'in order, each once; the hosted count after them is not an entry');
+  assert.deepEqual(data.toolmenu.changelog, ['`rule/a` (warn): a thing.', 'Fix B.', 'Rule C'], 'in order, each once; the hosted count after them is not an entry');
   assert.equal(data.toolmenu.changelog_not_listed, 2);
   assert.ok(!md.includes('moving instrument'));
-  assert.match(md, /^- \*\*toolmenu changed too\.\*\* The 3 runs from 25 Oct to 8 Nov used toolmenu 0\.30\.1 \(25 Oct\), 0\.30\.2 \(1 Nov\) and 0\.31\.0 \(8 Nov\)\. A new rule or a changed check moves these numbers as surely as a server does; [^\n]*? New in toolmenu's CHANGELOG over these runs \(3, each listed once, and 2 more its CHANGES\.md didn't list\):\n  - `rule\/a` is new\.\n  - Fix B\.\n  - Rule C\n\n### How the runs work/m);
-  assert.match(html, /<div class="log"><h3>New in toolmenu&#x27;s CHANGELOG over these runs \(3, each listed once, and 2 more its CHANGES\.md didn&#x27;t list\)<\/h3><ul><li><code>rule\/a<\/code> is new\.<\/li><li>Fix B\.<\/li><li>Rule C<\/li><\/ul><\/div>/);
+  assert.match(md, /^- \*\*toolmenu changed too\.\*\* The 3 runs from 25 Oct to 8 Nov used toolmenu 0\.30\.1 \(25 Oct\), 0\.30\.2 \(1 Nov\) and 0\.31\.0 \(8 Nov\)\. A new rule or a changed check moves these numbers as surely as a server does; the failures discussed here were checked against the raw output\. New in toolmenu's CHANGELOG over these runs \(3, each listed once, and 2 more its CHANGES\.md didn't list\):\n  - `rule\/a` \(warn\): a thing\.\n  - Fix B\.\n  - Rule C\n\n### How the runs work/m);
+  assert.match(html, /<div class="log"><h3>New in toolmenu&#x27;s CHANGELOG over these runs \(3, each listed once, and 2 more its CHANGES\.md didn&#x27;t list\)<\/h3><ul><li><code>rule\/a<\/code> \(warn\): a thing\.<\/li><li>Fix B\.<\/li><li>Rule C<\/li><\/ul><\/div>/);
 });
 
 test('monthly report: a month on one toolmenu version says so', () => {
@@ -229,32 +241,87 @@ test('monthly report: a month on one toolmenu version says so', () => {
   assert.ok(!html.includes('class="log"'));
 });
 
-test('monthly report: a CHANGES.md from before the section: the same list from git, between the weeks\' commits', () => {
-  const dir = tempDir(), repo = join(dir, 'repo');
-  mkdirSync(repo);
+// A repository standing in for toolmenu's history: each commit a version, its CHANGELOG
+// lines, and the hosted panel.
+function toolmenuRepo(dir) {
+  const repo = join(dir, 'repo');
+  mkdirSync(join(repo, 'bench/corpus'), { recursive: true });
   const g = (...args) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).stdout.trim();
   g('init', '-q');
-  const commit = (version, entries) => {
+  const commit = (version, lines, panelNames) => {
     writeFileSync(join(repo, 'package.json'), JSON.stringify({ version }));
-    writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n\n' + entries.map((e) => `- **${e}** More.\n`).join(''));
+    writeFileSync(join(repo, 'CHANGELOG.md'), '# Changelog\n\n' + lines.join('\n') + '\n');
+    writeFileSync(join(repo, 'bench/corpus/http-panel.tsv'), panelNames.map((n) => `${n}\thttps://${n}.example/mcp\n`).join(''));
     g('add', '-A'); g('commit', '-q', '-m', version);
     return g('rev-parse', 'HEAD');
   };
-  const old = commit('0.29.0', ['An old fix.']);
-  const now = commit('0.30.2', ['`auth/pkce` is a warning for Entra.', 'An old fix.']);
-  const env = { TOOLMENU_REPO: repo };
+  return { repo, commit };
+}
+
+test('monthly report: a CHANGES.md from before the section: the same list from git, between the weeks\' commits', () => {
+  const dir = tempDir();
+  const { repo, commit } = toolmenuRepo(dir);
+  const old = commit('0.29.0', ['- **An old fix.** More.'], ['a', 'b']);
+  const now = commit('0.30.2', ['- **`rule/x`** (warn): a tool says one thing and does another. It fires on every call.', '- **An old fix.** Reworded since.'], ['e', 'a']);
+  const env = { TOOLMENU_REPO: repo, KEEP_MENUS: '1' };
   const { data, md } = run(dir, [], { env, commits: { '2026-10-25': old, '2026-11-01': now, '2026-11-08': now } });
-  assert.deepEqual(data.toolmenu.steps, [{ week: '2026-11-01', entries: ['`auth/pkce` is a warning for Entra.'], more: 0, listed: true, source: 'git', from: '0.29.0', to: '0.30.2' }], 'the same commit both weeks: no change');
-  assert.match(md, /used toolmenu 0\.29\.0 \(25 Oct\) and 0\.30\.2 \(1 Nov and 8 Nov\)\. [^\n]*\(1, each listed once\):\n  - `auth\/pkce` is a warning for Entra\.\n/);
-  // A commit that isn't in the checkout: the step can't be listed, and the caveat says so.
+  assert.deepEqual(data.toolmenu.steps, [{ week: '2026-11-01', entries: ['`rule/x` (warn): a tool says one thing and does another.'], more: 0, listed: true, source: 'git', from: '0.29.0', to: '0.30.2' }],
+    'new by lead, listed by first sentence; the same commit both weeks is no change');
+  assert.match(md, /used toolmenu 0\.29\.0 \(25 Oct\) and 0\.30\.2 \(1 Nov and 8 Nov\)\. [^\n]*\(1, each listed once\):\n  - `rule\/x` \(warn\): a tool says one thing and does another\.\n/);
+  // The panel as the month's last run had it, not the working tree's: e is its first row.
+  assert.deepEqual(data.hosted.split_by, { panel: `bench/corpus/http-panel.tsv at ${now.slice(0, 7)}`, vendor_rows: 1 });
+  assert.equal(data.hosted.split.vendor_endpoints.client_fails, 1);
+  splitAddsUp(data);
+  // A recorded commit that isn't in this checkout is not a run that recorded nothing.
   const gone = run(tempDir(), [], { env, commits: { '2026-10-25': '0123456789abcdef0123456789abcdef01234567', '2026-11-01': now, '2026-11-08': now } });
   assert.deepEqual(gone.data.toolmenu.changelog, []);
-  assert.match(gone.md, /used toolmenu 0\.30\.2 \(1 Nov and 8 Nov\); the 25 Oct run didn't record its version\. [^\n]*Its changes before the 1 Nov run aren't listed\.\n/);
+  assert.match(gone.md, /^- \*\*Which toolmenu ran\.\*\* The 3 runs from 25 Oct to 8 Nov used toolmenu 0\.30\.2 \(1 Nov and 8 Nov\); the commit the 25 Oct run recorded isn't in this checkout \(fetch the bench\/weekly branch\)\. A new rule or a changed check moves these numbers as surely as a server does\. Its changes before the 1 Nov run aren't listed\.\n/m);
+});
+
+test('monthly report: a run with no recorded commit and one version otherwise isn\'t a change', () => {
+  const dir = tempDir();
+  const { repo, commit } = toolmenuRepo(dir);
+  const now = commit('0.30.2', ['- **A fix.** More.'], ['a']);
+  const { data, md } = run(dir, [], { env: { TOOLMENU_REPO: repo }, commits: { '2026-11-01': now, '2026-11-08': now } });
+  assert.equal(data.toolmenu.one_version, false, '25 Oct is unknown');
+  assert.match(md, /^- \*\*Which toolmenu ran\.\*\* The 3 runs from 25 Oct to 8 Nov used toolmenu 0\.30\.2 \(1 Nov and 8 Nov\); the 25 Oct run didn't record which toolmenu it used\. A new rule or a changed check moves these numbers as surely as a server does\. Its changes before the 1 Nov run aren't listed\.\n/m);
+  assert.ok(!md.includes('toolmenu changed too'));
+});
+
+test('monthly report: entries with no version known still read as a sentence', () => {
+  // compare-weeks labels a run by its commit alone when it has no version; none is here.
+  const { data, md } = run(tempDir(), [], {
+    toolmenu: { '2026-11-01': toolmenuChanged('bbbbbbb', 'aaaaaaa', ['Fix A.']), '2026-11-08': toolmenuChanged('ccccccc', 'bbbbbbb', ['Fix B.']) },
+  });
+  assert.deepEqual(data.toolmenu.changelog, ['Fix A.', 'Fix B.']);
+  assert.match(md, /^- \*\*toolmenu changed too\.\*\* The 25 Oct, 1 Nov and 8 Nov runs didn't record which toolmenu they used\. A new rule/m);
+  assert.ok(!md.includes('used toolmenu ;'));
 });
 
 test('monthly report: runs that recorded no toolmenu version say that, not that one version ran', () => {
   const { data, md } = run(tempDir());
   assert.deepEqual(data.toolmenu.ran.map((r) => r.version), [null, null, null]);
   assert.equal(data.toolmenu.one_version, false);
-  assert.match(md, /^- \*\*Which toolmenu ran\.\*\* The runs didn't record which toolmenu they used\./m);
+  assert.match(md, /^- \*\*Which toolmenu ran\.\*\* The 25 Oct, 1 Nov and 8 Nov runs didn't record which toolmenu they used\./m);
+});
+
+test('monthly report: a toolmenu section it can\'t read is unlisted, not a crash or an empty list', () => {
+  const { data, md } = run(tempDir(), [], {
+    toolmenu: { '2026-11-01': '### toolmenu changed\n\n', '2026-11-08': '### toolmenu changed\n\nThe wording of this changed.\n\n- Fix A.\n\n' },
+  });
+  // An empty section is as good as none; a reworded one is CHANGES.md's, unread.
+  assert.deepEqual(data.toolmenu.steps.map((x) => [x.week, x.listed, x.source]), [['2026-11-01', false, null], ['2026-11-08', false, 'CHANGES.md']]);
+  assert.deepEqual(data.toolmenu.changelog, []);
+  assert.match(md, /Its changes before the 1 Nov and 8 Nov runs aren't listed\./);
+});
+
+test('monthly report: without git, the runs\' versions are unknown, and the report is still written', () => {
+  const dir = tempDir();
+  const { commit } = toolmenuRepo(dir);
+  const old = commit('0.29.0', ['- **A.** More.'], ['a']);
+  const now = commit('0.30.2', ['- **B.** More.'], ['a']);
+  const python = spawnSync('python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).stdout.trim();
+  const { data, md } = run(dir, [], { python, env: { PATH: join(dir, 'nothing-here') }, commits: { '2026-10-25': old, '2026-11-01': now, '2026-11-08': now } });
+  assert.deepEqual(data.toolmenu.steps.map((x) => [x.week, x.listed, x.source]), [['2026-11-01', false, 'git']]);
+  assert.match(md, /^- \*\*Which toolmenu ran\.\*\* The commits the 25 Oct, 1 Nov and 8 Nov runs recorded aren't in this checkout \(fetch the bench\/weekly branch\)\./m);
 });
