@@ -126,7 +126,7 @@ export async function main(given: string[]): Promise<number> {
   const show = (report: string) => {
     // JSON too: JSON.stringify leaves bidi and other format characters raw, and the
     // escapes terminalSafe writes read back as the same characters.
-    const safe = terminalSafe(report);
+    const safe = terminalSafe(report, format === 'github');
     if (format === 'json') return safe;
     return format === 'text' && colourFor(process.stdout) ? colourise(safe) : safe;
   };

@@ -192,7 +192,7 @@ const HELP: Record<Command, CommandHelp> = {
       'check walks the server\'s OAuth discovery the way a client that follows the spec does,',
       'without logging in: the 401, the protected resource metadata, the authorization server\'s',
       'metadata, PKCE and registration (auth/* rules in docs/RULES.md). It prints text or json;',
-      '--timeout is per request, and it sends up to nine.',
+      '--timeout is per request, redirects included; it makes up to nine, each following up to five redirects.',
     ],
     own: ['port', 'no-browser', 'scope', 'client-id', 'client-secret'],
     shared: ['format', 'json', 'fail-on', 'timeout'],

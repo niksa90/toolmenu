@@ -105,43 +105,86 @@ const MAX_REDIRECTS = 5;
 /** Server text cut to a length a report can hold. */
 const clip = (text: string, max = 2048) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-/**
- * Whether a URL's host is written as this machine or a private network: localhost, an
- * IPv4 address that's loopback, private, link-local, shared (100.64/10) or 0/8, or an
- * IPv6 one that's loopback, unique-local or link-local (an IPv4-mapped one by its IPv4).
- * Takes URL.hostname, which writes IPv4 in dotted decimal however it was typed. A name
- * that resolves to such an address isn't caught: toolmenu doesn't resolve names first.
- */
-export function isLocalAddress(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  if (host === 'localhost' || host.endsWith('.localhost')) return true;
-  const dotted = (h: string) => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)?.slice(1).map(Number);
-  // IPv4-mapped IPv6, as the URL parser writes it (::ffff:7f00:1) or typed out.
-  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
-  const v4 = dotted(host) ?? (mapped ? [parseInt(mapped[1], 16) >> 8, parseInt(mapped[1], 16) & 255, parseInt(mapped[2], 16) >> 8, parseInt(mapped[2], 16) & 255] : host.startsWith('::ffff:') ? dotted(host.slice(7)) : undefined);
-  if (v4) {
-    const [a, b] = v4;
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
-  }
-  if (!host.includes(':')) return false;
-  // ::1, ::, fc00::/7, fe80::/10 (the URL parser drops a group's leading zeros, so fc00 is four digits).
-  return host === '::1' || host === '::' || /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host);
+/** Where an address is, as far as toolmenu tells from how it's written. */
+export type Place = 'this machine' | 'a private network';
+
+/** An IPv4 address's place: loopback and 0/8 on this machine; private, link-local, shared (100.64/10) and benchmarking (198.18/15) on a private network. */
+function v4Place([a, b]: number[]): Place | undefined {
+  if (a === 127 || a === 0) return 'this machine';
+  if (a === 10 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19))) return 'a private network';
+  return undefined;
 }
 
-/** Why a URL on this machine or a private network isn't fetched for a server that's on neither. */
-const LOCAL = 'an address on this machine or a private network';
+/** An IPv6 address's eight groups, a dotted IPv4 tail included; undefined if it isn't one. */
+function v6Groups(host: string): number[] | undefined {
+  let h = host;
+  const tail = /(?<=:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (tail) {
+    const [a, b, c, d] = tail.slice(1).map(Number);
+    if ([a, b, c, d].some((n) => n > 255)) return undefined;
+    h = `${h.slice(0, tail.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = h.split('::');
+  if (halves.length > 2) return undefined;
+  const groups = (part: string) => (part ? part.split(':') : []);
+  const head = groups(halves[0]);
+  const rest = halves.length === 2 ? groups(halves[1]) : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 2 ? missing < 1 : missing !== 0) return undefined;
+  const all = [...head, ...Array<string>(halves.length === 2 ? missing : 0).fill('0'), ...rest];
+  return all.every((g) => /^[0-9a-f]{1,4}$/.test(g)) ? all.map((g) => parseInt(g, 16)) : undefined;
+}
+
+/**
+ * Where a URL's host is, as written: this machine (localhost, *.localhost, a loopback
+ * address, 0/8, ::), a private network (a private, link-local, shared or benchmarking
+ * IPv4 address; a unique-local, link-local or site-local IPv6 one; NAT64 for local use),
+ * or undefined for neither. An IPv4 address inside IPv6 (mapped, compatible, translated,
+ * NAT64, 6to4) is placed by its IPv4. Takes URL.hostname, which writes IPv4 in dotted
+ * decimal however it was typed. A name that resolves to such an address isn't caught:
+ * toolmenu doesn't resolve names first.
+ */
+export function addressPlace(hostname: string): Place | undefined {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return 'this machine';
+  const dotted = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (dotted) return v4Place(dotted.slice(1).map(Number));
+  if (!host.includes(':')) return undefined;
+  const g = v6Groups(host);
+  if (!g) return undefined;
+  const zero = (from: number, to: number) => g.slice(from, to).every((n) => n === 0);
+  const v4 = (hi: number, lo: number) => [hi >> 8, hi & 255, lo >> 8, lo & 255];
+  if (zero(0, 8) || (zero(0, 7) && g[7] === 1)) return 'this machine';
+  // ::/96, ::ffff:0:0/96, ::ffff:0:0:0/96, 64:ff9b::/96: the IPv4 address is the last 32 bits.
+  if (zero(0, 6) || (zero(0, 5) && g[5] === 0xffff) || (zero(0, 4) && g[4] === 0xffff && g[5] === 0) || (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6))) return v4Place(v4(g[6], g[7]));
+  // 6to4: the IPv4 address follows 2002.
+  if (g[0] === 0x2002) return v4Place(v4(g[1], g[2]));
+  // 64:ff9b:1::/48 (NAT64 for local use), fc00::/7, fe80::/10, fec0::/10.
+  if ((g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) || (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0) return 'a private network';
+  return undefined;
+}
+
+/** Whether a URL's host is written as this machine or a private network (addressPlace). */
+export const isLocalAddress = (hostname: string): boolean => addressPlace(hostname) !== undefined;
+
+/** Why a URL on this machine or a private network isn't fetched for a server elsewhere. */
+const ON_MACHINE = 'an address on this machine';
+const ON_PRIVATE = 'an address on a private network';
+/** toolmenu's own limit on a URL a server names: past it, a URL is said as unchecked, not as wrong. */
+const TOO_LONG = 'longer than 2,048 characters';
 
 /**
  * Why toolmenu won't fetch a URL a server named (the 401's resource_metadata, an
  * authorization server), as a phrase that reads after "which is"; undefined if it will.
  * It fetches an https URL, or http when the server itself is on http (a local test
  * server). Not data:, file: or another scheme, not plain http from an https server, not
- * one with credentials in it, not one so long it can only be a mistake, and not one on
- * this machine or a private network unless the server is too: a server could otherwise
- * point it at the network toolmenu runs on.
+ * one with credentials in it, not one so long it can only be a mistake, not one on this
+ * machine unless the server is on it too, and not one on a private network unless the
+ * server is on one or on this machine: a server could otherwise point it at the machine
+ * or the network toolmenu runs on.
  */
-function notFetchable(named: string, serverUrl: string): string | undefined {
-  if (named.length > 2048) return 'longer than 2,048 characters';
+export function notFetchable(named: string, serverUrl: string): string | undefined {
+  if (named.length > 2048) return TOO_LONG;
   let parsed: URL;
   try {
     parsed = new URL(named);
@@ -151,7 +194,11 @@ function notFetchable(named: string, serverUrl: string): string | undefined {
   if (parsed.username || parsed.password) return 'a URL with credentials in it';
   const server = new URL(serverUrl);
   if (!(parsed.protocol === 'https:' || (parsed.protocol === 'http:' && server.protocol === 'http:'))) return 'not an https URL';
-  if (isLocalAddress(parsed.hostname) && !isLocalAddress(server.hostname)) return LOCAL;
+  const place = addressPlace(parsed.hostname);
+  if (place) {
+    const at = addressPlace(server.hostname);
+    if (place === 'this machine' ? at !== 'this machine' : !at) return place === 'this machine' ? ON_MACHINE : ON_PRIVATE;
+  }
   return undefined;
 }
 
@@ -302,8 +349,9 @@ function reason(error: unknown, timeoutMs: number): string {
 /**
  * POST one request without credentials, and read the JSON-RPC response from a 2xx (a
  * JSON body or an SSE stream): an HTTP 200 can carry an error. server/discover's 4xx body
- * is read too, for the versions an UnsupportedProtocolVersion error names. Failures are
- * answers too (status 0).
+ * is read too, for the versions an UnsupportedProtocolVersion error names, as JSON only:
+ * the official SDK client parses a failed answer's body as JSON, never as a stream.
+ * Failures are answers too (status 0), and so is a body that doesn't end in time.
  */
 async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> {
   const { headers, body } = probeRequest(method);
@@ -322,7 +370,7 @@ async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> 
     }
     let truncated = false;
     try {
-      if ((r.headers.get('content-type') ?? '').includes('text/event-stream')) {
+      if (ok && (r.headers.get('content-type') ?? '').includes('text/event-stream')) {
         const next = sseResponses();
         truncated = (await readCapped(r, (piece, done) => !!(got.message = next(piece, done)))).truncated;
       } else {
@@ -330,9 +378,10 @@ async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> 
         truncated = read.truncated;
         if (!truncated) got.message = responseOf(read.text, !ok);
       }
-    } catch {
-      // The body stalled past the timeout, or broke off: no response in it.
+    } catch (error) {
+      // The body stalled past the timeout, or broke off: no response in it, and said so.
       got.message = undefined;
+      got.error = isTimeout(error) ? `no JSON-RPC response in ${timeoutMs} ms` : `the body broke off (${reason(error, timeoutMs)})`;
     }
     if (ok) got.reply = truncated ? 'over 1 MiB' : !got.message ? 'none' : 'result' in got.message ? 'result' : 'error';
     if (got.message && 'error' in got.message) {
@@ -501,7 +550,9 @@ const fetchLines = (urls: string[], fetches: Fetched[]) => fetches.map((got, i) 
 function unreadFix(fetches: Fetched[]): string {
   const fixes = new Set<string>();
   for (const f of fetches) {
-    if (f.skipped === LOCAL) fixes.add('Serve the metadata at an address a client outside your network can reach, and name it there.');
+    if (f.skipped === ON_MACHINE) fixes.add('Serve the metadata at an address a client on another machine can reach, and name it there.');
+    else if (f.skipped === ON_PRIVATE) fixes.add('Serve the metadata at an address a client outside your network can reach, and name it there.');
+    else if (f.skipped === TOO_LONG) fixes.add('Check the URL: one over 2,048 characters is usually a mistake.');
     else if (f.skipped) fixes.add('Name the metadata by its https URL.');
     else if (f.unread?.startsWith('over')) fixes.add(`Keep the document under ${MAX_BODY / 1_048_576} MiB: it's a few kilobytes of JSON.`);
     else if (f.fix) fixes.add(f.fix.replace(/^Serve it /, 'Serve the metadata '));
@@ -549,9 +600,9 @@ const joinAnd = (items: string[]) => (items.length < 2 ? items.join('') : `${ite
 
 /**
  * Where an answer leaves a client: asked to log in (a 401), served (a 2xx with a
- * result), refused in a way it can't get past (no answer, a 403, a 429, a 5xx, a 2xx
- * without a result), or something else (a 400 or a 404: for initialize, a server that
- * doesn't speak 2025).
+ * result), refused in a way it can't get past (no answer, a redirect not followed, a 403,
+ * a 429, a 5xx, a 2xx without a result), or something else (a 400 or a 404: for
+ * initialize, a server that doesn't speak 2025).
  */
 type Kind = 'asks' | 'served' | 'refused' | 'other';
 function kindOf(answer: ProbeAnswer): Kind {
@@ -561,14 +612,15 @@ function kindOf(answer: ProbeAnswer): Kind {
   // its own (a server that speaks only 2026-07-28 refusing initialize), not a missing
   // login. Past discover, a 2026-07-28 client stops at it all the same.
   if (answer.rpcError) return 'other';
-  if (answer.status === 0 || answer.status === 403 || answer.status === 429 || answer.status >= 500 || isOk(answer.status)) return 'refused';
+  // A redirect not followed, or a body that never ended, leaves a client nowhere to go.
+  if (answer.status === 0 || answer.error || answer.status === 403 || answer.status === 429 || answer.status >= 500 || isOk(answer.status)) return 'refused';
   return 'other';
 }
 
 /** What to do about a request that neither asked for credentials nor was served, given how the other protocol's request was answered. */
 function fixFor(probe: Probe, answer: Got, other: { probe: Probe; kind: Kind }): string {
   if (answer.fix) return answer.fix.replace(/^Serve it /, 'Serve MCP ');
-  if (answer.status === 0) return `Make sure ${probe} is answered in time (or rerun with a longer --timeout): a client can't go on without an answer.`;
+  if (answer.status === 0 || (isOk(answer.status) && answer.error)) return `Make sure ${probe} is answered in time (or rerun with a longer --timeout): a client can't go on without an answer.`;
   if (answer.status === 429) return `${probe} was rate-limited (HTTP 429): run the check again later.`;
   if (answer.status >= 500) return `Fix the server error on ${probe}: a client can't go on past it.`;
   if (answer.reply === 'none') return `Answer ${probe} with a JSON-RPC response${probe === 'server/discover' ? ' (a result, or "method not found" from a server that doesn\'t speak 2026-07-28)' : ''}.`;
@@ -576,7 +628,24 @@ function fixFor(probe: Probe, answer: Got, other: { probe: Probe; kind: Kind }):
   return `Answer ${probe} without credentials as ${other.probe} is answered, or with 401 and WWW-Authenticate if it needs a login.${probe === 'server/discover' ? ' snapshot reports a 401 or 403 to server/discover as spec/discover-refused.' : ''}`;
 }
 
-export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCheck> {
+/**
+ * The URL as a client sends it: the scheme and host as the URL parser writes them
+ * (HTTPS://Example.com and https:example.com are https://example.com), no fragment, and a
+ * bare origin as typed, without the slash the parser adds. RFC 9728's resource is
+ * compared with it.
+ */
+function asSent(typed: string): string {
+  try {
+    const u = new URL(typed);
+    u.hash = '';
+    return u.pathname === '/' && !u.search && !typed.replace(/#.*$/, '').endsWith('/') ? u.href.slice(0, -1) : u.href;
+  } catch {
+    return typed;
+  }
+}
+
+export async function authCheck(typed: string, timeoutMs = 15_000): Promise<AuthCheck> {
+  const url = asSent(typed);
   const out: AuthCheck = { url, answers: {}, findings: [] };
   const say = (rule: string, severity: Finding['severity'], message: string, fix?: string, detail?: string[]) =>
     out.findings.push({ rule, severity, message, ...(fix ? { fix } : {}), ...(detail?.length ? { detail } : {}) });
@@ -696,11 +765,13 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
     say('auth/discovery', 'info', `The 401's WWW-Authenticate header has no resource_metadata, so clients find the metadata only at the well-known URI (${out.foundBy}).`, 'Add resource_metadata="<your metadata URL>" to the WWW-Authenticate header (RFC 9728 §5.1).', [`WWW-Authenticate: ${out.wwwAuthenticate.slice(0, 200)}`]);
   }
   if (!prm && discoverRefusal && !fromHeader) {
+    // It says all the note on how the two clients fared said, and more: that note goes.
+    out.findings.splice(before);
     say('auth/discovery',
       'info',
       "The 401 to server/discover names no metadata, and there's none at the well-known URIs, while initialize is answered without credentials: a 2026-07-28 client is asked to log in and can't find where, and a 2025 client isn't asked at all.",
-      "If the server uses OAuth, serve the metadata (RFC 9728) and name it in the 401; if it doesn't, answer server/discover without credentials, as initialize is.",
-      [`tried ${known.path}`, `tried ${known.root}`]);
+      "If the server uses OAuth, serve the metadata (RFC 9728) and name it in the 401; if it doesn't, answer server/discover without credentials, as initialize is (snapshot reports the 401 as spec/discover-refused).",
+      [...lines, `tried ${known.path}`, `tried ${known.root}`]);
     return out;
   }
   if (!prm) {
@@ -713,10 +784,28 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
     return out;
   }
   if (fromHeader && out.metadataUrl !== fromHeader) {
-    say('auth/discovery',
-      'warn',
-      `The 401's WWW-Authenticate names ${clip(fromHeader, 200)}, which ${headerSkipped ? `toolmenu didn't fetch (${headerSkipped})` : "isn't there"}, but the well-known URI serves the metadata. Clients use the header's URL when it's present.`,
-      `Point resource_metadata at the${headerSkipped ? ' https' : ''} URL that serves the metadata.`);
+    const head = prmFetches[0];
+    const got = [`GET ${clip(fromHeader, 200)}: ${fetchedText(head)}`];
+    if (head.fix) {
+      // A redirect the official SDK client doesn't follow either; with the header's URL, it doesn't try the well-known URIs.
+      say('auth/discovery',
+        'warn',
+        `The 401's WWW-Authenticate names ${clip(fromHeader, 200)}, which answers with ${head.error}. The well-known URI serves the metadata, but a client that has the header's URL uses it: the official SDK client doesn't try the well-known URIs then.`,
+        head.fix.replace(/^Serve it /, 'Serve the metadata '),
+        got);
+    } else if (head.skipped === TOO_LONG || (!head.skipped && unreadable([head]))) {
+      say('auth/discovery',
+        'info',
+        `The 401's WWW-Authenticate names ${clip(fromHeader, 200)}, which toolmenu couldn't read, so whether it serves the metadata wasn't checked. The well-known URI serves it, and discovery was checked from there.`,
+        unreadFix([head]),
+        got);
+    } else {
+      say('auth/discovery',
+        'warn',
+        `The 401's WWW-Authenticate names ${clip(fromHeader, 200)}, which ${headerSkipped ? `toolmenu didn't fetch (${headerSkipped})` : "isn't there"}, but the well-known URI serves the metadata. Clients use the header's URL when it's present.`,
+        `Point resource_metadata at the${headerSkipped ? ' https' : ''} URL that serves the metadata.`,
+        got);
+    }
   }
 
   // 2. The metadata: its authorization servers, and its resource.
@@ -774,13 +863,21 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
   // 3. The first authorization server's metadata: PKCE, and how a client registers.
   // authorization_servers holds issuer identifiers, and RFC 8414 §2 defines an issuer as
   // an https URL; anything else isn't fetched (a data: URL, say), and neither is one on
-  // this machine or a private network for a server that's on neither.
+  // this machine or a private network for a server that isn't there too.
   const issuerSkipped = notFetchable(servers[0], url);
-  if (issuerSkipped === LOCAL) {
+  if (issuerSkipped === ON_MACHINE || issuerSkipped === ON_PRIVATE) {
+    const [reach, who] = issuerSkipped === ON_MACHINE ? ['A client on another machine', 'clients on other machines'] : ['A client outside that network', 'clients outside your network'];
     say('auth/server-metadata',
       'info',
-      `The authorization server "${clip(servers[0], 200)}" is ${LOCAL}, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked. A client outside that network can't reach it either.`,
-      'If clients outside your network log in, list an authorization server they can reach.');
+      `The authorization server "${clip(servers[0], 200)}" is ${issuerSkipped}, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked. ${reach} can't reach it either.`,
+      `If ${who} log in, list an authorization server they can reach.`);
+    return out;
+  }
+  if (issuerSkipped === TOO_LONG) {
+    say('auth/server-metadata',
+      'info',
+      `The authorization server's URL is ${TOO_LONG}, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked.`,
+      'Check the authorization server listed: an issuer is usually a short https URL, such as https://auth.example.com.');
     return out;
   }
   if (issuerSkipped) {

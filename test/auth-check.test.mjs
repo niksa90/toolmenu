@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
-import { authCheck, authCheckText, isEntraMetadata, isLocalAddress, MAX_BODY, resourceMetadataOf, serverMetadataUrls, wellKnownResource } from '../dist/auth-check.js';
+import { addressPlace, authCheck, authCheckText, isEntraMetadata, isLocalAddress, MAX_BODY, notFetchable, resourceMetadataOf, serverMetadataUrls, wellKnownResource } from '../dist/auth-check.js';
 import { start as startOAuth } from './fixtures/oauth-server.mjs';
 import { start as startRaw } from './fixtures/raw-http-server.mjs';
 import { run } from './helpers.mjs';
@@ -537,19 +537,19 @@ test('a discover result as SSE over the body cap: not read past 1 MiB, taken as 
   assert.deepEqual(rules(r), []);
 });
 
-test('Dreamwork\'s shape: server/discover 401 with a bare realm, the 2025 handshake open: info that points at spec/discover-refused, no OAuth error', async () => {
+test('Dreamwork\'s shape: server/discover 401 with a bare realm, the 2025 handshake open: one info that points at spec/discover-refused, no OAuth error', async () => {
   const server = await startRaw({ discoverStatus: 401 });
   try {
     const r = await authCheck(server.url, 5000);
-    // The note on the two protocols, then discovery from discover's 401: no metadata named
-    // and none at the well-known URIs, which here says more about the 401 than about OAuth.
-    assert.deepEqual(rules(r), ['auth/discovery:info', 'auth/discovery:info']);
+    // One cause, one note: discovery from discover's 401 found no metadata named and none at
+    // the well-known URIs, which here says more about the 401 than about OAuth. It says what
+    // the note on how the two protocols fared would, so that note isn't said too.
+    assert.deepEqual(rules(r), ['auth/discovery:info']);
     assert.equal(r.status, 401);
     assert.equal(r.probedWith, 'server/discover');
-    assert.match(r.findings[0].message, /A 2026-07-28 client is asked to log in \(HTTP 401 to server\/discover\), while initialize, the 2025 handshake, is answered without credentials/);
-    assert.match(r.findings[0].fix, /spec\/discover-refused/);
-    assert.match(r.findings[1].message, /^The 401 to server\/discover names no metadata, and there's none at the well-known URIs, while initialize is answered without credentials: a 2026-07-28 client is asked to log in and can't find where, and a 2025 client isn't asked at all\.$/);
-    assert.match(r.findings[1].fix, /answer server\/discover without credentials, as initialize is/);
+    assert.match(r.findings[0].message, /^The 401 to server\/discover names no metadata, and there's none at the well-known URIs, while initialize is answered without credentials: a 2026-07-28 client is asked to log in and can't find where, and a 2025 client isn't asked at all\.$/);
+    assert.match(r.findings[0].fix, /answer server\/discover without credentials, as initialize is \(snapshot reports the 401 as spec\/discover-refused\)/);
+    assert.deepEqual(r.findings[0].detail.slice(0, 2), ['server/discover: HTTP 401', 'initialize: HTTP 200']);
     assert.ok(!r.findings.some((f) => f.severity === 'error'), 'no OAuth error for metadata it never claimed');
     assert.ok(!authCheckText(r).includes('✓'), 'discovery found nothing, so no tick');
   } finally {
@@ -572,7 +572,8 @@ test('a discover body that stalls: its status stands, the request\'s timeout end
   assert.equal(r.probedWith, 'initialize');
   // The SDK client stops at a 2xx with no JSON-RPC response; it doesn't fall back.
   assert.deepEqual(rules(r), ['auth/discovery:info']);
-  assert.match(r.findings[0].message, /A 2026-07-28 client gets HTTP 200 \(no JSON-RPC response\) to server\/discover and stops there, so it isn't told to log in\. A 2025 client gets HTTP 401 to initialize\./);
+  assert.match(r.findings[0].message, /A 2026-07-28 client gets HTTP 200 \(no JSON-RPC response in 500 ms\) to server\/discover and stops there, so it isn't told to log in\. A 2025 client gets HTTP 401 to initialize\./);
+  assert.match(r.findings[0].fix, /^Make sure server\/discover is answered in time \(or rerun with a longer --timeout\)/);
   assert.ok(Date.now() - started < 4000);
 });
 
@@ -652,11 +653,14 @@ test('redirects: a POST follows 307 with its body, not 302; a GET never follows 
   assert.equal(r.answers.initialize.status, 302);
   assert.match(r.answers.initialize.error, /on 302 a client turns the POST into a GET/);
   assert.ok(!calls.some((c) => c.includes('http://')), 'never followed to http');
-  assert.deepEqual(rules(r), ['auth/discovery:info']);
-  const detail = r.findings[0].detail.join('\n');
+  // A 2025 client sent to a GET isn't told to log in; then the metadata, unread.
+  assert.deepEqual(rules(r), ['auth/discovery:info', 'auth/discovery:info']);
+  assert.match(r.findings[0].message, /^A 2025 client gets HTTP 302 \(a redirect to https:\/\/mcp\.example\.test\/elsewhere, not followed: on 302 a client turns the POST into a GET\) to initialize, so it isn't told to log in\./);
+  assert.equal(r.findings[0].fix, 'Redirect a POST with 307 or 308, which keep it a POST, or serve MCP at the URL itself.');
+  const detail = r.findings[1].detail.join('\n');
   assert.match(detail, /prm: HTTP 302 \(a redirect to http:\/\/mcp\.example\.test\/prm, not followed: it leaves HTTPS\)/);
   assert.match(detail, /more than 5 redirects/);
-  assert.match(r.findings[0].fix, /over https, without a redirect to http/);
+  assert.match(r.findings[1].fix, /over https, without a redirect to http/);
   // The path URI and the root each: the first request and five more hops.
   assert.equal(calls.filter((c) => /loop|oauth-protected-resource/.test(c)).length, 12);
 });
@@ -669,9 +673,10 @@ test('redirects that aren\'t followed: a 300 on a GET, a 303 on a POST; each sai
   );
   assert.ok(!calls.some((c) => c.includes('/choose') || c.includes('/login')), 'not followed');
   assert.match(r.answers.initialize.error, /on 303 a client turns the POST into a GET/);
-  assert.deepEqual(rules(r), ['auth/discovery:info']);
-  assert.match(r.findings[0].detail.join('\n'), /HTTP 300 \(a 300 to https:\/\/mcp\.example\.test\/choose, not followed\)/);
-  assert.equal(r.findings[0].fix, 'Serve the metadata where it\'s asked for, or redirect with 301, 302, 303, 307 or 308.');
+  assert.deepEqual(rules(r), ['auth/discovery:info', 'auth/discovery:info']);
+  assert.match(r.findings[0].message, /^A 2025 client gets HTTP 303 .* to initialize, so it isn't told to log in\./);
+  assert.match(r.findings[1].detail.join('\n'), /HTTP 300 \(a 300 to https:\/\/mcp\.example\.test\/choose, not followed\)/);
+  assert.equal(r.findings[1].fix, 'Serve the metadata where it\'s asked for, or redirect with 301, 302, 303, 307 or 308.');
 });
 
 test('each redirect that isn\'t followed gets its own next step; one to another origin isn\'t followed, as the official SDK client doesn\'t', async () => {
@@ -731,6 +736,73 @@ test('-32022 in discover\'s 4xx body is read whatever its id, as the SDK client 
     assert.deepEqual(r.supportedVersions, ['2027-03-30'], String(id));
     assert.deepEqual(rules(r), ['auth/discovery:info']);
     assert.match(r.findings[0].message, /and stops there/);
+  }
+});
+
+test('a 4xx SSE body to server/discover isn\'t read, as the SDK client parses a failed answer as JSON only: initialize, as it falls back', async () => {
+  const r = await check(ok, {
+    post: (message, req, res, challenge) => {
+      if (message.method !== 'server/discover') return challenge();
+      res.writeHead(400, { 'Content-Type': 'text/event-stream' });
+      res.end(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code: -32022, message: 'nope', data: { supported: ['2026-07-28'] } } })}\n\n`);
+    },
+  });
+  assert.equal(r.answers['server/discover'].status, 400);
+  assert.equal(r.answers['server/discover'].rpcError, undefined);
+  assert.equal(r.supportedVersions, undefined);
+  assert.equal(r.probedWith, 'initialize');
+  assert.deepEqual(rules(r), []);
+});
+
+test('a resource_metadata the 401 names that can\'t be read, next to a well-known URI that serves: unchecked (info) for a 5xx, a 429 or a body over 1 MiB; a warn for a redirect the SDK client doesn\'t follow, or one that isn\'t there', async () => {
+  const site = 'https://mcp.example.test';
+  const cases = [
+    [() => new Response(null, { status: 503 }), 'auth/discovery:info', /which toolmenu couldn't read, so whether it serves the metadata wasn't checked\. The well-known URI serves it/, 'HTTP 503', /^Run the check again from another network\.$/],
+    [() => new Response(null, { status: 429 }), 'auth/discovery:info', /which toolmenu couldn't read/, 'HTTP 429', /another network/],
+    [() => new Response('x'.repeat(1_100_000), { status: 200, headers: { 'content-type': 'application/json' } }), 'auth/discovery:info', /which toolmenu couldn't read/, 'HTTP 200, not read: over 1 MiB', /^Keep the document under 1 MiB/],
+    [() => redirect(302, 'https://other.example/hdr'), 'auth/discovery:warn', /which answers with a redirect to https:\/\/other\.example\/hdr, not followed: it leaves the origin.*the official SDK client doesn't try the well-known URIs then\./, 'HTTP 302 (a redirect to https://other.example/hdr, not followed: it leaves the origin, and the official SDK client follows a redirect only within it)', /^Serve the metadata at the URL a client asks for, or redirect within that origin\.$/],
+    [() => new Response(null, { status: 404 }), 'auth/discovery:warn', /which isn't there, but the well-known URI serves the metadata/, 'HTTP 404', /^Point resource_metadata at the URL that serves the metadata\.$/],
+  ];
+  for (const [answer, rule, said, got, fix] of cases) {
+    const { result: r } = await withFetch(
+      (url, init) => {
+        if (init.method === 'POST') return unauthorized(`${site}/hdr`);
+        // A new one each time: a clone's body is a tee, whose cancel waits for the other branch.
+        if (url === `${site}/hdr`) return answer();
+        if (url === `${site}/.well-known/oauth-protected-resource/mcp`) return jsonResponse(prm(site));
+        if (url === `${site}/.well-known/oauth-authorization-server`) return jsonResponse(as());
+        return new Response(null, { status: 404 });
+      },
+      () => authCheck(`${site}/mcp`, 2000),
+    );
+    assert.deepEqual(rules(r), [rule], got);
+    assert.match(r.findings[0].message, said, got);
+    assert.deepEqual(r.findings[0].detail, [`GET ${site}/hdr: ${got}`]);
+    assert.match(r.findings[0].fix, fix, got);
+    assert.equal(r.metadataUrl, `${site}/.well-known/oauth-protected-resource/mcp`);
+  }
+});
+
+test('the URL is compared with resource as a client sends it: the scheme and host however they\'re typed, no fragment, a bare origin as typed', async () => {
+  const s = await serve(ok);
+  try {
+    const port = new URL(s.url).port;
+    for (const typed of [`HTTP://127.0.0.1:${port}/mcp`, `http:127.0.0.1:${port}/mcp`, `http://127.0.0.1:${port}/mcp#top`]) {
+      const r = await authCheck(typed, 5000);
+      assert.equal(r.url, `http://127.0.0.1:${port}/mcp`, typed);
+      assert.deepEqual(rules(r), [], typed);
+    }
+  } finally {
+    await s.close();
+  }
+  const site = 'https://mcp.example.test';
+  for (const [typed, url] of [[site, site], [`${site}/`, `${site}/`], ['HTTPS://MCP.example.test', site]]) {
+    const { result: r } = await withFetch(
+      (u, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : u === `${site}/prm` ? jsonResponse({ resource: url, authorization_servers: [site] }) : u === `${site}/.well-known/oauth-authorization-server` ? jsonResponse(as()) : new Response(null, { status: 404 })),
+      () => authCheck(typed, 2000),
+    );
+    assert.equal(r.url, url, typed);
+    assert.deepEqual(rules(r), [], typed);
   }
 });
 
@@ -823,12 +895,13 @@ test('a server\'s text never starts a detail line (a CI runner reads ::error:: t
 
 test('an authorization server that isn\'t an https URL: an auth/resource-metadata error, not fetched, no crash; long server text is cut', async () => {
   const site = 'https://mcp.example.test';
-  for (const [issuer, said] of [['not a url', /which is not a URL\./], ['/oauth', /which is not a URL\./], ['http://169.254.169.254/latest', /which is not an https URL\./], [`https://a.example/${'x'.repeat(1_000_000)}`, /which is longer than 2,048 characters\./]]) {
+  // Past 2,048 characters is toolmenu's own limit: unchecked, not the server's error.
+  for (const [issuer, said, rule] of [['not a url', /which is not a URL\./, 'auth/resource-metadata:error'], ['/oauth', /which is not a URL\./, 'auth/resource-metadata:error'], ['http://169.254.169.254/latest', /which is not an https URL\./, 'auth/resource-metadata:error'], [`https://a.example/${'x'.repeat(1_000_000)}`, /^The authorization server's URL is longer than 2,048 characters, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked\.$/, 'auth/server-metadata:info']]) {
     const { result: r, calls } = await withFetch(
       (url, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : url === `${site}/prm` ? jsonResponse({ resource: `${site}/mcp`, authorization_servers: [issuer] }) : new Response(null, { status: 404 })),
       () => authCheck(`${site}/mcp`, 2000),
     );
-    assert.deepEqual(rules(r), ['auth/resource-metadata:error']);
+    assert.deepEqual(rules(r), [rule]);
     assert.match(r.findings[0].message, said);
     assert.ok(!calls.some((c) => c.includes('169.254') || c.includes('a.example')), 'not fetched');
     assert.ok(JSON.stringify(r).length < 20_000, 'the report stays small');
@@ -862,34 +935,61 @@ test('a redirect to a URL with credentials in it isn\'t followed, and is said as
 
 test('helpers: addresses on this machine or a private network, as the URL parser writes them', () => {
   const host = (u) => new URL(u).hostname;
-  for (const u of ['https://localhost/', 'https://a.localhost/', 'https://127.0.0.1/', 'https://2130706433/', 'https://0x7f.1/', 'https://10.1.2.3/', 'https://172.16.0.1/', 'https://172.31.255.255/', 'https://192.168.1.1/', 'https://169.254.169.254/', 'https://100.64.0.1/', 'https://0.0.0.0/', 'https://[::1]/', 'https://[::]/', 'https://[fd12:3456::1]/', 'https://[fc00::1]/', 'https://[fe80::1]/', 'https://[::ffff:127.0.0.1]/', 'https://[::ffff:a01:203]/', 'https://localhost./']) {
+  for (const u of ['https://localhost/', 'https://a.localhost/', 'https://127.0.0.1/', 'https://2130706433/', 'https://0x7f.1/', 'https://10.1.2.3/', 'https://172.16.0.1/', 'https://172.31.255.255/', 'https://192.168.1.1/', 'https://169.254.169.254/', 'https://100.64.0.1/', 'https://0.0.0.0/', 'https://[::1]/', 'https://[::]/', 'https://[fd12:3456::1]/', 'https://[fc00::1]/', 'https://[fe80::1]/', 'https://[::ffff:127.0.0.1]/', 'https://[::ffff:a01:203]/', 'https://localhost./',
+    // IPv4 inside IPv6: compatible, translated, NAT64, 6to4; site-local; NAT64 for local use; benchmarking.
+    'https://[::127.0.0.1]/', 'https://[::ffff:0:7f00:1]/', 'https://[64:ff9b::a00:1]/', 'https://[2002:7f00:1::]/', 'https://[2002:c0a8:101::1]/', 'https://[fec0::1]/', 'https://[64:ff9b:1::1]/', 'https://198.18.0.1/', 'https://198.19.255.255/']) {
     assert.ok(isLocalAddress(host(u)), u);
   }
-  for (const u of ['https://example.com/', 'https://8.8.8.8/', 'https://172.32.0.1/', 'https://100.128.0.1/', 'https://11.0.0.1/', 'https://[2001:db8::1]/', 'https://[fc::1]/', 'https://[::ffff:808:808]/', 'https://localhost.example.com/']) {
+  for (const u of ['https://example.com/', 'https://8.8.8.8/', 'https://172.32.0.1/', 'https://100.128.0.1/', 'https://11.0.0.1/', 'https://[2001:db8::1]/', 'https://[fc::1]/', 'https://[::ffff:808:808]/', 'https://localhost.example.com/',
+    'https://[64:ff9b::808:808]/', 'https://[2002:808:808::]/', 'https://198.20.0.1/', 'https://198.17.255.255/', 'https://[2001:db8::7f00:1]/', 'https://[64:ff9b:2::1]/']) {
     assert.ok(!isLocalAddress(host(u)), u);
   }
+  // This machine and a private network are told apart, an IPv4 address inside IPv6 by its IPv4.
+  for (const [u, place] of [['https://127.0.0.1/', 'this machine'], ['https://[::ffff:7f00:1]/', 'this machine'], ['https://[2002:7f00:1::]/', 'this machine'], ['https://0.0.0.0/', 'this machine'], ['https://[::]/', 'this machine'], ['https://a.localhost/', 'this machine'], ['https://10.0.0.1/', 'a private network'], ['https://[::a00:1]/', 'a private network'], ['https://169.254.169.254/', 'a private network'], ['https://[fe80::1]/', 'a private network']]) {
+    assert.equal(addressPlace(host(u)), place, u);
+  }
+});
+
+test('helpers: a URL a server names on this machine is fetched only for a server on it too; on a private network, for a server there or on this machine', () => {
+  const cases = [
+    ['https://127.0.0.1/x', 'https://10.0.0.5/mcp', 'an address on this machine'],
+    ['https://localhost:9/x', 'https://192.168.1.2/mcp', 'an address on this machine'],
+    ['https://[::1]/x', 'https://example.com/mcp', 'an address on this machine'],
+    ['https://10.0.0.6/x', 'https://example.com/mcp', 'an address on a private network'],
+    ['https://[fd00::1]/x', 'https://example.com/mcp', 'an address on a private network'],
+    ['https://10.0.0.6/x', 'https://10.0.0.5/mcp', undefined],
+    ['https://192.168.0.9/x', 'https://127.0.0.1/mcp', undefined],
+    ['https://127.0.0.1:9/x', 'https://localhost/mcp', undefined],
+    ['https://example.com/x', 'https://127.0.0.1/mcp', undefined],
+  ];
+  for (const [named, server, why] of cases) assert.equal(notFetchable(named, server), why, `${named} from ${server}`);
 });
 
 test('a public server can\'t point auth check at this machine or a private network: named URLs not fetched, redirects not followed (they leave the origin); a local server can', async () => {
   const site = 'https://mcp.example.test';
   // The 401 names metadata on loopback; the issuer is the cloud metadata address.
-  for (const named of ['https://127.0.0.1/admin.json', 'https://[::1]/x', 'https://10.0.0.5/x', 'https://localhost:8443/x']) {
+  const machine = [/an address on this machine$/, /an address a client on another machine can reach/];
+  const network = [/an address on a private network$/, /an address a client outside your network can reach/];
+  for (const [named, [where, fix]] of [['https://127.0.0.1/admin.json', machine], ['https://[::1]/x', machine], ['https://10.0.0.5/x', network], ['https://localhost:8443/x', machine], ['https://[::ffff:0:a00:5]/x', network]]) {
     const { result: r, calls } = await withFetch(
       (url, init) => (init.method === 'POST' ? unauthorized(named) : new Response(null, { status: 404 })),
       () => authCheck(`${site}/mcp`, 2000),
     );
     assert.ok(!calls.some((c) => c.includes(named)), `not fetched: ${calls}`);
     assert.deepEqual(rules(r), ['auth/discovery:info']);
-    assert.match(r.findings[0].detail[0], /: not fetched: an address on this machine or a private network$/);
-    assert.match(r.findings[0].fix, /an address a client outside your network can reach/);
+    assert.match(r.findings[0].detail[0], new RegExp(`: not fetched: ${where.source}`), named);
+    assert.match(r.findings[0].fix, fix, named);
   }
-  const { result: issuer, calls: issuerCalls } = await withFetch(
-    (url, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : url === `${site}/prm` ? jsonResponse({ resource: `${site}/mcp`, authorization_servers: ['https://169.254.169.254/latest'] }) : new Response(null, { status: 404 })),
-    () => authCheck(`${site}/mcp`, 2000),
-  );
-  assert.ok(!issuerCalls.some((c) => c.includes('169.254')), String(issuerCalls));
-  assert.deepEqual(rules(issuer), ['auth/server-metadata:info']);
-  assert.match(issuer.findings[0].message, /is an address on this machine or a private network, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked/);
+  for (const [as, where, reach, who] of [['https://169.254.169.254/latest', 'a private network', 'A client outside that network', 'clients outside your network'], ['https://localhost/as', 'this machine', 'A client on another machine', 'clients on other machines']]) {
+    const { result: issuer, calls: issuerCalls } = await withFetch(
+      (url, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : url === `${site}/prm` ? jsonResponse({ resource: `${site}/mcp`, authorization_servers: [as] }) : new Response(null, { status: 404 })),
+      () => authCheck(`${site}/mcp`, 2000),
+    );
+    assert.ok(!issuerCalls.some((c) => c.startsWith(as.replace(/\/[^/]*$/, ''))), String(issuerCalls));
+    assert.deepEqual(rules(issuer), ['auth/server-metadata:info']);
+    assert.equal(issuer.findings[0].message, `The authorization server "${as}" is an address on ${where}, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked. ${reach} can't reach it either.`);
+    assert.equal(issuer.findings[0].fix, `If ${who} log in, list an authorization server they can reach.`);
+  }
   // Redirects: a POST's 307, a GET's 302.
   const { result: moved, calls: movedCalls } = await withFetch(
     (url, init) => {

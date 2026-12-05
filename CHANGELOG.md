@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changes
+
+- **`auth check --json`: `status` and `wwwAuthenticate` are the 401 discovery was walked
+  from**, not `initialize`'s answer; with no 401, the 2026-07-28 client's last answer
+  (`server/discover` or `tools/list`). A server that asks a 2026-07-28 client to log in
+  and serves `initialize` now reads `"status": 401`, where it read 200. `answers` has each
+  request's own answer, and `probedWith` names the one discovery was walked from.
+
 ### Fixed
 
 - **`auth check` sends what both kinds of client send.** It sent only the 2025
@@ -24,23 +32,39 @@
   it's https: a `resource_metadata` that isn't is reported unchecked, and an
   authorization server that isn't is an `auth/resource-metadata` error (an issuer is an
   https URL, RFC 8414 §2); one that wasn't a URL at all crashed the command. A server
-  that isn't on this machine or a private network can't send `auth check` there: a URL
-  it names on such an address isn't fetched (the address as written; a name isn't
-  resolved first), and an authorization server there is said as unchecked. A document
+  can't send `auth check` to this machine unless it's on it too, nor to a private network
+  unless it's on one or on this machine: a URL it names there isn't fetched (the address
+  as written, an IPv4 address inside IPv6 by its IPv4; a name isn't resolved first), and
+  an authorization server there is said as unchecked. A document
   it doesn't read is reported as unchecked, not missing, with a next step that fits why.
-  The ✓ line is printed only when discovery reached the authorization server's metadata.
+  That includes a `resource_metadata` the 401 names when a well-known URI serves the
+  metadata (it was "isn't there", a warn, after a 5xx); a redirect there that the official
+  SDK client doesn't follow is a warn with the redirect's own next step, since that
+  client doesn't try the well-known URIs once the header names a URL. An authorization
+  server URL over 2,048 characters is unchecked, not an error. `resource` is compared with
+  the URL as a client sends it, so `HTTPS://Example.com/mcp` or a `#fragment` no longer
+  makes a mismatch. A body that doesn't end within `--timeout` is said as such, not as
+  "no JSON-RPC response". A 4xx body to `server/discover` is read as JSON only, as the
+  official SDK client reads it. The ✓ line is printed only when discovery reached the
+  authorization server's metadata.
   Server text in the report is capped and escaped (the PKCE methods were neither), a
   detail line no longer starts with the server's text, and a URL with `user:password@`
   is refused however it's written (`https:///user:pw@host` included), as `check_auth`
   refuses it, without printing it. `--format markdown` and `github` are refused
   too: they printed the text report as it was. The bench gives `auth check` a 10-second
   `--timeout` per request, so its nine requests fit the batch's two minutes.
-- **A CI runner's older logging commands can't come from a server's text.** GitHub's
-  runner reads `##[error]`, `##[set-output …]` or `##[add-mask]` anywhere in a line of a
-  step's output, not only at its start as `::` commands. Every report toolmenu prints, and
-  every JUnit file, now breaks `##[` and Azure Pipelines' `##vso[` with an escape on the
-  first `#` (`\u0023` in text and JSON, which JSON reads back as the same text; `&#35;`
-  in XML).
+- **A CI runner's logging commands can't come from a server's text.** GitHub's runner
+  reads `::error::`, `::add-mask::` or `::stop-commands::` at the start of a line once it
+  has trimmed the line's leading space, and `##[error]`, `##[set-output …]` or
+  `##[add-mask]` anywhere in a line. The text report's detail lines are indented and can
+  start with a tool's name, so a tool named `::error::x` made a command; so did a newline
+  in a name in a JUnit or HTML file printed to a log. Every report toolmenu prints now
+  breaks a `::` that starts a line on its first `:` (not `--format github`, whose own
+  lines are commands), and every report, JUnit and HTML file breaks `##[`, Azure
+  Pipelines' `##vso[` and TeamCity's `##teamcity[` on the first `#` (`\u003a` and
+  `\u0023` in text and JSON, which JSON reads back as the same text; references in XML
+  and HTML, which write a newline as one too). The HTML report shows control and
+  invisible characters as escapes, as the text report does; it wrote them raw.
 - **`--timeout` takes whole milliseconds, up to 2147483647.** `auth check --timeout 1500.5`
   crashed, and past 2^31 - 1 Node runs a timer after 1 ms.
 - **`spec/discover` under `--protocol legacy`** (or `"protocol": "legacy"` in the config)

@@ -19,9 +19,24 @@ import { stepsText, type SessionResult, type StepTool } from './session.js';
 import type { Finding, Menu, MenuTool, Severity } from './types.js';
 import { basename } from 'node:path';
 import { VERSION } from './version.js';
+import { HIDDEN_SOURCE, LINE_COMMAND, plain, RUNNER_COMMAND } from './sanitize.js';
 
+/** Hidden characters but tab, which the page keeps as it is. */
+const HIDDEN_IN_HTML = new RegExp(`(?!\\t)${HIDDEN_SOURCE}`, 'gu');
+
+/**
+ * Text for an element or an attribute. A newline or CR is written as a reference (the
+ * page holds the same text); every other character the reports escape is shown as one
+ * (a\u001b[2Jb), as in the text report: a reference can't be used, since HTML reads
+ * &#x80; to &#x9f; as Windows-1252 (€, …). A runner's logging-command prefix (##[) has
+ * its first # as a reference. So the file printed to a CI log (cat report.html) has no
+ * line that starts with the server's text, no command, and no control a terminal acts on.
+ */
 export function esc(text: unknown): string {
-  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  return String(text)
+    .replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
+    .replace(HIDDEN_IN_HTML, (c) => (c === '\n' ? '&#xa;' : c === '\r' ? '&#xd;' : plain(c)))
+    .replace(RUNNER_COMMAND, '&#35;');
 }
 /** Backticked names in messages become code. */
 const md = (text: string) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -109,6 +124,7 @@ ${legend ? `<div class="card-foot legend t-cap-m sec">${legend}</div>` : ''}
 </section>`;
 }
 
+/** The page around a report's body; a line of the body that starts with `::` has its first colon as a reference (sanitize.ts, LINE_COMMAND). */
 function page(title: string, body: string): string {
   return `<!doctype html>
 <html lang="en">
@@ -123,7 +139,7 @@ function page(title: string, body: string): string {
 <div class="page">
 <div class="topbar"><span class="brand">${LOGO}<span class="t-headline">toolmenu</span></span></div>
 <main>
-${body}
+${body.replace(LINE_COMMAND, '$1&#58;')}
 </main>
 <footer class="foot t-cap-m sec"><span>toolmenu ${esc(VERSION)}</span><span>Token counts are estimates (o200k_base) of what the model reads.</span><span><a href="https://github.com/niksa90/toolmenu/blob/main/docs/RULES.md">Every rule</a>, or <code>toolmenu explain &lt;rule&gt;</code></span></footer>
 </div>
