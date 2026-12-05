@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
-import { authCheck, authCheckText, isEntraMetadata, MAX_BODY, resourceMetadataOf, serverMetadataUrls, wellKnownResource } from '../dist/auth-check.js';
+import { authCheck, authCheckText, isEntraMetadata, isLocalAddress, MAX_BODY, resourceMetadataOf, serverMetadataUrls, wellKnownResource } from '../dist/auth-check.js';
 import { start as startOAuth } from './fixtures/oauth-server.mjs';
 import { start as startRaw } from './fixtures/raw-http-server.mjs';
 import { run } from './helpers.mjs';
@@ -434,6 +434,35 @@ test('401 to server/discover while initialize gets a server error or no answer: 
   assert.match(dropped.findings[0].fix, /answered in time/);
 });
 
+test('a JSON-RPC error to initialize, in a 200 as in a 400, is the 2025 handshake turned down, not a missing login: no note', async () => {
+  // A server that speaks only 2026-07-28 and asks for credentials (the SDK server answers 400).
+  const asks = await check(ok, {
+    post: (message, req, res, challenge) =>
+      message.method === 'initialize' ? reply(res, 200, { jsonrpc: '2.0', id: message.id, error: { code: -32022, message: 'Unsupported protocol version', data: { supported: ['2026-07-28'], requested: '2025-11-25' } } }) : challenge(),
+  });
+  assert.deepEqual(rules(asks), []);
+  assert.equal(asks.probedWith, 'server/discover');
+  // One that's open (seen on a hosted server: -32600 in an HTTP 200): nothing to check.
+  const open = await check(ok, {
+    post: (message, req, res) =>
+      reply(res, 200, message.method === 'initialize' ? { jsonrpc: '2.0', id: message.id, error: { code: -32600, message: 'Unsupported MCP protocol version: 2025-11-25' } } : message.method === 'server/discover' ? discoverResult(message.id) : { jsonrpc: '2.0', id: message.id, result: { tools: [] } }),
+  });
+  assert.deepEqual(rules(open), ['auth/discovery:info']);
+  assert.match(open.findings[0].message, /initialize with HTTP 200 \(JSON-RPC error -32600: Unsupported MCP protocol version: 2025-11-25\) without credentials, so it doesn't ask for OAuth: nothing to check\.$/);
+});
+
+test('a failure that ends in a full stop isn\'t said with two', async () => {
+  const { result: r } = await withFetch(
+    () => {
+      throw new TypeError('fetch failed', { cause: new Error('Request was cancelled.') });
+    },
+    () => authCheck('https://mcp.example.test/mcp', 2000),
+  );
+  assert.deepEqual(rules(r), ['auth/discovery:error']);
+  assert.match(r.findings[0].message, /: Request was cancelled\.$/);
+  assert.deepEqual(r.findings[0].detail, ['server/discover: no answer (Request was cancelled)', 'initialize: no answer (Request was cancelled)']);
+});
+
 test('two 401s that point to different metadata: info, and discovery walked from the one that names it, the 2026-07-28 client\'s first', async () => {
   const challenge = (res, header) => {
     res.writeHead(401, header ? { 'WWW-Authenticate': header } : {});
@@ -519,7 +548,7 @@ test('Dreamwork\'s shape: server/discover 401 with a bare realm, the 2025 handsh
     assert.equal(r.probedWith, 'server/discover');
     assert.match(r.findings[0].message, /A 2026-07-28 client is asked to log in \(HTTP 401 to server\/discover\), while initialize, the 2025 handshake, is answered without credentials/);
     assert.match(r.findings[0].fix, /spec\/discover-refused/);
-    assert.match(r.findings[1].message, /^The 401 to server\/discover names no metadata, and there's none at the well-known URIs\. With initialize answered without credentials, the server may not use OAuth at all/);
+    assert.match(r.findings[1].message, /^The 401 to server\/discover names no metadata, and there's none at the well-known URIs, while initialize is answered without credentials: a 2026-07-28 client is asked to log in and can't find where, and a 2025 client isn't asked at all\.$/);
     assert.match(r.findings[1].fix, /answer server\/discover without credentials, as initialize is/);
     assert.ok(!r.findings.some((f) => f.severity === 'error'), 'no OAuth error for metadata it never claimed');
     assert.ok(!authCheckText(r).includes('✓'), 'discovery found nothing, so no tick');
@@ -642,6 +671,98 @@ test('redirects that aren\'t followed: a 300 on a GET, a 303 on a POST; each sai
   assert.match(r.answers.initialize.error, /on 303 a client turns the POST into a GET/);
   assert.deepEqual(rules(r), ['auth/discovery:info']);
   assert.match(r.findings[0].detail.join('\n'), /HTTP 300 \(a 300 to https:\/\/mcp\.example\.test\/choose, not followed\)/);
+  assert.equal(r.findings[0].fix, 'Serve the metadata where it\'s asked for, or redirect with 301, 302, 303, 307 or 308.');
+});
+
+test('each redirect that isn\'t followed gets its own next step; one to another origin isn\'t followed, as the official SDK client doesn\'t', async () => {
+  const site = 'https://mcp.example.test';
+  for (const [answer, said, fix] of [
+    [() => new Response(null, { status: 302 }), /HTTP 302 \(a 302 without a Location header\)/, /^Answer the request, or say where to go in the redirect's Location header\.$/],
+    [() => redirect(302, 'http://[::1'), /a redirect to a URL that doesn't parse, not followed/, /^Redirect to a URL that parses\.$/],
+    [() => redirect(302, 'https://user:pw@mcp.example.test/x'), /with credentials in the URL, not followed/, /^Redirect to a URL without credentials in it\.$/],
+    [() => redirect(302, 'ftp://mcp.example.test/x'), /a redirect to ftp: not followed/, /^Redirect to an https URL\.$/],
+    [() => redirect(302, 'https://auth.example.test/prm'), /a redirect to https:\/\/auth\.example\.test\/prm, not followed: it leaves the origin, and the official SDK client follows a redirect only within it/, /^Serve the metadata at the URL a client asks for, or redirect within that origin\.$/],
+    [(url) => redirect(301, `${url}x`), /more than 5 redirects/, /^Serve the metadata within 5 redirects: a client gives up past that \(a loop never ends\)\.$/],
+  ]) {
+    const { result: r, calls } = await withFetch((url, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : answer(url)), () => authCheck(`${site}/mcp`, 2000));
+    assert.ok(!calls.some((c) => /auth\.example|ftp:|user:pw/.test(c)), String(calls));
+    assert.deepEqual(rules(r), ['auth/discovery:info'], String(said));
+    assert.match(r.findings[0].detail.join('\n'), said);
+    assert.match(r.findings[0].fix, fix);
+  }
+  // A POST redirected to another origin: not followed, and its fix is the probe's.
+  const { result: post, calls } = await withFetch(
+    (url, init) => (init.method === 'POST' ? redirect(307, 'https://elsewhere.example.test/mcp') : new Response(null, { status: 404 })),
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.ok(!calls.some((c) => c.includes('elsewhere')), String(calls));
+  assert.deepEqual(rules(post), ['auth/discovery:info']);
+  assert.match(post.findings[0].message, /server\/discover with HTTP 307 \(a redirect to https:\/\/elsewhere\.example\.test\/mcp, not followed: it leaves the origin/);
+  assert.equal(post.findings[0].fix, 'Serve MCP at the URL a client asks for, or redirect within that origin.');
+  // Within the origin, a POST's 307 is followed (the test above), and so is a GET's 302.
+  const { result: within } = await withFetch(
+    (url, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : url === `${site}/prm` ? redirect(302, '/prm2') : url === `${site}/prm2` ? jsonResponse({ resource: `${site}/mcp`, authorization_servers: [site] }) : url === `${site}/.well-known/oauth-authorization-server` ? jsonResponse(as()) : new Response(null, { status: 404 })),
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.deepEqual(rules(within), []);
+});
+
+test('a WWW-Authenticate longer than the report keeps: resource_metadata is read from all of it, and the report has it clipped', async () => {
+  const r = await check(ok, {
+    post: (message, req, res) => {
+      res.writeHead(401, { 'WWW-Authenticate': `Bearer realm="${'r'.repeat(1990)}", resource_metadata="http://${req.headers.host}/.well-known/oauth-protected-resource/mcp"` });
+      res.end();
+    },
+  });
+  assert.deepEqual(rules(r), []);
+  assert.equal(r.foundBy, 'header');
+  assert.ok(r.wwwAuthenticate.length <= 2001 && r.wwwAuthenticate.endsWith('…'));
+  assert.ok(r.answers['server/discover'].wwwAuthenticate.length <= 2001);
+});
+
+test('-32022 in discover\'s 4xx body is read whatever its id, as the SDK client reads it', async () => {
+  for (const id of [0, '1', undefined]) {
+    const r = await check(ok, {
+      post: (message, req, res, challenge) =>
+        message.method === 'server/discover'
+          ? reply(res, 400, { jsonrpc: '2.0', ...(id === undefined ? {} : { id }), error: { code: -32022, message: 'Unsupported protocol version', data: { supported: ['2027-03-30'], requested: '2026-07-28' } } })
+          : challenge(),
+    });
+    assert.deepEqual(r.supportedVersions, ['2027-03-30'], String(id));
+    assert.deepEqual(rules(r), ['auth/discovery:info']);
+    assert.match(r.findings[0].message, /and stops there/);
+  }
+});
+
+test('a discover result the SDK client wouldn\'t take (instructions not a string, a capability not an object, a flag not a boolean): initialize, as it falls back', async () => {
+  for (const extra of [{ instructions: 42 }, { capabilities: { tools: 'yes' } }, { capabilities: { tools: { listChanged: 'yes' } } }, { capabilities: { resources: { subscribe: 1 } } }, { resultType: 7 }]) {
+    const methods = [];
+    await check(ok, {
+      post: (message, req, res, challenge) => {
+        methods.push(message.method);
+        return message.method === 'server/discover' ? reply(res, 200, { jsonrpc: '2.0', id: message.id, result: { supportedVersions: ['2026-07-28'], capabilities: {}, ...extra } }) : challenge();
+      },
+    });
+    assert.deepEqual(methods, ['server/discover', 'initialize'], JSON.stringify(extra));
+  }
+});
+
+test('429: to server/discover a 2026-07-28 client falls back, as the SDK client does on a 4xx; to tools/list it stops, said with when to try again', async () => {
+  const methods = [];
+  const fallback = await check(ok, {
+    post: (message, req, res, challenge) => {
+      methods.push(message.method);
+      return message.method === 'server/discover' ? reply(res, 429, {}) : challenge();
+    },
+  });
+  assert.deepEqual(methods, ['server/discover', 'initialize']);
+  assert.deepEqual(rules(fallback), []);
+  const r = await check(ok, {
+    post: (message, req, res, challenge) => (message.method === 'server/discover' ? reply(res, 200, discoverResult(message.id)) : message.method === 'tools/list' ? reply(res, 429, {}) : challenge()),
+  });
+  assert.deepEqual(rules(r), ['auth/discovery:info']);
+  assert.equal(r.probedWith, 'initialize');
+  assert.match(r.findings[0].fix, /^tools\/list was rate-limited \(HTTP 429\): run the check again later\.$/);
 });
 
 test('the text report: each answer, the 401 walked, and server text escaped (PKCE methods included)', async () => {
@@ -739,11 +860,76 @@ test('a redirect to a URL with credentials in it isn\'t followed, and is said as
   assert.ok(!JSON.stringify(r).includes('secret'));
 });
 
-test('cli: auth check refuses a URL with user:password@ in it, as check_auth does', async () => {
-  const r = await run(['auth', 'check', 'https://user:secret@mcp.example.test/mcp']);
-  assert.equal(r.code, 2);
-  assert.match(r.stderr, /Drop the user:password@ part of the URL/);
-  assert.ok(!r.stdout.includes('secret'));
+test('helpers: addresses on this machine or a private network, as the URL parser writes them', () => {
+  const host = (u) => new URL(u).hostname;
+  for (const u of ['https://localhost/', 'https://a.localhost/', 'https://127.0.0.1/', 'https://2130706433/', 'https://0x7f.1/', 'https://10.1.2.3/', 'https://172.16.0.1/', 'https://172.31.255.255/', 'https://192.168.1.1/', 'https://169.254.169.254/', 'https://100.64.0.1/', 'https://0.0.0.0/', 'https://[::1]/', 'https://[::]/', 'https://[fd12:3456::1]/', 'https://[fc00::1]/', 'https://[fe80::1]/', 'https://[::ffff:127.0.0.1]/', 'https://[::ffff:a01:203]/', 'https://localhost./']) {
+    assert.ok(isLocalAddress(host(u)), u);
+  }
+  for (const u of ['https://example.com/', 'https://8.8.8.8/', 'https://172.32.0.1/', 'https://100.128.0.1/', 'https://11.0.0.1/', 'https://[2001:db8::1]/', 'https://[fc::1]/', 'https://[::ffff:808:808]/', 'https://localhost.example.com/']) {
+    assert.ok(!isLocalAddress(host(u)), u);
+  }
+});
+
+test('a public server can\'t point auth check at this machine or a private network: named URLs not fetched, redirects not followed (they leave the origin); a local server can', async () => {
+  const site = 'https://mcp.example.test';
+  // The 401 names metadata on loopback; the issuer is the cloud metadata address.
+  for (const named of ['https://127.0.0.1/admin.json', 'https://[::1]/x', 'https://10.0.0.5/x', 'https://localhost:8443/x']) {
+    const { result: r, calls } = await withFetch(
+      (url, init) => (init.method === 'POST' ? unauthorized(named) : new Response(null, { status: 404 })),
+      () => authCheck(`${site}/mcp`, 2000),
+    );
+    assert.ok(!calls.some((c) => c.includes(named)), `not fetched: ${calls}`);
+    assert.deepEqual(rules(r), ['auth/discovery:info']);
+    assert.match(r.findings[0].detail[0], /: not fetched: an address on this machine or a private network$/);
+    assert.match(r.findings[0].fix, /an address a client outside your network can reach/);
+  }
+  const { result: issuer, calls: issuerCalls } = await withFetch(
+    (url, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : url === `${site}/prm` ? jsonResponse({ resource: `${site}/mcp`, authorization_servers: ['https://169.254.169.254/latest'] }) : new Response(null, { status: 404 })),
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.ok(!issuerCalls.some((c) => c.includes('169.254')), String(issuerCalls));
+  assert.deepEqual(rules(issuer), ['auth/server-metadata:info']);
+  assert.match(issuer.findings[0].message, /is an address on this machine or a private network, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked/);
+  // Redirects: a POST's 307, a GET's 302.
+  const { result: moved, calls: movedCalls } = await withFetch(
+    (url, init) => {
+      if (url === `${site}/mcp`) return redirect(307, 'https://10.1.2.3/internal-rpc');
+      if (url.startsWith(`${site}/.well-known/`)) return redirect(302, 'https://localhost/secret.json');
+      return new Response(null, { status: 404 });
+    },
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.ok(!movedCalls.some((c) => c.includes('10.1.2.3') || c.includes('localhost')), String(movedCalls));
+  assert.match(moved.answers['server/discover'].error, /^a redirect to https:\/\/10\.1\.2\.3\/internal-rpc, not followed: it leaves the origin/);
+  // A local server's own metadata, and its local authorization server, are fetched: every test above this one.
+  const local = await check(ok);
+  assert.deepEqual(rules(local), []);
+  assert.ok(local.serverMetadataUrl.startsWith('http://127.0.0.1:'));
+});
+
+test('cli: auth check prints text or json, not markdown or github; --timeout is whole milliseconds a timer holds', async () => {
+  for (const format of ['markdown', 'github']) {
+    const r = await run(['auth', 'check', '--format', format, 'https://mcp.example.test/mcp']);
+    assert.equal(r.code, 2);
+    assert.match(r.stderr, /auth check prints text or json/);
+  }
+  for (const timeout of ['1500.5', '2147483648', '0', 'soon']) {
+    const r = await run(['auth', 'check', '--timeout', timeout, 'https://mcp.example.test/mcp']);
+    assert.equal(r.code, 2, timeout);
+    assert.match(r.stderr, /--timeout must be a whole number of milliseconds, from 1 to 2147483647/, timeout);
+  }
+});
+
+test('cli: auth check refuses a URL with user:password@ in it, however it\'s written, as check_auth does, and never prints it', async () => {
+  for (const url of ['https://user:secret@mcp.example.test/mcp', 'https:///user:secret@127.0.0.1:1/mcp', 'https:\\\\user:secret@mcp.example.test/mcp', 'http://user:secret@mcp.example.test/mcp']) {
+    const r = await run(['auth', 'check', url]);
+    assert.equal(r.code, 2, url);
+    assert.match(r.stderr, /Drop the user:password@ part of the URL/, url);
+    assert.ok(!r.stdout.includes('secret') && !r.stderr.includes('secret'), url);
+  }
+  const notUrl = await run(['auth', 'check', 'not a url']);
+  assert.equal(notUrl.code, 2);
+  assert.match(notUrl.stderr, /isn't a URL/);
 });
 
 test('no WWW-Authenticate, but the well-known URI: info, it still works', async () => {

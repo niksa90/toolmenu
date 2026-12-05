@@ -133,7 +133,9 @@ export async function main(given: string[]): Promise<number> {
   const failOn = (values['fail-on'] ?? 'error') as Severity;
   if (!(failOn in SEVERITY_RANK)) throw new UsageError(`--fail-on must be error, warn or info`);
   const timeoutMs = values.timeout ? Number(values.timeout) : 30_000;
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new UsageError(`--timeout must be a positive number of milliseconds`);
+  // Whole milliseconds a timer holds: AbortSignal.timeout throws on a fraction, and Node
+  // runs a timer set past 2^31 - 1 ms after 1 ms.
+  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) throw new UsageError(`--timeout must be a whole number of milliseconds, from 1 to 2147483647`);
 
   if (sub === 'mcp') {
     if (command || rest.length) throw new UsageError('mcp takes no server: it is one. Add it to a client as: npx -y toolmenu mcp');
@@ -148,10 +150,21 @@ export async function main(given: string[]): Promise<number> {
   guardStream(process.stdout);
   guardStream(process.stderr);
   if (sub === 'auth' && rest[0] === 'check') {
+    // Neither is made for it: the text report would go out as it is, with no markdown
+    // escaping and no annotations.
+    if (format === 'markdown' || format === 'github') throw new UsageError('auth check prints text or json.');
     if (rest.length !== 2) throw new UsageError('auth check needs one server URL: toolmenu auth check https://example.com/mcp');
-    if (!/^https:\/\//.test(rest[1])) throw new UsageError(`"${rest[1]}" isn't an https URL.`);
-    // The check is of what a client sees before it has credentials, so the URL carries none.
-    if (/^https:\/\/[^/?#]*@/.test(rest[1])) throw new UsageError('Drop the user:password@ part of the URL: auth check is made without credentials.');
+    let target: URL;
+    try {
+      target = new URL(rest[1]);
+    } catch {
+      throw new UsageError("That isn't a URL: auth check needs the server's https URL, such as https://example.com/mcp.");
+    }
+    // The check is of what a client sees before it has credentials, so the URL carries
+    // none. Read as the URL parser reads it (https:///user:pw@host is user:pw@host), and
+    // before anything that would print the URL.
+    if (target.username || target.password) throw new UsageError('Drop the user:password@ part of the URL: auth check is made without credentials.');
+    if (target.protocol !== 'https:') throw new UsageError(`"${rest[1]}" isn't an https URL.`);
     const checked = await authCheck(rest[1], timeoutMs);
     if (format === 'json') writeUnguarded(process.stdout, show(JSON.stringify({ command: 'auth check', ...checked }, null, 2)) + '\n');
     else writeUnguarded(process.stdout, show(authCheckText(checked)) + '\n');

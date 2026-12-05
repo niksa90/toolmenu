@@ -9,7 +9,8 @@
   and `auth check` said no client is told to log in. It now sends `server/discover` with
   the 2026-07-28 headers and `_meta`, then `tools/list` when discover answers with a
   usable 2026-07-28 result, and always `initialize`, and reads every 2xx body (an HTTP
-  200 can carry a JSON-RPC error). After discover it goes on, falls back or stops as the
+  200 can carry a JSON-RPC error; to `initialize`, as in a 400, that's the 2025 handshake
+  turned down, not a missing login). After discover it goes on, falls back or stops as the
   official SDK client's probe does. Discovery is walked from any 401, preferring one that
   names the metadata. When the two kinds of client fare differently (one asked to log in
   and the other served or refused, one served and the other refused, two 401s that point
@@ -17,17 +18,31 @@
   (`answers`), the 401 discovery was walked from (`probedWith`), and the versions
   discover named (`supportedVersions`).
 - **`auth check` reads at most 1 MiB of any body**, counted after decompression (metadata
-  documents were read whole), and follows redirects by hand: at most five, never from
-  https to http, a POST only on 307 or 308. A URL the server names is fetched only if
+  documents were read whole), and follows redirects by hand, as the official SDK client
+  (2.4) does by default: within the origin only, at most five, a POST only on 307 or 308.
+  Each redirect it doesn't follow is said with its own next step. A URL the server names is fetched only if
   it's https: a `resource_metadata` that isn't is reported unchecked, and an
   authorization server that isn't is an `auth/resource-metadata` error (an issuer is an
-  https URL, RFC 8414 §2); one that wasn't a URL at all crashed the command. A document
+  https URL, RFC 8414 §2); one that wasn't a URL at all crashed the command. A server
+  that isn't on this machine or a private network can't send `auth check` there: a URL
+  it names on such an address isn't fetched (the address as written; a name isn't
+  resolved first), and an authorization server there is said as unchecked. A document
   it doesn't read is reported as unchecked, not missing, with a next step that fits why.
   The ✓ line is printed only when discovery reached the authorization server's metadata.
   Server text in the report is capped and escaped (the PKCE methods were neither), a
   detail line no longer starts with the server's text, and a URL with `user:password@`
-  is refused, as `check_auth` refuses it. The bench gives `auth check` a 10-second
+  is refused however it's written (`https:///user:pw@host` included), as `check_auth`
+  refuses it, without printing it. `--format markdown` and `github` are refused
+  too: they printed the text report as it was. The bench gives `auth check` a 10-second
   `--timeout` per request, so its nine requests fit the batch's two minutes.
+- **A CI runner's older logging commands can't come from a server's text.** GitHub's
+  runner reads `##[error]`, `##[set-output …]` or `##[add-mask]` anywhere in a line of a
+  step's output, not only at its start as `::` commands. Every report toolmenu prints, and
+  every JUnit file, now breaks `##[` and Azure Pipelines' `##vso[` with an escape on the
+  first `#` (`\u0023` in text and JSON, which JSON reads back as the same text; `&#35;`
+  in XML).
+- **`--timeout` takes whole milliseconds, up to 2147483647.** `auth check --timeout 1500.5`
+  crashed, and past 2^31 - 1 Node runs a timer after 1 ms.
 - **`spec/discover` under `--protocol legacy`** (or `"protocol": "legacy"` in the config)
   says the run was held to 2025, so `server/discover` wasn't tried. It said the server
   had no working `server/discover`, which the run never asked about.
@@ -56,8 +71,8 @@
 - **The reference server is pinned at `server-everything` 2.4.1** (was 2.1.0), which
   adds the Events extension. toolmenu gives the same findings on both, all checked by
   hand. bench/README.md now also runs it with `--protocol legacy`: both versions answer
-  the 2025 handshake, and list 19 tools there against 23 on 2026-07-28 (the tools for
-  features only one protocol has).
+  the 2025 handshake, and 2.4.1 lists 19 tools there against 23 on 2026-07-28 (the tools
+  for features only one protocol has; 2.1.0 lists 22 on 2026-07-28).
 - **The weekly stdio pick favours packages people use.** Candidates are ranked by last
   week's npm downloads (`bench/scripts/npm-downloads.py`, cached in
   `bench/results/weekly/npm-downloads.tsv`), with at most 2 per publisher (the GitHub

@@ -91,6 +91,25 @@ test('snapshot and diff text reports show a hostile server\'s names as escapes',
   }
 });
 
+test('a CI runner\'s older logging-command prefix (##[, ##vso[) is broken wherever it is in a line, and JSON still reads it back', async () => {
+  for (const raw of ['a ##[error]forged', '##[set-output name=x;]y', 'b ###[add-mask]z', 'c ##VSO[task.setvariable variable=a]b']) {
+    const safe = terminalSafe(raw);
+    assert.doesNotMatch(safe, /##(vso)?\[/i, safe);
+    assert.equal(JSON.parse(terminalSafe(JSON.stringify(raw))), raw);
+  }
+  // Through the CLI: a tool named and described with them, in text, github and json.
+  const dir = tempDir();
+  writeFileSync(join(dir, 'empty.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [] }));
+  const tool = { name: 'x##[error]forged', description: 'y ##[set-output name=pwned;]yes ##vso[task.setvariable variable=a]b', inputSchema: { type: 'object' } };
+  writeFileSync(join(dir, 'menu.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [tool] }));
+  for (const format of ['text', 'github', 'markdown', 'json']) {
+    const diff = await run(['diff', '--format', format, join(dir, 'empty.json'), join(dir, 'menu.json')]);
+    assert.doesNotMatch(diff.stdout, /##(vso)?\[/i, format);
+    if (format === 'json') assert.ok(JSON.stringify(JSON.parse(diff.stdout)).includes('x##[error]forged'), 'the name, read back');
+    else assert.match(diff.stdout, /x\\u0023#\[error\]forged/, format);
+  }
+});
+
 test('markdown reports (the PR comment) render a hostile server\'s text inert', async () => {
   const dir = tempDir();
   const menu = join(dir, 'menu.json');

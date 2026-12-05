@@ -261,6 +261,8 @@ test('--protocol and the config file: the flag wins, and a bad value is a usage 
   writeFileSync(join(dir, 'toolmenu.config.json'), JSON.stringify({ protocol: 'legacy' }));
   const fromConfig = await run(['snapshot', '--no-write', '--json', ...sdkServer], { cwd: dir });
   assert.equal(JSON.parse(fromConfig.stdout).server.era, 'legacy');
+  // Held to 2025 by the config, and spec/discover says so, as for the flag.
+  assert.match(JSON.parse(fromConfig.stdout).findings.find((f) => f.rule === 'spec/discover').message, /^This run was held to the 2025 handshake/);
   const flag = await run(['snapshot', '--no-write', '--json', '--protocol', 'auto', ...sdkServer], { cwd: dir });
   assert.equal(JSON.parse(flag.stdout).server.era, 'modern');
   const bad = await run(['snapshot', '--protocol', 'old', ...sdkServer]);

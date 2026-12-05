@@ -33,6 +33,10 @@ test('toJunit: no findings is one passing case, not an empty report', () => {
   assert.match(out, /<testcase classname="toolmenu\.snapshot" name="no findings" time="0"\/>/);
 });
 
+test('xml: a CI runner\'s logging-command prefix (##[, ##vso[) is broken by a character reference', () => {
+  assert.equal(xml('a ##[error]b ##vso[x]c'), 'a &#35;#[error]b &#35;#vso[x]c');
+});
+
 test('xml: escapes markup and drops characters XML 1.0 cannot hold', () => {
   assert.equal(xml('<a href="x">&\u0001</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
 });

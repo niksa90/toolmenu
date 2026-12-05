@@ -106,11 +106,39 @@ const MAX_REDIRECTS = 5;
 const clip = (text: string, max = 2048) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /**
+ * Whether a URL's host is written as this machine or a private network: localhost, an
+ * IPv4 address that's loopback, private, link-local, shared (100.64/10) or 0/8, or an
+ * IPv6 one that's loopback, unique-local or link-local (an IPv4-mapped one by its IPv4).
+ * Takes URL.hostname, which writes IPv4 in dotted decimal however it was typed. A name
+ * that resolves to such an address isn't caught: toolmenu doesn't resolve names first.
+ */
+export function isLocalAddress(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  const dotted = (h: string) => /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)?.slice(1).map(Number);
+  // IPv4-mapped IPv6, as the URL parser writes it (::ffff:7f00:1) or typed out.
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  const v4 = dotted(host) ?? (mapped ? [parseInt(mapped[1], 16) >> 8, parseInt(mapped[1], 16) & 255, parseInt(mapped[2], 16) >> 8, parseInt(mapped[2], 16) & 255] : host.startsWith('::ffff:') ? dotted(host.slice(7)) : undefined);
+  if (v4) {
+    const [a, b] = v4;
+    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  if (!host.includes(':')) return false;
+  // ::1, ::, fc00::/7, fe80::/10 (the URL parser drops a group's leading zeros, so fc00 is four digits).
+  return host === '::1' || host === '::' || /^f[cd][0-9a-f]{2}:/.test(host) || /^fe[89ab][0-9a-f]:/.test(host);
+}
+
+/** Why a URL on this machine or a private network isn't fetched for a server that's on neither. */
+const LOCAL = 'an address on this machine or a private network';
+
+/**
  * Why toolmenu won't fetch a URL a server named (the 401's resource_metadata, an
  * authorization server), as a phrase that reads after "which is"; undefined if it will.
  * It fetches an https URL, or http when the server itself is on http (a local test
  * server). Not data:, file: or another scheme, not plain http from an https server, not
- * one with credentials in it, and not one so long it can only be a mistake.
+ * one with credentials in it, not one so long it can only be a mistake, and not one on
+ * this machine or a private network unless the server is too: a server could otherwise
+ * point it at the network toolmenu runs on.
  */
 function notFetchable(named: string, serverUrl: string): string | undefined {
   if (named.length > 2048) return 'longer than 2,048 characters';
@@ -121,39 +149,52 @@ function notFetchable(named: string, serverUrl: string): string | undefined {
     return 'not a URL';
   }
   if (parsed.username || parsed.password) return 'a URL with credentials in it';
-  if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && new URL(serverUrl).protocol === 'http:')) return undefined;
-  return 'not an https URL';
+  const server = new URL(serverUrl);
+  if (!(parsed.protocol === 'https:' || (parsed.protocol === 'http:' && server.protocol === 'http:'))) return 'not an https URL';
+  if (isLocalAddress(parsed.hostname) && !isLocalAddress(server.hostname)) return LOCAL;
+  return undefined;
+}
+
+/** A redirect within the origin, as the official SDK client (2.4) follows them: the same scheme and host, or http to https on the same name and default ports. */
+function withinOrigin(from: URL, to: URL): boolean {
+  return (from.protocol === to.protocol && from.host === to.host) || (from.protocol === 'http:' && to.protocol === 'https:' && from.hostname === to.hostname && !from.port && !to.port);
 }
 
 /**
- * One request, its redirects followed by hand: at most five, never from https to plain
- * http, and a POST only on 307 or 308, which keep the method and body (on a 301, 302 or
- * 303 a client turns it into a GET, which isn't an MCP request). `stopped` says which
- * redirect wasn't followed; the response is then that redirect's.
+ * One request, its redirects followed by hand as the official SDK client (2.4) follows
+ * them by default: within the origin only, at most five, and a POST only on 307 or 308,
+ * which keep the method and body (on a 301, 302 or 303 a client turns it into a GET, which
+ * isn't an MCP request). So never from https to plain http, nor to another host. `stopped`
+ * says which redirect wasn't followed, and `fix` what would let a client follow it; the
+ * response is then that redirect's.
  */
-async function send(url: string, init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string }, signal: AbortSignal): Promise<{ r: Response; stopped?: string }> {
+async function send(url: string, init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string }, signal: AbortSignal): Promise<{ r: Response; stopped?: string; fix?: string }> {
   let at = url;
   for (let hop = 0; ; hop++) {
     const r = await fetch(at, { ...init, signal, redirect: 'manual' });
     if (r.status < 300 || r.status >= 400 || r.status === 304) return { r };
+    const stop = (stopped: string, fix: string) => ({ r, stopped, fix });
     const location = r.headers.get('location');
-    if (!location) return { r, stopped: `a ${r.status} without a Location header` };
+    if (!location) return stop(`a ${r.status} without a Location header`, 'Answer the request, or say where to go in the redirect\'s Location header.');
     let next: URL;
     try {
       next = new URL(location, at);
     } catch {
-      return { r, stopped: 'a redirect to a URL that doesn\'t parse, not followed' };
+      return stop('a redirect to a URL that doesn\'t parse, not followed', 'Redirect to a URL that parses.');
     }
     const where = clip(`${next.origin}${next.pathname}`, 200);
     // fetch refuses such a URL outright; said here as the redirect it is.
-    if (next.username || next.password) return { r, stopped: `a redirect to ${where} with credentials in the URL, not followed` };
+    if (next.username || next.password) return stop(`a redirect to ${where} with credentials in the URL, not followed`, 'Redirect to a URL without credentials in it.');
     const follows = init.method === 'POST' ? [307, 308] : [301, 302, 303, 307, 308];
     if (!follows.includes(r.status)) {
-      return { r, stopped: init.method === 'POST' && [301, 302, 303].includes(r.status) ? `a redirect to ${where}, not followed: on ${r.status} a client turns the POST into a GET` : `a ${r.status} to ${where}, not followed` };
+      return init.method === 'POST' && [301, 302, 303].includes(r.status)
+        ? stop(`a redirect to ${where}, not followed: on ${r.status} a client turns the POST into a GET`, 'Redirect a POST with 307 or 308, which keep it a POST, or serve MCP at the URL itself.')
+        : stop(`a ${r.status} to ${where}, not followed`, `Serve it where it's asked for, or redirect with ${init.method === 'POST' ? '307 or 308' : '301, 302, 303, 307 or 308'}.`);
     }
-    if (next.protocol !== 'https:' && next.protocol !== 'http:') return { r, stopped: `a redirect to ${next.protocol} not followed` };
-    if (new URL(at).protocol === 'https:' && next.protocol !== 'https:') return { r, stopped: `a redirect to ${where}, not followed: it leaves HTTPS` };
-    if (hop === MAX_REDIRECTS) return { r, stopped: `more than ${MAX_REDIRECTS} redirects` };
+    if (next.protocol !== 'https:' && next.protocol !== 'http:') return stop(`a redirect to ${next.protocol} not followed`, 'Redirect to an https URL.');
+    if (new URL(at).protocol === 'https:' && next.protocol !== 'https:') return stop(`a redirect to ${where}, not followed: it leaves HTTPS`, 'Serve it over https, without a redirect to http.');
+    if (!withinOrigin(new URL(at), next)) return stop(`a redirect to ${where}, not followed: it leaves the origin, and the official SDK client follows a redirect only within it`, 'Serve it at the URL a client asks for, or redirect within that origin.');
+    if (hop === MAX_REDIRECTS) return stop(`more than ${MAX_REDIRECTS} redirects`, `Serve it within ${MAX_REDIRECTS} redirects: a client gives up past that (a loop never ends).`);
     await r.body?.cancel().catch(() => {});
     at = next.href;
   }
@@ -193,11 +234,13 @@ async function readCapped(r: Response, each?: (text: string, done: boolean) => b
 }
 
 /** A JSON-RPC response to the request these probes send (id 1, or null on an error), or undefined. */
-function responseOf(text: string): Record<string, unknown> | undefined {
+function responseOf(text: string, anyId = false): Record<string, unknown> | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
     const message = parsed as Record<string, unknown>;
+    // An error in a 4xx body is read whatever its id, as the official SDK client reads one.
+    if (anyId && message.error && typeof message.error === 'object') return message;
     if (message.id === 1 && ('result' in message || 'error' in message)) return message;
     return message.id === null && 'error' in message ? message : undefined;
   } catch {
@@ -241,6 +284,8 @@ function sseResponses(): (piece: string, done: boolean) => Record<string, unknow
 interface Got extends ProbeAnswer {
   /** The JSON-RPC response in the body, if one was read. */
   message?: Record<string, unknown>;
+  /** For a redirect that wasn't followed: what would let a client follow it. */
+  fix?: string;
 }
 
 const isTimeout = (error: unknown): boolean => error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
@@ -250,7 +295,8 @@ function reason(error: unknown, timeoutMs: number): string {
   if (isTimeout(error)) return `no answer in ${timeoutMs} ms`;
   const cause = error instanceof Error ? (error.cause as { code?: unknown; message?: unknown } | undefined) : undefined;
   const text = typeof cause?.code === 'string' ? cause.code : typeof cause?.message === 'string' ? cause.message : error instanceof Error ? error.message : String(error);
-  return text.slice(0, 200);
+  // The sentence it's put in has its own full stop.
+  return text.replace(/\.+$/, '').slice(0, 200);
 }
 
 /**
@@ -264,9 +310,10 @@ async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> 
   const signal = AbortSignal.timeout(timeoutMs);
   let got: Got;
   try {
-    const { r, stopped } = await send(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers }, body: JSON.stringify(body) }, signal);
+    const { r, stopped, fix } = await send(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers }, body: JSON.stringify(body) }, signal);
     const www = r.headers.get('www-authenticate');
-    got = { status: r.status, ...(www ? { wwwAuthenticate: www.slice(0, 2000) } : {}), ...(stopped ? { error: stopped } : {}) };
+    // Whole, for resource_metadata wherever it is in it (fetch caps a header's size); the report clips it.
+    got = { status: r.status, ...(www ? { wwwAuthenticate: www } : {}), ...(stopped ? { error: stopped, fix } : {}) };
     const ok = isOk(r.status);
     const readable = !stopped && (ok || (method === 'server/discover' && r.status >= 400 && r.status < 500 && r.status !== 401 && r.status !== 403));
     if (!readable) {
@@ -281,7 +328,7 @@ async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> 
       } else {
         const read = await readCapped(r);
         truncated = read.truncated;
-        if (!truncated) got.message = responseOf(read.text);
+        if (!truncated) got.message = responseOf(read.text, !ok);
       }
     } catch {
       // The body stalled past the timeout, or broke off: no response in it.
@@ -301,15 +348,34 @@ async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> 
 const isOk = (status: number) => status >= 200 && status < 300;
 
 /**
- * A server/discover result a 2026-07-28 client can use, as the official SDK client
- * validates it: supportedVersions, all strings, listing that version, and a
- * capabilities object.
+ * A server/discover result a 2026-07-28 client can use, as the official SDK client (2.4)
+ * validates it, as far as toolmenu follows: supportedVersions, all strings, listing that
+ * version; a capabilities object, each capability it knows an object with boolean flags;
+ * instructions and resultType strings if they're there. ttlMs and cacheScope it takes
+ * whatever they are.
  */
 function isModernDiscover(message: Record<string, unknown> | undefined): boolean {
-  const result = message?.result as { supportedVersions?: unknown; capabilities?: unknown } | undefined;
+  const result = message?.result as { supportedVersions?: unknown; capabilities?: unknown; instructions?: unknown; resultType?: unknown } | undefined;
   const versions = result?.supportedVersions;
   const capabilities = result?.capabilities;
-  return Array.isArray(versions) && versions.every((v) => typeof v === 'string') && versions.includes(MODERN_VERSION) && !!capabilities && typeof capabilities === 'object' && !Array.isArray(capabilities);
+  const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  const flags = (v: unknown, names: string[]) => object(v) && names.every((n) => v[n] === undefined || typeof v[n] === 'boolean');
+  // Each capability the SDK knows, as its schema types it: an object, with boolean flags.
+  // Past these (a capability's other fields), the SDK checks more than toolmenu does.
+  const typed =
+    object(capabilities) &&
+    ['experimental', 'logging', 'completions', 'extensions'].every((c) => capabilities[c] === undefined || object(capabilities[c])) &&
+    (capabilities.prompts === undefined || flags(capabilities.prompts, ['listChanged'])) &&
+    (capabilities.resources === undefined || flags(capabilities.resources, ['subscribe', 'listChanged'])) &&
+    (capabilities.tools === undefined || flags(capabilities.tools, ['listChanged']));
+  return (
+    Array.isArray(versions) &&
+    versions.every((v) => typeof v === 'string') &&
+    versions.includes(MODERN_VERSION) &&
+    typed &&
+    (result?.instructions === undefined || typeof result.instructions === 'string') &&
+    (result?.resultType === undefined || typeof result.resultType === 'string')
+  );
 }
 
 /** A protocol version of the 2026 era or later (dates compare as strings). */
@@ -374,14 +440,15 @@ const served = (answer: ProbeAnswer) => isOk(answer.status) && (answer.reply ===
  * discover's own answer, where it stops; or initialize's, where it falls back. A 2025
  * client sends initialize. On a fallback both outcomes are the same object.
  */
-async function probeBoth(url: string, timeoutMs: number): Promise<{ answers: AuthCheck['answers']; modern: [Probe, ProbeAnswer]; legacy: [Probe, ProbeAnswer]; versions?: string[] }> {
-  const strip = ({ message: _, ...answer }: Got): ProbeAnswer => answer;
+async function probeBoth(url: string, timeoutMs: number): Promise<{ answers: AuthCheck['answers']; modern: [Probe, Got]; legacy: [Probe, Got]; versions?: string[] }> {
+  // What the report keeps of an answer: no body, no fix, the header clipped.
+  const kept = ({ message: _, fix: __, ...answer }: Got): ProbeAnswer => ({ ...answer, ...(answer.wwwAuthenticate ? { wwwAuthenticate: clip(answer.wwwAuthenticate, 2000) } : {}) });
   const discover = await ask(url, 'server/discover', timeoutMs);
   const step = modernStep(discover);
-  const answers: AuthCheck['answers'] = { 'server/discover': strip(discover) };
-  if (step === 'modern') answers['tools/list'] = strip(await ask(url, 'tools/list', timeoutMs));
-  const legacy: [Probe, ProbeAnswer] = ['initialize', (answers.initialize = strip(await ask(url, 'initialize', timeoutMs)))];
-  const modern: [Probe, ProbeAnswer] = step === 'modern' ? ['tools/list', answers['tools/list']!] : step === 'stop' ? ['server/discover', answers['server/discover']!] : legacy;
+  const list = step === 'modern' ? await ask(url, 'tools/list', timeoutMs) : undefined;
+  const legacy: [Probe, Got] = ['initialize', await ask(url, 'initialize', timeoutMs)];
+  const modern: [Probe, Got] = list ? ['tools/list', list] : step === 'stop' ? ['server/discover', discover] : legacy;
+  const answers: AuthCheck['answers'] = { 'server/discover': kept(discover), ...(list ? { 'tools/list': kept(list) } : {}), initialize: kept(legacy[1]) };
   const versions = versionsOf(discover.message);
   return { answers, modern, legacy, ...(versions ? { versions } : {}) };
 }
@@ -391,6 +458,8 @@ interface Fetched extends ProbeAnswer {
   json?: Record<string, unknown>;
   unread?: string;
   skipped?: string;
+  /** For a redirect that wasn't followed: what would let a client follow it. */
+  fix?: string;
 }
 
 async function getJson(url: string, timeoutMs: number): Promise<Fetched> {
@@ -400,10 +469,10 @@ async function getJson(url: string, timeoutMs: number): Promise<Fetched> {
   } catch (error) {
     return { status: 0, error: reason(error, timeoutMs) };
   }
-  const { r, stopped } = sent;
+  const { r, stopped, fix } = sent;
   if (stopped || !r.ok) {
     await r.body?.cancel().catch(() => {});
-    return { status: r.status, ...(stopped ? { error: stopped } : {}) };
+    return { status: r.status, ...(stopped ? { error: stopped, fix } : {}) };
   }
   let text: string;
   try {
@@ -432,10 +501,10 @@ const fetchLines = (urls: string[], fetches: Fetched[]) => fetches.map((got, i) 
 function unreadFix(fetches: Fetched[]): string {
   const fixes = new Set<string>();
   for (const f of fetches) {
-    if (f.skipped) fixes.add('Name the metadata by its https URL.');
+    if (f.skipped === LOCAL) fixes.add('Serve the metadata at an address a client outside your network can reach, and name it there.');
+    else if (f.skipped) fixes.add('Name the metadata by its https URL.');
     else if (f.unread?.startsWith('over')) fixes.add(`Keep the document under ${MAX_BODY / 1_048_576} MiB: it's a few kilobytes of JSON.`);
-    else if (f.error?.includes('leaves HTTPS')) fixes.add('Serve the metadata over https, without a redirect to http.');
-    else if (f.error?.includes('redirect')) fixes.add('Serve the metadata where it\'s asked for, or redirect with 301, 302, 303, 307 or 308.');
+    else if (f.fix) fixes.add(f.fix.replace(/^Serve it /, 'Serve the metadata '));
     else if (f.status === 0 || f.status === 401 || f.status === 403 || f.status === 429 || f.status >= 500 || f.unread) fixes.add('Run the check again from another network.');
   }
   return [...fixes].join(' ') || 'Run the check again from another network.';
@@ -488,12 +557,17 @@ type Kind = 'asks' | 'served' | 'refused' | 'other';
 function kindOf(answer: ProbeAnswer): Kind {
   if (answer.status === 401) return 'asks';
   if (served(answer)) return 'served';
+  // A JSON-RPC error, in a 200 as in a 400, is the request turned down for a reason of
+  // its own (a server that speaks only 2026-07-28 refusing initialize), not a missing
+  // login. Past discover, a 2026-07-28 client stops at it all the same.
+  if (answer.rpcError) return 'other';
   if (answer.status === 0 || answer.status === 403 || answer.status === 429 || answer.status >= 500 || isOk(answer.status)) return 'refused';
   return 'other';
 }
 
 /** What to do about a request that neither asked for credentials nor was served, given how the other protocol's request was answered. */
-function fixFor(probe: Probe, answer: ProbeAnswer, other: { probe: Probe; kind: Kind }): string {
+function fixFor(probe: Probe, answer: Got, other: { probe: Probe; kind: Kind }): string {
+  if (answer.fix) return answer.fix.replace(/^Serve it /, 'Serve MCP ');
   if (answer.status === 0) return `Make sure ${probe} is answered in time (or rerun with a longer --timeout): a client can't go on without an answer.`;
   if (answer.status === 429) return `${probe} was rate-limited (HTTP 429): run the check again later.`;
   if (answer.status >= 500) return `Fix the server error on ${probe}: a client can't go on past it.`;
@@ -530,7 +604,7 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
   const [probedWith, answer] = from ?? modern;
   out.status = answer.status;
   out.probedWith = probedWith;
-  if (answer.wwwAuthenticate) out.wwwAuthenticate = answer.wwwAuthenticate;
+  if (answer.wwwAuthenticate) out.wwwAuthenticate = clip(answer.wwwAuthenticate, 2000);
 
   // How the two kinds of client fared, when they didn't fare the same.
   const noLogin = ' No request got a 401, so there\'s no login to check.';
@@ -577,21 +651,22 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
       say('auth/discovery',
         'info',
         `${url} answered ${said} without credentials, none with 401, so a client isn't told to log in.`,
-        sent.some(([, a]) => a.status === 0)
+        [modernAnswer, legacyAnswer].find((a) => a.fix)?.fix?.replace(/^Serve it /, 'Serve MCP ') ??
+        (sent.some(([, a]) => a.status === 0)
           ? 'Some requests got no answer: run the check again, with a longer --timeout or from another network.'
           : sent.some(([, a]) => a.status === 403)
             ? 'A server that wants OAuth answers 401 with WWW-Authenticate, not 403.'
-            : 'If the server needs a login, answer requests without credentials with 401 and WWW-Authenticate: Bearer resource_metadata="…".',
+            : 'If the server needs a login, answer requests without credentials with 401 and WWW-Authenticate: Bearer resource_metadata="…".'),
       );
     }
     return out;
   }
-  // Dreamwork's shape: a 401 to server/discover while initialize is served. The server
-  // may not use OAuth at all, and the 401 is the note above's finding.
+  // Dreamwork's shape: a 401 to server/discover while initialize is served. With no
+  // metadata anywhere either, it's said as what it costs each client, not as an OAuth error.
   const discoverRefusal = !same && from === modern && modernProbe === 'server/discover' && legacyKind === 'served';
 
   // 1. Where the protected resource metadata is: the header first, then the well-known URIs.
-  const fromHeader = resourceMetadataOf(out.wwwAuthenticate);
+  const fromHeader = resourceMetadataOf(answer.wwwAuthenticate);
   const known = wellKnownResource(url);
   const tries: [string, AuthCheck['foundBy']][] = [...(fromHeader ? ([[fromHeader, 'header']] as [string, AuthCheck['foundBy']][]) : []), [known.path, 'well-known path'], [known.root, 'well-known root']];
   let prm: Record<string, unknown> | undefined;
@@ -623,7 +698,7 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
   if (!prm && discoverRefusal && !fromHeader) {
     say('auth/discovery',
       'info',
-      "The 401 to server/discover names no metadata, and there's none at the well-known URIs. With initialize answered without credentials, the server may not use OAuth at all, and the 401 itself is the problem: see the finding on the two protocols.",
+      "The 401 to server/discover names no metadata, and there's none at the well-known URIs, while initialize is answered without credentials: a 2026-07-28 client is asked to log in and can't find where, and a 2025 client isn't asked at all.",
       "If the server uses OAuth, serve the metadata (RFC 9728) and name it in the 401; if it doesn't, answer server/discover without credentials, as initialize is.",
       [`tried ${known.path}`, `tried ${known.root}`]);
     return out;
@@ -698,9 +773,16 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
 
   // 3. The first authorization server's metadata: PKCE, and how a client registers.
   // authorization_servers holds issuer identifiers, and RFC 8414 §2 defines an issuer as
-  // an https URL; anything else isn't fetched (a server could point it at the network
-  // toolmenu runs on, or at a data: URL).
+  // an https URL; anything else isn't fetched (a data: URL, say), and neither is one on
+  // this machine or a private network for a server that's on neither.
   const issuerSkipped = notFetchable(servers[0], url);
+  if (issuerSkipped === LOCAL) {
+    say('auth/server-metadata',
+      'info',
+      `The authorization server "${clip(servers[0], 200)}" is ${LOCAL}, so toolmenu didn't fetch its metadata: PKCE and registration weren't checked. A client outside that network can't reach it either.`,
+      'If clients outside your network log in, list an authorization server they can reach.');
+    return out;
+  }
   if (issuerSkipped) {
     say('auth/resource-metadata',
       'error',
