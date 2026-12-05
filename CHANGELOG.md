@@ -52,6 +52,24 @@
 - **`CHANGES.md` counts vendor and Docker catalog servers both weeks.** It said "231 this
   week, 231 also last week" when last week had 236: the second number was the servers in
   both. It now gives this week's, last week's and those in both.
+- **The monthly report splits the hosted panel into vendor endpoints and the long tail.**
+  Servers up in every run, changed at least once, changed every week, change kinds and
+  servers failing in a client are each given for the panel's first rows (the vendors:
+  `KEEP_MENUS`, `build-http.py`'s 109 when unset) and the rest, next to the totals.
+  Failures are counted out of the servers that answered without a login. The panel is
+  read as the month's last run had it, at its recorded commit (`--panel` for another
+  file). On November's weekly runs, which the published November report predates: 12 of
+  the 29 vendor endpoints up all month changed their menu and none removed a tool; 0 of
+  the 29 that answered fail in a client, against 27 of 1,078 in the long tail.
+- **The monthly report's caveat on toolmenu lists what changed.** "A moving instrument"
+  becomes the versions each run used and the CHANGELOG entries new over the month, each
+  once, from each week's `CHANGES.md`; for a week written before that section existed,
+  from git between the two runs' commits. A run whose commit isn't in the checkout says
+  so, rather than that it recorded none; a month on one version says that.
+- **`CHANGES.md` lists a new CHANGELOG entry by its first sentence, not its bold lead
+  alone.** A new rule reads as more than its id: "`spec/discover-refused` (warn):
+  `server/discover` refused with 401 or 403 while the 2025 handshake serves the menu."
+  An entry is still new by its lead, so editing the rest of it doesn't list it again.
 
 ## 0.30.2
 

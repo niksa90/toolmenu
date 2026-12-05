@@ -5,7 +5,7 @@
 # week's); findings that appeared or went away. Each week's dir holds http/ (build-http.py),
 # when stdio servers were rechecked stdio/ (build-results.py), vendors/ (build-vendors.py: the
 # servers vendors publish, at their latest release) and docker/ (Docker's MCP catalog).
-import atexit, gzip, hashlib, json, os, shutil, subprocess, sys, tempfile, collections
+import atexit, gzip, hashlib, json, os, runpy, shutil, subprocess, sys, tempfile, collections
 
 PREV, CUR = sys.argv[1], sys.argv[2]
 CLI = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), '..', '..', 'dist', 'cli.js')
@@ -85,10 +85,12 @@ def commit_of(d):
     return open(path).read().strip() if os.path.exists(path) else (git('rev-parse', 'HEAD') or '').strip()
 
 
+ENTRIES = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'changelog.py'))['entries']
+
+
 def entries(sha):
-    """The CHANGELOG's entries at a commit, by their bold lead: '- **Lead.** …'."""
-    text = git('show', f'{sha}:CHANGELOG.md') or ''
-    return [l[4:l.index('**', 4)] for l in text.splitlines() if l.startswith('- **') and '**' in l[4:]]
+    """The CHANGELOG's entries at a commit, as (lead, first sentence) pairs (changelog.py)."""
+    return ENTRIES(git('show', f'{sha}:CHANGELOG.md') or '')
 
 
 def version(sha):
@@ -104,8 +106,10 @@ if was and now and was != now:
     label = lambda v, sha: f'{v} ({sha[:7]})' if v else sha[:7]
     # Both commits must be here: against a missing one, every entry would look new.
     known = all(git('cat-file', '-e', f'{c}^{{commit}}') is not None for c in (was, now))
-    old = set(entries(was)) if known else set()
-    new = [e for e in entries(now) if e not in old] if known else []
+    # New by its lead, which stays put while the rest of an entry is edited; listed by its
+    # first sentence.
+    old = {lead for lead, _ in entries(was)} if known else set()
+    new = list(dict.fromkeys(line for lead, line in entries(now) if lead not in old)) if known else []
     lines += ['### toolmenu changed', '', f'This week ran toolmenu {label(v2, now)}; last week {label(v1, was)}. '
               + ('Its history isn\'t in this checkout, so what changed can\'t be listed; numbers that moved may be toolmenu\'s.' if not known else
                  'New in its CHANGELOG since then, any of which can move the numbers below:' if new else
