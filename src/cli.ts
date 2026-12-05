@@ -156,7 +156,7 @@ export async function main(given: string[]): Promise<number> {
     else {
       const lines = [
         `toolmenu auth check  ${plain(checked.url)}`,
-        `  without credentials  HTTP ${checked.status ?? '?'}${checked.wwwAuthenticate ? ` · WWW-Authenticate: ${plain(checked.wwwAuthenticate).slice(0, 120)}` : ''}`,
+        `  without credentials  HTTP ${checked.status ?? '?'}${checked.probedWith ? ` to ${checked.probedWith}` : ''}${checked.discoverStatus !== undefined ? ` (server/discover: HTTP ${checked.discoverStatus})` : ''}${checked.wwwAuthenticate ? ` · WWW-Authenticate: ${plain(checked.wwwAuthenticate).slice(0, 120)}` : ''}`,
         ...(checked.metadataUrl ? [`  resource metadata    ${plain(checked.metadataUrl)} (${checked.foundBy})`] : []),
         ...(checked.authorizationServers?.length ? [`  authorization        ${checked.authorizationServers.map(plain).join(', ')}`] : []),
         ...(checked.serverMetadataUrl ? [`  server metadata      ${plain(checked.serverMetadataUrl)} · PKCE ${checked.pkce?.join(', ') ?? 'not listed'} · registration ${checked.registration}`] : []),

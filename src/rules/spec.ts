@@ -221,12 +221,15 @@ export const deprecated: Rule = {
   id: 'spec/deprecated',
   severity: 'info',
   since: '2026-07-28',
-  summary: 'Deprecated features still advertised',
+  summary: 'Advertises the deprecated logging capability',
   run(ctx) {
+    // Of the features 2026-07-28 deprecates, logging is the one a server advertises.
+    // Sampling and roots are the client's to declare; a server that asks for them is
+    // session/undeclared-input's.
     if ('logging' in ctx.capabilities) {
       return [
         {
-          message: 'The server advertises the logging capability, which 2026-07-28 deprecates (SEP-2577), so clients may stop asking for its logs.',
+          message: 'The server advertises the logging capability, which 2026-07-28 deprecates (SEP-2577), so clients may stop asking for its logs. It can be removed in the first revision released on or after 2027-07-28.',
           fix: 'Stop advertising logging; log to stderr or through OpenTelemetry instead.',
         },
       ];

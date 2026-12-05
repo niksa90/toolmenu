@@ -68,10 +68,11 @@ and toolmenu says so.
 ## The reference server
 
 `@modelcontextprotocol/server-everything` is the reference implementation of the protocol.
-Pinned: **2.1.0** (2026-10-28, protocol 2026-07-28).
+Pinned: **2.4.1** (2026-12-05, protocols 2026-07-28 and 2025-11-25). Run it in a
+container, as the rest of the bench: installed with the network, run without it.
 
 ```sh
-npm install --prefix /tmp/everything @modelcontextprotocol/server-everything@2.1.0
+npm install --prefix /tmp/everything @modelcontextprotocol/server-everything@2.4.1
 E=/tmp/everything/node_modules/.bin/mcp-server-everything
 node dist/cli.js snapshot --no-write --lists prompts,resources -- $E
 node dist/cli.js snapshot --no-write --lists prompts,resources --read-resources -- $E
@@ -79,16 +80,23 @@ node dist/cli.js session --auto -- $E
 # Its elicitation and sampling demos are marked readOnlyHint: false, so --auto
 # never calls them; this scenario does, with allow_writes.
 node dist/cli.js session --scenario bench/everything.scenario.yml -- $E
+# The 2025 handshake, which it still answers.
+node dist/cli.js snapshot --no-write --protocol legacy -- $E
 ```
 
-What toolmenu reported on 2.1.0, each checked by hand:
+What toolmenu reported on 2.4.1, each checked by hand (in a container with
+`--network none`):
 
 | Run | Result |
 |---|---|
-| `snapshot --lists` | 22 tools, 4 prompts, 7 resources, 3 resource templates. `spec/deprecated` for the logging capability (deprecated by SEP-2577). `get-header-params`' `x-mcp-header` is valid: no finding. Lists stable and matching the schema. Info only: shared words, an `elicitationId` no tool returns, "Deprecated" notes past character 280 |
-| `snapshot --lists --read-resources` | All 7 resources read (one request each), sealed: no `lists/resource-*` finding. The rest as above |
-| `session --auto` | 12 calls, all answered except `get-roots-list`, which returns `-32021` for the roots capability the request doesn't declare: counted as a client gap (`session/untested`), not the server's |
+| `snapshot --lists` | 23 tools, 4 prompts, 8 resources, 5 resource templates; declares the Tasks and Events extensions. `spec/deprecated` for the logging capability (deprecated by SEP-2577). `get-header-params`' `x-mcp-header` is valid: no finding. Lists stable and matching the schema. Info only: shared words, an `elicitationId` no tool returns |
+| `snapshot --lists --read-resources` | All 8 resources read (one request each): no `lists/resource-*` finding. The rest as above |
+| `session --auto` | 12 calls, all answered except `get-roots-list`, which returns `-32021` for the roots capability the request doesn't declare: counted as a client gap (`session/untested`), not the server's. `trigger-event` (new in 2.4) is marked as a write, so it isn't called |
 | `session --scenario` | Form, multi-step and URL elicitation each declined once, then answered (the multi-step one with a tool error saying the user declined: the right answer, no finding). Sampling, roots and the async demo's `extensions` capability each `-32021` |
+| `snapshot --protocol legacy` | 19 tools. The 17 both versions list are defined the same. Only on 2026-07-28: `get-roots-list`, `trigger-sampling-request`, `trigger-sampling-request-async`, `trigger-elicitation-request-async`, `simulate-research-query`, `trigger-event` (roots and sampling through `input_required`, Tasks, Events). Only on 2025: `toggle-simulated-logging`, `toggle-subscriber-updates` (logging and resource subscriptions, which 2026-07-28 replaced). Info only: `spec/discover`, `menu/capability-dependent` (the three elicitation demos are listed only to a client that declares elicitation), and the shared words and `elicitationId` as above |
+
+2.1.0 gave the same findings on the same runs (22 tools; no `trigger-event`), and
+answers the 2025 handshake too.
 
 No finding on the reference server is a false one. A change that makes one appear there
 is wrong until shown otherwise.

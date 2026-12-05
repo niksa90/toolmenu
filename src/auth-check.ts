@@ -1,10 +1,12 @@
 /*
  * toolmenu auth check <url>: an MCP server's OAuth discovery, checked the way a client
  * that follows the spec walks it, without logging in. Every step is a plain GET or
- * the unauthenticated initialize a client sends first.
+ * the first request a client sends without credentials: server/discover (2026-07-28),
+ * then initialize (2025) where a 2026 client would fall back to it.
  *
  * From the 2025-11-25 authorization spec ("Authorization Server Location", "Protected
- * Resource Metadata Discovery Requirements", "Authorization Code Protection"):
+ * Resource Metadata Discovery Requirements", "Authorization Code Protection"; 2026-07-28
+ * keeps the discovery steps: RFC 9728, authorization_servers, the metadata URIs' order):
  *   - servers MUST implement RFC 9728 Protected Resource Metadata, found through the
  *     WWW-Authenticate header's resource_metadata on a 401, or at a well-known URI;
  *   - that document MUST list at least one authorization server;
@@ -19,9 +21,13 @@ import type { Finding } from './types.js';
 
 export interface AuthCheck {
   url: string;
-  /** What the unauthenticated initialize got: the status, and the WWW-Authenticate header. */
+  /** What the first request without credentials got: the status, and the WWW-Authenticate header. */
   status?: number;
   wwwAuthenticate?: string;
+  /** The request that got that answer (see firstAnswer). */
+  probedWith?: Probe;
+  /** server/discover's status, when it didn't settle it and initialize was sent after it. */
+  discoverStatus?: number;
   /** Where the protected resource metadata was found, and how. */
   metadataUrl?: string;
   foundBy?: 'header' | 'well-known path' | 'well-known root';
@@ -34,7 +40,144 @@ export interface AuthCheck {
   findings: Finding[];
 }
 
-const INIT = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'toolmenu-auth-check', version: '1' } } };
+const MODERN_VERSION = '2026-07-28';
+const LEGACY_VERSION = '2025-11-25';
+const CLIENT_INFO = { name: 'toolmenu-auth-check', version: '1' };
+
+/** The requests a client sends before it has credentials. */
+export type Probe = 'server/discover' | 'tools/list' | 'initialize';
+
+/** A request as each era's client sends it: the 2025 handshake, or a 2026-07-28 request. */
+function probeRequest(method: Probe): { headers: Record<string, string>; body: unknown } {
+  if (method === 'initialize') {
+    return {
+      headers: { 'MCP-Protocol-Version': LEGACY_VERSION },
+      body: { jsonrpc: '2.0', id: 1, method, params: { protocolVersion: LEGACY_VERSION, capabilities: {}, clientInfo: CLIENT_INFO } },
+    };
+  }
+  // 2026-07-28 has no handshake: every request carries the version, the client's
+  // capabilities and its name in _meta, and the headers repeat the version and method.
+  return {
+    headers: { 'MCP-Protocol-Version': MODERN_VERSION, 'Mcp-Method': method },
+    body: {
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params: { _meta: { 'io.modelcontextprotocol/protocolVersion': MODERN_VERSION, 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': CLIENT_INFO } },
+    },
+  };
+}
+
+interface Answer {
+  status: number;
+  wwwAuthenticate?: string;
+  /** On a 2xx, the JSON-RPC response to the probe, from a JSON body or an SSE stream. */
+  message?: Record<string, unknown>;
+}
+
+/** Bodies are read only this far: a JSON-RPC answer to these requests is small. */
+const MAX_BODY = 65_536;
+
+/** A JSON-RPC response to the request these probes send (id 1), or undefined. */
+function responseOf(text: string): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    const message = parsed as Record<string, unknown>;
+    return message.id === 1 && ('result' in message || 'error' in message) ? message : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The response to a probe, from a JSON body or an SSE stream; undefined if there's none.
+ * On SSE, events before it (a keep-alive comment, a notification) are skipped, and the
+ * stream isn't read past it: a server may leave it open.
+ */
+async function readMessage(r: Response): Promise<Record<string, unknown> | undefined> {
+  if (!r.body) return undefined;
+  const sse = (r.headers.get('content-type') ?? '').includes('text/event-stream');
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (value) text += decoder.decode(value, { stream: true });
+      if (sse) {
+        // Whole events only: the last piece may still be arriving, unless the stream ended.
+        const events = text.split(/\r?\n\r?\n/);
+        for (const event of done ? events : events.slice(0, -1)) {
+          const data = event
+            .split(/\r?\n/)
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).replace(/^ /, ''))
+            .join('\n');
+          const found = data ? responseOf(data) : undefined;
+          if (found) return found;
+        }
+      }
+      if (done || text.length >= MAX_BODY) break;
+    }
+  } catch {
+    return undefined;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  return sse ? undefined : responseOf(text);
+}
+
+/** POST one request without credentials. */
+async function post(url: string, method: Probe, timeoutMs: number): Promise<Answer> {
+  const { headers, body } = probeRequest(method);
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const answer: Answer = { status: r.status, wwwAuthenticate: r.headers.get('www-authenticate') ?? undefined };
+  if (r.ok) answer.message = await readMessage(r);
+  else await r.body?.cancel().catch(() => {});
+  return answer;
+}
+
+/** A server/discover result a 2026-07-28 client can use: it lists that version. */
+function isModernDiscover(message: Record<string, unknown> | undefined): boolean {
+  const result = message?.result as { supportedVersions?: unknown } | undefined;
+  return Array.isArray(result?.supportedVersions) && result.supportedVersions.includes(MODERN_VERSION);
+}
+
+const isTimeout = (error: unknown): boolean => error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+
+/**
+ * What a client gets before it has credentials. A 2026-07-28 client sends
+ * server/discover first. A 401 or 403 settles it. A result that lists 2026-07-28
+ * makes it go on to tools/list, which is where a server that answers discover
+ * without credentials asks for them. Any other answer sends it back to the 2025
+ * initialize, as the official SDK client falls back. A 5xx is the one difference:
+ * the SDK client stops there, and auth check goes on to initialize, which 2025
+ * clients send first anyway.
+ *
+ * Only a discover that times out ends here: a server that slow won't answer initialize
+ * in time either. A refused connection is tried with initialize too, and reported
+ * from there.
+ */
+async function firstAnswer(url: string, timeoutMs: number): Promise<Answer & { probedWith: Probe; discoverStatus?: number }> {
+  let discover: Answer | undefined;
+  try {
+    discover = await post(url, 'server/discover', timeoutMs);
+  } catch (error) {
+    if (isTimeout(error)) throw error;
+  }
+  if (discover && (discover.status === 401 || discover.status === 403)) return { ...discover, probedWith: 'server/discover' };
+  if (discover && discover.status >= 200 && discover.status < 300 && isModernDiscover(discover.message)) {
+    return { ...(await post(url, 'tools/list', timeoutMs)), probedWith: 'tools/list' };
+  }
+  const init = await post(url, 'initialize', timeoutMs);
+  return { ...init, probedWith: 'initialize', ...(discover ? { discoverStatus: discover.status } : {}) };
+}
 
 async function getJson(url: string, timeoutMs: number): Promise<{ status: number; json?: Record<string, unknown> }> {
   try {
@@ -86,16 +229,18 @@ export async function authCheck(url: string, timeoutMs = 15_000): Promise<AuthCh
     out.findings.push({ rule, severity, message, ...(fix ? { fix } : {}), ...(detail?.length ? { detail } : {}) });
 
   try {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' }, body: JSON.stringify(INIT), signal: AbortSignal.timeout(timeoutMs) });
-    out.status = r.status;
-    out.wwwAuthenticate = r.headers.get('www-authenticate') ?? undefined;
-    await r.body?.cancel().catch(() => {});
+    const answer = await firstAnswer(url, timeoutMs);
+    out.status = answer.status;
+    out.wwwAuthenticate = answer.wwwAuthenticate;
+    out.probedWith = answer.probedWith;
+    if (answer.discoverStatus !== undefined) out.discoverStatus = answer.discoverStatus;
   } catch (error) {
     say('auth/discovery', 'error', `Couldn't reach ${url}: ${error instanceof Error ? error.message : String(error)}.`, 'Check the URL and the network, then run it again.');
     return out;
   }
   if (out.status !== 401) {
-    say('auth/discovery', 'info', out.status && out.status < 300 ? `${url} answered without credentials (HTTP ${out.status}), so it doesn't ask for OAuth: nothing to check.` : `${url} answered HTTP ${out.status} without credentials, not 401, so a client isn't told to log in.`, out.status === 403 ? 'A server that wants OAuth answers 401 with WWW-Authenticate, not 403.' : undefined);
+    const asked = out.probedWith === 'initialize' && out.discoverStatus !== undefined ? `initialize (after HTTP ${out.discoverStatus} to server/discover)` : out.probedWith;
+    say('auth/discovery', 'info', out.status && out.status < 300 ? `${url} answered ${asked} without credentials (HTTP ${out.status}), so it doesn't ask for OAuth: nothing to check.` : `${url} answered ${asked} with HTTP ${out.status} without credentials, not 401, so a client isn't told to log in.`, out.status === 403 ? 'A server that wants OAuth answers 401 with WWW-Authenticate, not 403.' : undefined);
     return out;
   }
 

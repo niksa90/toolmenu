@@ -16,6 +16,8 @@ after every step, and reports each change with the step that caused it.
 
 Each step's menu is compared with the one before it, so a change is pinned to the call
 that caused it, with where in the list it starts and what it costs the prompt cache.
+(MCP's own [Client Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices) puts it the same way:
+"Adding or removing tool definitions mid-conversation invalidates that cache.")
 toolmenu then starts a second process (or opens a second connection) to see whether
 the change is global, or only this session's, which 2026-07-28 rules out.
 

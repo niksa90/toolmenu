@@ -485,6 +485,13 @@ Re-check these before the article goes out.
 | `cacheScope` | same | Required, `"public"` or `"private"`. Public: "does not contain user-specific data… MAY cache the response and serve it across authorization contexts" |
 | Sessions removed, lists no longer per-connection | `docs/specification/2026-07-28/changelog.mdx`, major change 1 | SEP-2567 |
 
+Added 2026-12-05, from the MCP docs as published that day:
+
+| Claim in this spec | Source | Wording |
+|---|---|---|
+| A tool list that changes mid-conversation invalidates the prompt cache | [Client Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices), "Interaction with Prompt Caching" | "Adding or removing tool definitions mid-conversation invalidates that cache, and the resulting miss can cost more tokens than the definitions you removed." Guidance for hosts, not a MUST: it supports `session/mid-insert` and `session/append`, and changes no severity |
+| New tools go after the cached part | same | "Append newly discovered definitions after the cache breakpoint rather than re-sorting the `tools` array" |
+
 ## 13. Implementation notes (0.1)
 
 Things building `snapshot` settled or changed. The spec above is updated to match.

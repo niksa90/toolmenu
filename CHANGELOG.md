@@ -2,8 +2,40 @@
 
 ## Unreleased
 
+### Fixed
+
+- **`auth check` reaches the 401 the way a 2026-07-28 client does.** It sent only the
+  2025 `initialize`, so a server that refuses 2025 before it checks credentials answered
+  400, and `auth check` said no client is told to log in. It now sends `server/discover`
+  first, with the 2026-07-28 headers and `_meta`, goes on to `tools/list` when discover
+  answers without credentials, and falls back to `initialize` where the official SDK
+  client would. The text report and `--json` (`probedWith`, `discoverStatus`) say which
+  request got the answer.
+- **`spec/deprecated` is documented as what it checks**: the `logging` capability. The
+  docs said it also caught Sampling, Roots and HTTP+SSE, but Sampling and Roots are client
+  capabilities (a server that asks for them gets `session/undeclared-input`), and
+  toolmenu doesn't speak HTTP+SSE. The message now gives the earliest removal: the first
+  revision released on or after 2027-07-28.
+
+### Docs
+
+- **The prompt-cache rules cite MCP's own Client Best Practices.** "Adding or removing
+  tool definitions mid-conversation invalidates that cache" now backs `session/mid-insert`
+  and `session/append` in RULES.md, the session page, the README and a dated note in
+  SPEC §12. It's guidance for hosts, not a MUST, so no severity changes.
+- **The README's License section is at the end**, not inside the badge paragraph, where
+  GitHub and npm showed it as a heading between the badges.
+- **`docs/plans/0.31-2026-12-gaps.md`**: what the spec, its extensions and its docs added
+  since the 0.15 plan, and the order to build it in. The 0.15 plan's status line now says
+  it's built.
+
 ### Bench
 
+- **The reference server is pinned at `server-everything` 2.4.1** (was 2.1.0), which
+  adds the Events extension. toolmenu gives the same findings on both, all checked by
+  hand. bench/README.md now also runs it with `--protocol legacy`: both versions answer
+  the 2025 handshake, and list 19 tools there against 23 on 2026-07-28 (the tools for
+  features only one protocol has).
 - **The weekly stdio pick favours packages people use.** Candidates are ranked by last
   week's npm downloads (`bench/scripts/npm-downloads.py`, cached in
   `bench/results/weekly/npm-downloads.tsv`), with at most 2 per publisher (the GitHub
