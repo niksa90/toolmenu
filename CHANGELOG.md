@@ -4,13 +4,24 @@
 
 ### Fixed
 
-- **`auth check` reaches the 401 the way a 2026-07-28 client does.** It sent only the
-  2025 `initialize`, so a server that refuses 2025 before it checks credentials answered
-  400, and `auth check` said no client is told to log in. It now sends `server/discover`
-  first, with the 2026-07-28 headers and `_meta`, goes on to `tools/list` when discover
-  answers without credentials, and falls back to `initialize` where the official SDK
-  client would. The text report and `--json` (`probedWith`, `discoverStatus`) say which
-  request got the answer.
+- **`auth check` sends what both kinds of client send.** It sent only the 2025
+  `initialize`, so a server that refuses 2025 before it checks credentials answered 400,
+  and `auth check` said no client is told to log in. It now sends `server/discover` with
+  the 2026-07-28 headers and `_meta`, then `tools/list` when discover answers with a
+  2026-07-28 result, and always `initialize`. Discovery is walked from the 401 a
+  2026-07-28 client gets, or else a 2025 client's. When the two get different answers
+  (one asked to log in while the other is served, or refused without a 401: a 403, a
+  server error, no answer), `auth/discovery` says so as info. `--json` has every answer
+  (`answers`), the request discovery was walked from (`probedWith`), and the versions
+  discover named (`supportedVersions`).
+- **`auth check` reads at most 1 MiB of any body**, counted after decompression (metadata
+  documents were read whole), and follows redirects by hand: at most five, never from
+  https to http, a POST only on 307 or 308. A document it doesn't read is reported as
+  unchecked, not missing. The PKCE methods in the text report are escaped like other
+  server text.
+- **`spec/discover` under `--protocol legacy`** says the run was held to 2025, so
+  `server/discover` wasn't tried. It said the server had no working `server/discover`,
+  which the run never asked about.
 - **`spec/deprecated` is documented as what it checks**: the `logging` capability. The
   docs said it also caught Sampling, Roots and HTTP+SSE, but Sampling and Roots are client
   capabilities (a server that asks for them gets `session/undeclared-input`), and
@@ -23,6 +34,8 @@
   tool definitions mid-conversation invalidates that cache" now backs `session/mid-insert`
   and `session/append` in RULES.md, the session page, the README and a dated note in
   SPEC §12. It's guidance for hosts, not a MUST, so no severity changes.
+- **SPEC §4's `spec/deprecated` row has a dated correction**: the rule checks the
+  `logging` capability only.
 - **The README's License section is at the end**, not inside the badge paragraph, where
   GitHub and npm showed it as a heading between the badges.
 - **`docs/plans/0.31-2026-12-gaps.md`**: what the spec, its extensions and its docs added

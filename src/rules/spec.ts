@@ -181,6 +181,16 @@ export const discover: Rule = {
     if (ctx.era !== 'legacy') return [];
     // A refused server/discover is spec/discover-refused's, said once there.
     if (ctx.discoverRefused) return [];
+    // --protocol legacy: the run asked for 2025 and never tried server/discover, so it
+    // says nothing about whether the server has it.
+    if (ctx.pinned === 'legacy') {
+      return [
+        {
+          message: `--protocol legacy held this run to the 2025 handshake (protocol ${ctx.protocolVersion}), so server/discover wasn't tried and whether the server speaks 2026-07-28 wasn't checked. Rules for 2026-07-28 were skipped.`,
+          fix: 'Rerun without --protocol (or with --protocol modern) to check the server as a 2026-07-28 client meets it.',
+        },
+      ];
+    }
     // A later process got 2026-07-28: this one's server/discover probe went unanswered in
     // time, and the SDK falls back to 2025 then (stdio). The server does speak 2026-07-28.
     if (ctx.laterModern) {

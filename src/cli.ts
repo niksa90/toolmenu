@@ -9,10 +9,9 @@ import { loadConfig, type Config } from './config.js';
 import { ELICITATIONS, PROTOCOLS, type Elicitation, type Protocol, type Target } from './connect.js';
 import { comparedTools, diffMenus } from './diff.js';
 import { formatReview, reviewMenus } from './review.js';
-import { authCheck } from './auth-check.js';
+import { authCheck, authCheckText } from './auth-check.js';
 import { loadMenu } from './menu.js';
 import { history, historyCsv } from './history.js';
-import { findingLines } from './report.js';
 import { counts, formatDiff, formatHistory, formatPlan, formatSession, formatSnapshot, type Format } from './report.js';
 import { loadScenario, session, starterScenario, unlockListers, valuesFromListing } from './session.js';
 import { listTools, quietExclusions } from './connect.js';
@@ -153,19 +152,7 @@ export async function main(given: string[]): Promise<number> {
     if (!/^https:\/\//.test(rest[1])) throw new UsageError(`"${rest[1]}" isn't an https URL.`);
     const checked = await authCheck(rest[1], timeoutMs);
     if (format === 'json') writeUnguarded(process.stdout, show(JSON.stringify({ command: 'auth check', ...checked }, null, 2)) + '\n');
-    else {
-      const lines = [
-        `toolmenu auth check  ${plain(checked.url)}`,
-        `  without credentials  HTTP ${checked.status ?? '?'}${checked.probedWith ? ` to ${checked.probedWith}` : ''}${checked.discoverStatus !== undefined ? ` (server/discover: HTTP ${checked.discoverStatus})` : ''}${checked.wwwAuthenticate ? ` · WWW-Authenticate: ${plain(checked.wwwAuthenticate).slice(0, 120)}` : ''}`,
-        ...(checked.metadataUrl ? [`  resource metadata    ${plain(checked.metadataUrl)} (${checked.foundBy})`] : []),
-        ...(checked.authorizationServers?.length ? [`  authorization        ${checked.authorizationServers.map(plain).join(', ')}`] : []),
-        ...(checked.serverMetadataUrl ? [`  server metadata      ${plain(checked.serverMetadataUrl)} · PKCE ${checked.pkce?.join(', ') ?? 'not listed'} · registration ${checked.registration}`] : []),
-        '',
-        ...findingLines(checked.findings),
-        checked.findings.some((f) => f.severity !== 'info') ? '' : '✓ discovery works the way the spec says',
-      ];
-      writeUnguarded(process.stdout, show(lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n')) + '\n');
-    }
+    else writeUnguarded(process.stdout, show(authCheckText(checked)) + '\n');
     return checked.findings.some((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[failOn]) ? 1 : 0;
   }
   if (sub === 'auth') return authCommand(rest, values);
