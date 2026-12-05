@@ -8,20 +8,29 @@
   `initialize`, so a server that refuses 2025 before it checks credentials answered 400,
   and `auth check` said no client is told to log in. It now sends `server/discover` with
   the 2026-07-28 headers and `_meta`, then `tools/list` when discover answers with a
-  2026-07-28 result, and always `initialize`. Discovery is walked from the 401 a
-  2026-07-28 client gets, or else a 2025 client's. When the two get different answers
-  (one asked to log in while the other is served, or refused without a 401: a 403, a
-  server error, no answer), `auth/discovery` says so as info. `--json` has every answer
-  (`answers`), the request discovery was walked from (`probedWith`), and the versions
+  usable 2026-07-28 result, and always `initialize`, and reads every 2xx body (an HTTP
+  200 can carry a JSON-RPC error). After discover it goes on, falls back or stops as the
+  official SDK client's probe does. Discovery is walked from any 401, preferring one that
+  names the metadata. When the two kinds of client fare differently (one asked to log in
+  and the other served or refused, one served and the other refused, two 401s that point
+  to different metadata), `auth/discovery` says so as info. `--json` has every answer
+  (`answers`), the 401 discovery was walked from (`probedWith`), and the versions
   discover named (`supportedVersions`).
 - **`auth check` reads at most 1 MiB of any body**, counted after decompression (metadata
   documents were read whole), and follows redirects by hand: at most five, never from
-  https to http, a POST only on 307 or 308. A document it doesn't read is reported as
-  unchecked, not missing. The PKCE methods in the text report are escaped like other
-  server text.
-- **`spec/discover` under `--protocol legacy`** says the run was held to 2025, so
-  `server/discover` wasn't tried. It said the server had no working `server/discover`,
-  which the run never asked about.
+  https to http, a POST only on 307 or 308. A URL the server names is fetched only if
+  it's https: a `resource_metadata` that isn't is reported unchecked, and an
+  authorization server that isn't is an `auth/resource-metadata` error (an issuer is an
+  https URL, RFC 8414 §2); one that wasn't a URL at all crashed the command. A document
+  it doesn't read is reported as unchecked, not missing, with a next step that fits why.
+  The ✓ line is printed only when discovery reached the authorization server's metadata.
+  Server text in the report is capped and escaped (the PKCE methods were neither), a
+  detail line no longer starts with the server's text, and a URL with `user:password@`
+  is refused, as `check_auth` refuses it. The bench gives `auth check` a 10-second
+  `--timeout` per request, so its nine requests fit the batch's two minutes.
+- **`spec/discover` under `--protocol legacy`** (or `"protocol": "legacy"` in the config)
+  says the run was held to 2025, so `server/discover` wasn't tried. It said the server
+  had no working `server/discover`, which the run never asked about.
 - **`spec/deprecated` is documented as what it checks**: the `logging` capability. The
   docs said it also caught Sampling, Roots and HTTP+SSE, but Sampling and Roots are client
   capabilities (a server that asks for them gets `session/undeclared-input`), and

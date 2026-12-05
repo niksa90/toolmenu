@@ -237,7 +237,7 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
       ...(card ? { serverCard: card } : {}),
       ...(target.kind === 'http' ? { serverUrl: new URL(target.url).origin + new URL(target.url).pathname } : {}),
       ...(connection.era === 'legacy' && eras.has('modern') ? { laterModern: true } : {}),
-      ...(target.protocol === 'legacy' || target.protocol === 'modern' ? { pinned: target.protocol } : {}),
+      ...(target.protocol === 'legacy' ? { pinned: 'legacy' as const } : {}),
       ...(reads.length || undeclared.length ? { lists: { read: reads, undeclared } } : {}),
   };
   const findings = forClients(runRules(MENU_RULES, ruleContext, options), ruleContext, options);

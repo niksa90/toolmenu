@@ -150,6 +150,8 @@ export async function main(given: string[]): Promise<number> {
   if (sub === 'auth' && rest[0] === 'check') {
     if (rest.length !== 2) throw new UsageError('auth check needs one server URL: toolmenu auth check https://example.com/mcp');
     if (!/^https:\/\//.test(rest[1])) throw new UsageError(`"${rest[1]}" isn't an https URL.`);
+    // The check is of what a client sees before it has credentials, so the URL carries none.
+    if (/^https:\/\/[^/?#]*@/.test(rest[1])) throw new UsageError('Drop the user:password@ part of the URL: auth check is made without credentials.');
     const checked = await authCheck(rest[1], timeoutMs);
     if (format === 'json') writeUnguarded(process.stdout, show(JSON.stringify({ command: 'auth check', ...checked }, null, 2)) + '\n');
     else writeUnguarded(process.stdout, show(authCheckText(checked)) + '\n');

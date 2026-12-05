@@ -38,8 +38,8 @@ export interface RuleContext {
   offline?: import('./network.js').OfflineMenu;
   /** A later process or connection got 2026-07-28 while this one fell back to 2025 (spec/discover). */
   laterModern?: boolean;
-  /** --protocol legacy or modern: the run was held to that era, so server/discover wasn't tried (legacy) or was required (modern). */
-  pinned?: 'legacy' | 'modern';
+  /** The run was held to the 2025 handshake (--protocol legacy, or "protocol": "legacy" in the config), so server/discover wasn't tried (spec/discover). */
+  pinned?: 'legacy';
   /** snapshot: the menu listed by a client that declares no elicitation support. */
   plain?: import('./capabilities.js').PlainMenu;
   /** --client: the client profile the menu is checked for (src/clients.ts). */

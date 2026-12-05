@@ -181,13 +181,13 @@ export const discover: Rule = {
     if (ctx.era !== 'legacy') return [];
     // A refused server/discover is spec/discover-refused's, said once there.
     if (ctx.discoverRefused) return [];
-    // --protocol legacy: the run asked for 2025 and never tried server/discover, so it
+    // Held to 2025 (the flag or the config): server/discover was never tried, so the run
     // says nothing about whether the server has it.
     if (ctx.pinned === 'legacy') {
       return [
         {
-          message: `--protocol legacy held this run to the 2025 handshake (protocol ${ctx.protocolVersion}), so server/discover wasn't tried and whether the server speaks 2026-07-28 wasn't checked. Rules for 2026-07-28 were skipped.`,
-          fix: 'Rerun without --protocol (or with --protocol modern) to check the server as a 2026-07-28 client meets it.',
+          message: `This run was held to the 2025 handshake (protocol ${ctx.protocolVersion}) by --protocol legacy or "protocol": "legacy" in the config, so server/discover wasn't tried and whether the server speaks 2026-07-28 wasn't checked. Rules for 2026-07-28 were skipped.`,
+          fix: 'Rerun with --protocol auto (or modern) to check the server as a 2026-07-28 client meets it.',
         },
       ];
     }

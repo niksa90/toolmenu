@@ -226,7 +226,8 @@ test('--protocol legacy checks a dual-era server as a 2025 server', async () => 
   assert.equal(out.server.era, 'legacy');
   assert.deepEqual(out.findings.map((f) => f.rule), ['spec/discover']);
   // It says the run was held to 2025, not that the server lacks server/discover: it has it.
-  assert.match(out.findings[0].message, /^--protocol legacy held this run to the 2025 handshake .* server\/discover wasn't tried/);
+  assert.match(out.findings[0].message, /^This run was held to the 2025 handshake .* by --protocol legacy or "protocol": "legacy" in the config, so server\/discover wasn't tried/);
+  assert.match(out.findings[0].fix, /--protocol auto/);
   assert.doesNotMatch(out.findings[0].message, /no working server\/discover/);
 });
 

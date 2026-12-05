@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { authCheck, authCheckText, isEntraMetadata, MAX_BODY, resourceMetadataOf, serverMetadataUrls, wellKnownResource } from '../dist/auth-check.js';
 import { start as startOAuth } from './fixtures/oauth-server.mjs';
 import { start as startRaw } from './fixtures/raw-http-server.mjs';
+import { run } from './helpers.mjs';
 
 /**
  * A server whose discovery documents are set by `docs` (path → JSON, or a status code).
@@ -306,40 +307,228 @@ test('tools/list as a 2026-07-28 client sends it after discover: the version and
   assert.equal(list.message.params._meta['io.modelcontextprotocol/protocolVersion'], '2026-07-28');
 });
 
-test('one protocol asks for credentials and the other doesn\'t: info, nothing walked, and the open answer is the status', async () => {
+test('one protocol asks for credentials and the other doesn\'t: info, and discovery walked from the 401 there is', async () => {
   // 2026-07-28 open (discover and tools/list), 2025 asks.
   const r = await check(ok, {
     post: (message, req, res, challenge) =>
       message.method === 'initialize' ? challenge() : reply(res, 200, message.method === 'server/discover' ? discoverResult(message.id) : { jsonrpc: '2.0', id: message.id, result: { tools: [] } }),
   });
   assert.deepEqual(rules(r), ['auth/discovery:info']);
-  assert.equal(r.status, 200);
-  assert.equal(r.probedWith, 'tools/list');
-  assert.equal(r.metadataUrl, undefined);
-  assert.match(r.findings[0].message, /serves 2026-07-28 clients without credentials \(HTTP 200 to tools\/list\) and asks 2025 clients to log in \(HTTP 401 to initialize\)/);
+  assert.equal(r.status, 401);
+  assert.equal(r.probedWith, 'initialize');
+  assert.equal(r.serverMetadataUrl !== undefined, true, 'walked to the authorization server');
+  assert.match(r.findings[0].message, /A 2026-07-28 client is served without credentials \(HTTP 200 to tools\/list\), while a 2025 client is asked to log in \(HTTP 401 to initialize\)\./);
   assert.match(r.findings[0].fix, /the same way on both protocols/);
+  assert.match(authCheckText(r), /discovery from {7}the 401 to initialize\n/);
+  // The other way round: discover 401, initialize open.
+  const other = await check(ok, { post: (message, req, res, challenge) => (message.method === 'initialize' ? reply(res, 200, { jsonrpc: '2.0', id: message.id, result: {} }) : challenge()) });
+  assert.deepEqual(rules(other), ['auth/discovery:info']);
+  assert.equal(other.probedWith, 'server/discover');
+  assert.match(other.findings[0].message, /A 2026-07-28 client is asked to log in \(HTTP 401 to server\/discover\), while initialize, the 2025 handshake, is answered without credentials \(HTTP 200\)\./);
+  assert.match(other.findings[0].fix, /answer server\/discover without credentials too.*spec\/discover-refused.*ask for it on initialize too/);
+  // tools/list 401, initialize open: a 2025 client's tools/list wasn't sent, and that's said.
+  const list = await check(ok, {
+    post: (message, req, res, challenge) =>
+      message.method === 'tools/list' ? challenge() : reply(res, 200, message.method === 'server/discover' ? discoverResult(message.id) : { jsonrpc: '2.0', id: message.id, result: {} }),
+  });
+  assert.deepEqual(rules(list), ['auth/discovery:info']);
+  assert.equal(list.probedWith, 'tools/list');
+  assert.match(list.findings[0].message, /A 2025 client's tools\/list wasn't sent \(it needs the session initialize starts\), so whether it's asked too wasn't checked\./);
+  assert.match(list.findings[0].fix, /ask for it on both protocols/);
   // Nothing asks: nothing to check.
   const open = await check(ok, { post: (message, req, res) => reply(res, 200, message.method === 'server/discover' ? discoverResult(message.id) : { jsonrpc: '2.0', id: message.id, result: {} }) });
   assert.deepEqual(rules(open), ['auth/discovery:info']);
   assert.match(open.findings[0].message, /answered server\/discover with HTTP 200, tools\/list with HTTP 200 and initialize with HTTP 200 without credentials, so it doesn't ask for OAuth/);
 });
 
+test('-32022 to server/discover naming versions from 2026-07-28 on: a 2026-07-28 client stops, as the SDK client does; no tools/list', async () => {
+  for (const supported of [['2027-03-01'], ['2025-11-25', '2027-03-01']]) {
+    const methods = [];
+    const r = await check(ok, {
+      post: (message, req, res, challenge) => {
+        methods.push(message.method);
+        return message.method === 'server/discover'
+          ? reply(res, 400, { jsonrpc: '2.0', id: message.id, error: { code: -32022, message: 'Unsupported protocol version', data: { supported, requested: '2026-07-28' } } })
+          : challenge();
+      },
+    });
+    assert.deepEqual(methods, ['server/discover', 'initialize']);
+    assert.deepEqual(r.supportedVersions, supported);
+    assert.deepEqual(rules(r), ['auth/discovery:info']);
+    assert.equal(r.probedWith, 'initialize');
+    assert.match(r.findings[0].message, /^A 2026-07-28 client gets HTTP 400 \(JSON-RPC error -32022: Unsupported protocol version\) to server\/discover and stops there/);
+  }
+});
+
+test('a discover result without a capabilities object, or with a version that isn\'t a string: not 2026-07-28, so initialize, as the SDK client falls back', async () => {
+  for (const result of [{ supportedVersions: ['2026-07-28'] }, { supportedVersions: ['2026-07-28'], capabilities: [] }, { supportedVersions: ['2026-07-28', 7], capabilities: {} }]) {
+    const methods = [];
+    const r = await check(ok, {
+      post: (message, req, res, challenge) => {
+        methods.push(message.method);
+        return message.method === 'server/discover' ? reply(res, 200, { jsonrpc: '2.0', id: message.id, result }) : challenge();
+      },
+    });
+    assert.deepEqual(methods, ['server/discover', 'initialize'], JSON.stringify(result));
+    assert.equal(r.probedWith, 'initialize');
+    // Both kinds of client end on initialize's 401: nothing to say about the two.
+    assert.deepEqual(rules(r), []);
+  }
+});
+
+test('tools/list refused without a 401 (403, 500, a JSON-RPC error in an HTTP 200) while initialize gets the 401: walked from initialize, the 2026-07-28 client\'s dead end said', async () => {
+  for (const [refuse, said, fix] of [
+    [(res) => reply(res, 403, {}), /gets HTTP 403 to tools\/list/, /with 401 and WWW-Authenticate, not 403, as initialize is answered/],
+    [(res) => reply(res, 500, {}), /gets HTTP 500 to tools\/list/, /Fix the server error on tools\/list/],
+    [(res, id) => reply(res, 200, { jsonrpc: '2.0', id, error: { code: -32603, message: 'nope' } }), /gets HTTP 200 \(JSON-RPC error -32603: nope\) to tools\/list/, /Answer tools\/list without credentials with 401 and WWW-Authenticate, as initialize is answered\./],
+  ]) {
+    const methods = [];
+    const r = await check(ok, {
+      post: (message, req, res, challenge) => {
+        methods.push(message.method);
+        if (message.method === 'server/discover') return reply(res, 200, discoverResult(message.id));
+        return message.method === 'tools/list' ? refuse(res, message.id) : challenge();
+      },
+    });
+    assert.deepEqual(methods, ['server/discover', 'tools/list', 'initialize']);
+    assert.deepEqual(rules(r), ['auth/discovery:info']);
+    assert.equal(r.probedWith, 'initialize');
+    assert.equal(r.status, 401);
+    assert.match(r.findings[0].message, said);
+    assert.match(r.findings[0].message, /and stops there, so it isn't told to log in\. A 2025 client gets HTTP 401 to initialize\./);
+    assert.match(r.findings[0].fix, fix);
+  }
+});
+
+test('one protocol served and the other refused: no login to check, said once, with the refused request\'s fix', async () => {
+  // tools/list: a JSON-RPC error in an HTTP 200, which isn't served. initialize: served.
+  const refused = await check(ok, {
+    post: (message, req, res) =>
+      reply(res, 200, message.method === 'server/discover' ? discoverResult(message.id) : message.method === 'tools/list' ? { jsonrpc: '2.0', id: message.id, error: { code: -32603, message: 'nope' } } : { jsonrpc: '2.0', id: message.id, result: {} }),
+  });
+  assert.deepEqual(rules(refused), ['auth/discovery:info']);
+  assert.equal(refused.status, 200);
+  assert.equal(refused.probedWith, 'tools/list');
+  assert.match(refused.findings[0].message, /^A 2026-07-28 client gets HTTP 200 \(JSON-RPC error -32603: nope\) to tools\/list and stops there, while initialize, the 2025 handshake, is answered without credentials \(HTTP 200\)\. No request got a 401, so there's no login to check\.$/);
+  assert.match(refused.findings[0].fix, /^Answer tools\/list without credentials as initialize is answered, or with 401 and WWW-Authenticate if it needs a login\.$/);
+  // initialize: a server error. The 2026-07-28 client: served.
+  const broken = await check(ok, {
+    post: (message, req, res) => (message.method === 'initialize' ? reply(res, 500, {}) : reply(res, 200, message.method === 'server/discover' ? discoverResult(message.id) : { jsonrpc: '2.0', id: message.id, result: { tools: [] } })),
+  });
+  assert.deepEqual(rules(broken), ['auth/discovery:info']);
+  assert.match(broken.findings[0].message, /^A 2025 client gets HTTP 500 to initialize, while a 2026-07-28 client is served without credentials \(HTTP 200 to tools\/list\)\. No request got a 401/);
+  assert.match(broken.findings[0].fix, /Fix the server error on initialize/);
+});
+
+test('401 to server/discover while initialize gets a server error or no answer: walked from discover, the 2025 client\'s dead end said', async () => {
+  const failed = await check(ok, { post: (message, req, res, challenge) => (message.method === 'initialize' ? reply(res, 503, {}) : challenge()) });
+  assert.deepEqual(rules(failed), ['auth/discovery:info']);
+  assert.equal(failed.probedWith, 'server/discover');
+  assert.match(failed.findings[0].message, /^A 2025 client gets HTTP 503 to initialize, so it isn't told to log in\. A 2026-07-28 client gets HTTP 401 to server\/discover\.$/);
+  assert.match(failed.findings[0].fix, /Fix the server error on initialize/);
+  const dropped = await check(ok, { post: (message, req, res, challenge) => (message.method === 'initialize' ? req.socket.destroy() : challenge()) });
+  assert.deepEqual(rules(dropped), ['auth/discovery:info']);
+  assert.equal(dropped.probedWith, 'server/discover');
+  assert.equal(dropped.answers.initialize.status, 0);
+  assert.match(dropped.findings[0].message, /^A 2025 client gets no answer \(.+\) to initialize, so it isn't told to log in/);
+  assert.match(dropped.findings[0].fix, /answered in time/);
+});
+
+test('two 401s that point to different metadata: info, and discovery walked from the one that names it, the 2026-07-28 client\'s first', async () => {
+  const challenge = (res, header) => {
+    res.writeHead(401, header ? { 'WWW-Authenticate': header } : {});
+    res.end();
+  };
+  const docs = (b) => ({ ...ok(b), '/other-prm': prm(b) });
+  // Both name metadata, in different places: the 2026-07-28 client's is walked.
+  const both = await check(docs, {
+    post: (message, req, res) => {
+      const base = `http://${req.headers.host}`;
+      challenge(res, `Bearer resource_metadata="${base}${message.method === 'initialize' ? '/other-prm' : '/.well-known/oauth-protected-resource/mcp'}"`);
+    },
+  });
+  assert.deepEqual(rules(both), ['auth/discovery:info']);
+  assert.equal(both.probedWith, 'server/discover');
+  assert.match(both.metadataUrl, /\/\.well-known\/oauth-protected-resource\/mcp$/);
+  assert.match(both.findings[0].message, /^The 401 to server\/discover names the metadata at http:\/\/127\.0\.0\.1:\d+\/\.well-known\/oauth-protected-resource\/mcp, and the 401 to initialize names it at http:\/\/127\.0\.0\.1:\d+\/other-prm, so 2026-07-28 and 2025 clients look for it in different places\. Discovery was checked from the 401 to server\/discover\.$/);
+  assert.match(both.findings[0].fix, /same WWW-Authenticate on every 401/);
+  const text = authCheckText(both);
+  assert.match(text, /\n {2}WWW-Authenticate {5}Bearer resource_metadata="[^"]+\/mcp" \(server\/discover\)\n {2}WWW-Authenticate {5}Bearer resource_metadata="[^"]+\/other-prm" \(initialize\)\n/);
+  // Only initialize's names it: that's the one walked.
+  const one = await check(docs, {
+    post: (message, req, res) => challenge(res, message.method === 'initialize' ? `Bearer resource_metadata="http://${req.headers.host}/other-prm"` : 'Bearer realm="mcp"'),
+  });
+  assert.deepEqual(rules(one), ['auth/discovery:info']);
+  assert.equal(one.probedWith, 'initialize');
+  assert.match(one.metadataUrl, /\/other-prm$/);
+  assert.match(one.findings[0].message, /^The 401 to server\/discover names no metadata, and the 401 to initialize names it at .*\/other-prm, so .* Discovery was checked from the 401 to initialize\.$/);
+  // The same header on both: nothing to say.
+  const same = await check(ok);
+  assert.deepEqual(rules(same), []);
+});
+
+test('the text report when nothing asks, when the two differ, and when nothing answers', async () => {
+  const open = await check(ok, { post: (message, req, res) => reply(res, 200, message.method === 'server/discover' ? discoverResult(message.id) : { jsonrpc: '2.0', id: message.id, result: {} }) });
+  const openText = authCheckText(open);
+  assert.match(openText, /\n {2}without credentials {2}server\/discover: HTTP 200 · tools\/list: HTTP 200 · initialize: HTTP 200\n/);
+  assert.match(openText, /\n {2}server versions {6}2026-07-28, 2025-11-25\n/);
+  assert.ok(!/WWW-Authenticate|discovery from|✓/.test(openText), openText);
+  assert.match(openText, /nothing to check/);
+
+  const mixed = await check(ok, { post: (message, req, res, challenge) => (message.method === 'initialize' ? reply(res, 200, { jsonrpc: '2.0', id: message.id, result: {} }) : challenge()) });
+  const mixedText = authCheckText(mixed);
+  assert.match(mixedText, /\n {2}without credentials {2}server\/discover: HTTP 401 · initialize: HTTP 200\n {2}WWW-Authenticate {5}Bearer resource_metadata="[^"]+" \(server\/discover\)\n {2}discovery from {7}the 401 to server\/discover\n/);
+  assert.match(mixedText, /A 2026-07-28 client is asked to log in/);
+  // Walked to the authorization server, nothing above info: the tick stands.
+  assert.match(mixedText, /✓ discovery works the way the spec says$/);
+
+  const s = await serve(ok);
+  const url = s.url;
+  await s.close();
+  const down = authCheckText(await authCheck(url, 2000));
+  assert.match(down, /\n {2}without credentials {2}server\/discover: no answer \(ECONNREFUSED\) · initialize: no answer \(ECONNREFUSED\)\n/);
+  assert.match(down, /Couldn't reach/);
+  assert.ok(!/discovery from|✓/.test(down), down);
+});
+
+test('a discover result as SSE over the body cap: not read past 1 MiB, taken as a 2026-07-28 answer, so tools/list is sent', async () => {
+  const methods = [];
+  const r = await check(ok, {
+    post: (message, req, res, challenge) => {
+      methods.push(message.method);
+      if (message.method !== 'server/discover') return challenge();
+      res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+      // One event that never ends, past the cap.
+      res.write(`event: message\ndata: ${'x'.repeat(MAX_BODY + 1024)}`);
+    },
+  });
+  assert.deepEqual(methods, ['server/discover', 'tools/list', 'initialize']);
+  assert.equal(r.answers['server/discover'].reply, 'over 1 MiB');
+  assert.equal(r.probedWith, 'tools/list');
+  assert.deepEqual(rules(r), []);
+});
+
 test('Dreamwork\'s shape: server/discover 401 with a bare realm, the 2025 handshake open: info that points at spec/discover-refused, no OAuth error', async () => {
   const server = await startRaw({ discoverStatus: 401 });
   try {
     const r = await authCheck(server.url, 5000);
-    assert.deepEqual(rules(r), ['auth/discovery:info']);
-    // Not 401: a bench that counts servers asking for OAuth by status leaves it out.
-    assert.equal(r.status, 200);
-    assert.equal(r.probedWith, 'initialize');
-    assert.match(r.findings[0].message, /asks 2026-07-28 clients to log in \(HTTP 401 to server\/discover\) and serves 2025 clients without credentials \(HTTP 200 to initialize\)/);
+    // The note on the two protocols, then discovery from discover's 401: no metadata named
+    // and none at the well-known URIs, which here says more about the 401 than about OAuth.
+    assert.deepEqual(rules(r), ['auth/discovery:info', 'auth/discovery:info']);
+    assert.equal(r.status, 401);
+    assert.equal(r.probedWith, 'server/discover');
+    assert.match(r.findings[0].message, /A 2026-07-28 client is asked to log in \(HTTP 401 to server\/discover\), while initialize, the 2025 handshake, is answered without credentials/);
     assert.match(r.findings[0].fix, /spec\/discover-refused/);
+    assert.match(r.findings[1].message, /^The 401 to server\/discover names no metadata, and there's none at the well-known URIs\. With initialize answered without credentials, the server may not use OAuth at all/);
+    assert.match(r.findings[1].fix, /answer server\/discover without credentials, as initialize is/);
+    assert.ok(!r.findings.some((f) => f.severity === 'error'), 'no OAuth error for metadata it never claimed');
+    assert.ok(!authCheckText(r).includes('✓'), 'discovery found nothing, so no tick');
   } finally {
     await server.close();
   }
 });
 
-test('a discover body that stalls: its status stands, the request\'s timeout ends the read, and initialize is walked', async () => {
+test('a discover body that stalls: its status stands, the request\'s timeout ends the read, a 2026-07-28 client stops there, and initialize is walked', async () => {
   const started = Date.now();
   const r = await check(ok, {
     post: (message, req, res, challenge) => {
@@ -349,8 +538,12 @@ test('a discover body that stalls: its status stands, the request\'s timeout end
     },
   }, 500);
   assert.equal(r.answers['server/discover'].status, 200);
+  assert.equal(r.answers['server/discover'].reply, 'none');
+  assert.equal(r.answers['tools/list'], undefined);
   assert.equal(r.probedWith, 'initialize');
-  assert.deepEqual(rules(r), []);
+  // The SDK client stops at a 2xx with no JSON-RPC response; it doesn't fall back.
+  assert.deepEqual(rules(r), ['auth/discovery:info']);
+  assert.match(r.findings[0].message, /A 2026-07-28 client gets HTTP 200 \(no JSON-RPC response\) to server\/discover and stops there, so it isn't told to log in\. A 2025 client gets HTTP 401 to initialize\./);
   assert.ok(Date.now() - started < 4000);
 });
 
@@ -382,11 +575,13 @@ test('metadata over the body cap, gzip that inflates past it, a body that stalls
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.write('{"resource":');
   };
-  for (const [doc, said] of [[big, /not read: over 1 MiB/], [bomb, /not read: over 1 MiB/], [stall, /not read: the body broke off \(no answer in 500 ms\)/]]) {
+  for (const [doc, said, fix] of [[big, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [bomb, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [stall, /not read: the body broke off \(no answer in 500 ms\)/, /^Run the check again from another network\.$/]]) {
     const r = await check(() => ({ '/.well-known/oauth-protected-resource/mcp': doc, '/.well-known/oauth-protected-resource': doc }), {}, 500);
     assert.deepEqual(rules(r), ['auth/discovery:info']);
     assert.match(r.findings[0].message, /^Couldn't read the protected resource metadata/);
     assert.match(r.findings[0].detail.join('\n'), said);
+    assert.match(r.findings[0].fix, fix);
+    assert.ok(!authCheckText(r).includes('✓'), 'nothing checked, nothing ticked');
   }
 });
 
@@ -432,6 +627,7 @@ test('redirects: a POST follows 307 with its body, not 302; a GET never follows 
   const detail = r.findings[0].detail.join('\n');
   assert.match(detail, /prm: HTTP 302 \(a redirect to http:\/\/mcp\.example\.test\/prm, not followed: it leaves HTTPS\)/);
   assert.match(detail, /more than 5 redirects/);
+  assert.match(r.findings[0].fix, /over https, without a redirect to http/);
   // The path URI and the root each: the first request and five more hops.
   assert.equal(calls.filter((c) => /loop|oauth-protected-resource/.test(c)).length, 12);
 });
@@ -452,9 +648,102 @@ test('the text report: each answer, the 401 walked, and server text escaped (PKC
   const r = await check((b) => ({ '/.well-known/oauth-protected-resource/mcp': prm(b), '/.well-known/oauth-authorization-server': as({ code_challenge_methods_supported: ['S256', '\u001b[2Jx'] }) }));
   const text = authCheckText(r);
   assert.match(text, /\n {2}without credentials {2}server\/discover: HTTP 401 · initialize: HTTP 401\n/);
-  assert.match(text, /\n {2}WWW-Authenticate {5}Bearer resource_metadata="[^"]+" \(the 401 to server\/discover\)\n/);
+  assert.match(text, /\n {2}WWW-Authenticate {5}Bearer resource_metadata="[^"]+" \(server\/discover, initialize\)\n {2}discovery from {7}the 401 to server\/discover\n/);
   assert.match(text, /PKCE S256, \\u001b\[2Jx · registration dynamic/);
   assert.ok(!text.includes('\u001b'), 'no raw escape character');
+  assert.match(text, /✓ discovery works the way the spec says$/);
+});
+
+test('URLs a server names are fetched only over https: an http resource_metadata or data: URL isn\'t fetched, and said; the well-known URI is still tried', async () => {
+  const site = 'https://mcp.example.test';
+  for (const named of ['http://127.0.0.1:9/x', 'data:application/json,{"resource":"x","authorization_servers":["https://a"]}']) {
+    for (const served of [true, false]) {
+      const { result: r, calls } = await withFetch(
+        (url, init) => {
+          if (init.method === 'POST') return new Response(null, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${named}"` } });
+          if (served && url === `${site}/.well-known/oauth-protected-resource/mcp`) return jsonResponse({ resource: `${site}/mcp`, authorization_servers: [site] });
+          if (url === `${site}/.well-known/oauth-authorization-server`) return jsonResponse(as());
+          return new Response(null, { status: 404 });
+        },
+        () => authCheck(`${site}/mcp`, 2000),
+      );
+      assert.ok(!calls.some((c) => !c.includes('https://')), `only https fetched: ${calls}`);
+      if (served) {
+        assert.deepEqual(rules(r), ['auth/discovery:warn']);
+        assert.match(r.findings[0].message, /which toolmenu didn't fetch \(not an https URL\), but the well-known URI serves the metadata/);
+        assert.match(r.findings[0].fix, /the https URL that serves the metadata/);
+      } else {
+        assert.deepEqual(rules(r), ['auth/discovery:info']);
+        assert.match(r.findings[0].detail[0], /^GET .*: not fetched: not an https URL$/);
+        assert.match(r.findings[0].fix, /Name the metadata by its https URL/);
+      }
+    }
+  }
+});
+
+test('a server\'s text never starts a detail line (a CI runner reads ::error:: there, past the indent)', async () => {
+  const site = 'https://mcp.example.test';
+  const hostile = '::error title=pwned::fake annotation';
+  const { result: r } = await withFetch(
+    (url, init) => (init.method === 'POST' ? new Response(null, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${hostile}"` } }) : new Response(null, { status: 503 })),
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  // Not a URL: a document no client can find. The well-known URIs answered 503, so unchecked.
+  assert.deepEqual(rules(r), ['auth/discovery:info']);
+  for (const f of r.findings) for (const line of f.detail ?? []) assert.ok(!line.trimStart().startsWith('::'), line);
+  const { result: missing } = await withFetch(
+    (url, init) => (init.method === 'POST' ? new Response(null, { status: 401, headers: { 'www-authenticate': `Bearer resource_metadata="${hostile}"` } }) : new Response(null, { status: 404 })),
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.deepEqual(rules(missing), ['auth/discovery:error']);
+  assert.match(missing.findings[0].detail[0], /^named in WWW-Authenticate: ::error.* \(not fetched: not a URL\)$/);
+  for (const line of authCheckText(missing).split('\n')) assert.ok(!line.trimStart().startsWith('::'), line);
+});
+
+test('an authorization server that isn\'t an https URL: an auth/resource-metadata error, not fetched, no crash; long server text is cut', async () => {
+  const site = 'https://mcp.example.test';
+  for (const [issuer, said] of [['not a url', /which is not a URL\./], ['/oauth', /which is not a URL\./], ['http://169.254.169.254/latest', /which is not an https URL\./], [`https://a.example/${'x'.repeat(1_000_000)}`, /which is longer than 2,048 characters\./]]) {
+    const { result: r, calls } = await withFetch(
+      (url, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : url === `${site}/prm` ? jsonResponse({ resource: `${site}/mcp`, authorization_servers: [issuer] }) : new Response(null, { status: 404 })),
+      () => authCheck(`${site}/mcp`, 2000),
+    );
+    assert.deepEqual(rules(r), ['auth/resource-metadata:error']);
+    assert.match(r.findings[0].message, said);
+    assert.ok(!calls.some((c) => c.includes('169.254') || c.includes('a.example')), 'not fetched');
+    assert.ok(JSON.stringify(r).length < 20_000, 'the report stays small');
+  }
+});
+
+test('a deeply nested code_challenge_methods_supported: its strings only, no crash', async () => {
+  const depth = 200_000;
+  const r = await check((b) => ({
+    '/.well-known/oauth-protected-resource/mcp': prm(b),
+    '/.well-known/oauth-authorization-server': (req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(`{"issuer":"x","registration_endpoint":"/r","code_challenge_methods_supported":["plain",${'['.repeat(depth)}${']'.repeat(depth)}]}`);
+    },
+  }));
+  assert.deepEqual(r.pkce, ['plain']);
+  assert.deepEqual(rules(r), ['auth/pkce:error']);
+});
+
+test('a redirect to a URL with credentials in it isn\'t followed, and is said as the redirect it is', async () => {
+  const site = 'https://mcp.example.test';
+  const { result: r, calls } = await withFetch(
+    (url, init) => (init.method === 'POST' && JSON.parse(init.body).method === 'server/discover' ? redirect(307, 'https://user:secret@other.example/mcp') : unauthorized(`${site}/prm`)),
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.ok(!calls.some((c) => c.includes('other.example')));
+  assert.equal(r.answers['server/discover'].status, 307);
+  assert.match(r.answers['server/discover'].error, /^a redirect to https:\/\/other\.example\/mcp with credentials in the URL, not followed$/);
+  assert.ok(!JSON.stringify(r).includes('secret'));
+});
+
+test('cli: auth check refuses a URL with user:password@ in it, as check_auth does', async () => {
+  const r = await run(['auth', 'check', 'https://user:secret@mcp.example.test/mcp']);
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /Drop the user:password@ part of the URL/);
+  assert.ok(!r.stdout.includes('secret'));
 });
 
 test('no WWW-Authenticate, but the well-known URI: info, it still works', async () => {
@@ -494,7 +783,7 @@ test('no S256 in code_challenge_methods_supported: an error (clients MUST refuse
   assert.equal(r.registration, 'none');
 });
 
-test('a server that doesn\'t ask for credentials: nothing to check', async () => {
+test('a server that answers 200 with no JSON-RPC response: none with 401, said with what each request got', async () => {
   const server = createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end('{}');
@@ -503,9 +792,11 @@ test('a server that doesn\'t ask for credentials: nothing to check', async () =>
   try {
     const r = await authCheck(`http://127.0.0.1:${server.address().port}/mcp`, 5000);
     assert.deepEqual(rules(r), ['auth/discovery:info']);
-    // '{}' isn't a discover result, so a 2026-07-28 client falls back to initialize.
-    assert.equal(r.probedWith, 'initialize');
-    assert.match(r.findings[0].message, /answered server\/discover with HTTP 200 and initialize with HTTP 200 without credentials, so it doesn't ask for OAuth: nothing to check\.$/);
+    // '{}' isn't a JSON-RPC response: the SDK client stops at discover, and nothing was walked.
+    assert.equal(r.probedWith, 'server/discover');
+    assert.equal(r.answers['tools/list'], undefined);
+    assert.match(r.findings[0].message, /answered server\/discover with HTTP 200 \(no JSON-RPC response\) and initialize with HTTP 200 \(no JSON-RPC response\) without credentials, none with 401, so a client isn't told to log in\.$/);
+    assert.match(r.findings[0].fix, /answer requests without credentials with 401 and WWW-Authenticate/);
   } finally {
     await new Promise((r) => server.close(r));
   }
