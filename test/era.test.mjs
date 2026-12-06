@@ -41,6 +41,8 @@ test('findAnswer: a JSON body, a batch, an event stream; only the response with 
   const sse = 'event: message\ndata: {"jsonrpc":"2.0","method":"notifications/message","params":{}}\n\nevent: message\ndata: {"jsonrpc":"2.0","id":"p","result":{"ok":true}}\n\n';
   assert.deepEqual(findAnswer(sse, 'text/event-stream', 'p'), { result: { ok: true } });
   assert.equal(findAnswer('{"jsonrpc":"2.0","id":2,"result":{}}', 'application/json', 1), undefined, 'another id');
+  assert.deepEqual(findAnswer('{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Unsupported"}}', 'application/json', 1), { error: { code: -32600, message: 'Unsupported' } }, 'an error with a null id answers a request whose id the server could not read');
+  assert.equal(findAnswer('{"jsonrpc":"2.0","id":null,"result":{}}', 'application/json', 1), undefined, 'a result is never for a null id');
   assert.equal(findAnswer('<html>', 'text/html', 1), undefined);
   assert.equal(findAnswer('{"jsonrpc":"2.0","id":1,"method":"x"}', 'application/json', 1), undefined, 'a request with that id is not an answer');
 });
@@ -276,6 +278,13 @@ test('http: spec/unknown-method when -32601 comes with HTTP 200: the status is t
   assert.match(r.ours[0].message, /wasn't answered as the spec says: over HTTP the status was 200, not 404\. The JSON-RPC error is right; the status isn't/);
   assert.match(r.ours[0].message, /MUST answer an unknown method with 404 and -32601/);
   assert.doesNotMatch(r.ours[0].message, /can't tell that apart/);
+});
+
+test('http: spec/version-error on a plain-text 400 (no -32022), saying what came back', async () => {
+  const r = await overHttp('version-text');
+  assert.equal(r.ours.length, 1);
+  assert.equal(r.ours[0].rule, 'spec/version-error');
+  assert.match(r.ours[0].message, /it got HTTP 400 with no JSON-RPC answer in its body \(text\/plain; charset=utf-8\), not -32022/);
 });
 
 test('http: rules off: no probe for them', async () => {

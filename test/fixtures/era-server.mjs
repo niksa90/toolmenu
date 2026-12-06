@@ -9,6 +9,7 @@
 //   modern-only-bare: initialize refused with -32022, no versions named
 //   version-32602: a request in an unsupported version gets -32602
 //   version-bare: -32022 without data.supported
+//   version-text: (HTTP) a 400 with a plain-text body naming the supported versions
 //   version-200: (HTTP) -32022 with data.supported, but HTTP 200
 //   unknown-200: an unknown method answered with a result (HTTP 200)
 //   unknown-status: (HTTP) an unknown method answered -32601, but with HTTP 200
@@ -85,6 +86,7 @@ export async function start({ era = 'dual' } = {}) {
       return void res.writeHead(400).end();
     }
     requests.push({ method: msg.method, version: msg.params?._meta?.[META] ?? msg.params?.protocolVersion, header: req.headers['mcp-protocol-version']?.toString() });
+    if (era === 'version-text' && msg.params?._meta?.[META] === '1900-01-01') return void res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }).end('Bad Request: Unsupported protocol version (supported versions: 2026-07-28,2025-11-25)\n');
     const answer = handle(era, msg, state, req.headers['mcp-protocol-version']?.toString());
     if (!answer) return void res.writeHead(202).end();
     res.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));

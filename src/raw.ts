@@ -152,13 +152,12 @@ export function findAnswer(text: string, contentType: string, id: string | numbe
 }
 
 function pick(candidates: unknown[], id: string | number): Pick<RawAnswer, 'result' | 'error'> | undefined {
-  for (const c of candidates) {
-    if (typeof c !== 'object' || c === null) continue;
-    const m = c as Record<string, unknown>;
-    if (m.id !== id || 'method' in m) continue;
-    if ('error' in m && typeof m.error === 'object' && m.error !== null) return { error: m.error as RawError };
-    if ('result' in m) return { result: m.result };
-  }
+  const messages = candidates.filter((c): c is Record<string, unknown> => typeof c === 'object' && c !== null && !('method' in c));
+  const answer = (m: Record<string, unknown>) =>
+    'error' in m && typeof m.error === 'object' && m.error !== null ? { error: m.error as RawError } : 'result' in m ? { result: m.result } : undefined;
+  for (const m of messages) if (m.id === id && answer(m)) return answer(m);
+  // An error with a null id: JSON-RPC's answer to a request whose id the server couldn't read.
+  for (const m of messages) if (m.id === null && 'error' in m && answer(m)) return answer(m);
   return undefined;
 }
 

@@ -72,6 +72,7 @@ function inconclusive(a: RawAnswer | undefined): boolean {
 function said(a: RawAnswer): string {
   if (a.error) return `error ${typeof a.error.code === 'number' ? a.error.code : JSON.stringify(a.error.code)}${typeof a.error.message === 'string' && a.error.message ? ` (“${clip(a.error.message, 120)}”)` : ''}`;
   if (a.result !== undefined) return 'a result, as if nothing were wrong';
+  if (a.status !== undefined) return `HTTP ${a.status} with no JSON-RPC answer in its body${a.headers?.['content-type'] ? ` (${clip(a.headers['content-type'], 40)})` : ''}`;
   return 'no JSON-RPC answer';
 }
 
