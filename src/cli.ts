@@ -111,7 +111,8 @@ export async function main(given: string[]): Promise<number> {
   const emit = async (report: string, findings: Finding[], command: string, menuPath: string | undefined, html?: () => string) => {
     if (values.html !== undefined && html) await writeFile(values.html, html());
     const menu = values['sarif-menu'] ?? menuPath;
-    const sarif = values.sarif !== undefined || sarifToStdout ? toSarif(findings, { command, menuPath: menu }) + '\n' : undefined;
+    // terminalSafe: the --sarif file can be printed to a CI log too; its escapes read back as the same JSON.
+    const sarif = values.sarif !== undefined || sarifToStdout ? terminalSafe(toSarif(findings, { command, menuPath: menu })) + '\n' : undefined;
     // session's menuPath is where SARIF points, not what it checked (a live server): no target there.
     const junit = values.junit !== undefined || junitToStdout ? toJunit(findings, { command, failOn, target: command === 'session' ? undefined : menuPath }) + '\n' : undefined;
     if (values.sarif !== undefined) await writeFile(values.sarif, sarif!);

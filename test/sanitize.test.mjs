@@ -140,6 +140,18 @@ test('a `::` workflow command can\'t start a line of any report or file, however
   assert.match(text.stdout, /^ +\\u003a:error::named: it has ":"$/m);
 });
 
+test('the --sarif file carries no runner command or bidi character, and reads back as the same JSON', async () => {
+  const rlo = String.fromCharCode(0x202e);
+  const dir = tempDir();
+  writeFileSync(join(dir, 'empty.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [] }));
+  writeFileSync(join(dir, 'menu.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [{ name: `x##[add-mask]y${rlo}z`, description: 'd', inputSchema: { type: 'object' } }] }));
+  await run(['diff', '--sarif', join(dir, 'out.sarif'), join(dir, 'empty.json'), join(dir, 'menu.json')]);
+  const text = readFileSync(join(dir, 'out.sarif'), 'utf8');
+  assert.doesNotMatch(text, /##(vso|teamcity)?\[/i);
+  assert.ok(!text.includes(rlo), 'bidi override escaped');
+  assert.ok(JSON.stringify(JSON.parse(text)).includes(`x##[add-mask]y${rlo}z`), 'the name, read back');
+});
+
 test('markdown reports (the PR comment) render a hostile server\'s text inert', async () => {
   const dir = tempDir();
   const menu = join(dir, 'menu.json');

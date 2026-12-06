@@ -8,7 +8,9 @@
   from**, not `initialize`'s answer; with no 401, the 2026-07-28 client's last answer
   (`server/discover` or `tools/list`). A server that asks a 2026-07-28 client to log in
   and serves `initialize` now reads `"status": 401`, where it read 200. `answers` has each
-  request's own answer, and `probedWith` names the one discovery was walked from.
+  request's own answer, and `probedWith` names the one discovery was walked from. `url` is
+  the URL as a client sends it: `HTTPS://Example.com/mcp#top` reads
+  `https://example.com/mcp`.
 
 ### Fixed
 
@@ -38,14 +40,17 @@
   an authorization server there is said as unchecked. A document
   it doesn't read is reported as unchecked, not missing, with a next step that fits why.
   That includes a `resource_metadata` the 401 names when a well-known URI serves the
-  metadata (it was "isn't there", a warn, after a 5xx); a redirect there that the official
-  SDK client doesn't follow is a warn with the redirect's own next step, since that
-  client doesn't try the well-known URIs once the header names a URL. An authorization
+  metadata (it was "isn't there", a warn, after a 5xx), and the ✓ line isn't printed then,
+  since a client that has the header's URL uses only that; a redirect there that the
+  official SDK client doesn't follow is a warn with the redirect's own next step, since
+  that client doesn't try the well-known URIs once the header names a URL. An authorization
   server URL over 2,048 characters is unchecked, not an error. `resource` is compared with
   the URL as a client sends it, so `HTTPS://Example.com/mcp` or a `#fragment` no longer
-  makes a mismatch. A body that doesn't end within `--timeout` is said as such, not as
-  "no JSON-RPC response". A 4xx body to `server/discover` is read as JSON only, as the
-  official SDK client reads it. The ✓ line is printed only when discovery reached the
+  makes a mismatch. A body that doesn't end within `--timeout` is said with the timeout
+  ("no JSON-RPC response in 10000 ms"), one that breaks off as that, each with its own
+  next step; a 4xx to `server/discover` whose body doesn't end stops a 2026-07-28 client,
+  as the official SDK client's probe times out. A 4xx body to `server/discover` is read as
+  JSON only, as that client reads it. The ✓ line is printed only when discovery reached the
   authorization server's metadata.
   Server text in the report is capped and escaped (the PKCE methods were neither), a
   detail line no longer starts with the server's text, and a URL with `user:password@`
@@ -58,9 +63,10 @@
   has trimmed the line's leading space, and `##[error]`, `##[set-output …]` or
   `##[add-mask]` anywhere in a line. The text report's detail lines are indented and can
   start with a tool's name, so a tool named `::error::x` made a command; so did a newline
-  in a name in a JUnit or HTML file printed to a log. Every report toolmenu prints now
-  breaks a `::` that starts a line on its first `:` (not `--format github`, whose own
-  lines are commands), and every report, JUnit and HTML file breaks `##[`, Azure
+  in a name in a JUnit or HTML file printed to a log, and the `--sarif` file carried `##[`
+  as it was. Every report toolmenu prints now breaks a `::` that starts a line on its
+  first `:` (not `--format github`, whose own lines are commands), and every report and
+  JUnit, HTML and SARIF file breaks `##[`, Azure
   Pipelines' `##vso[` and TeamCity's `##teamcity[` on the first `#` (`\u003a` and
   `\u0023` in text and JSON, which JSON reads back as the same text; references in XML
   and HTML, which write a newline as one too). The HTML report shows control and

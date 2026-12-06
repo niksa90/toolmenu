@@ -605,7 +605,7 @@ test('metadata over the body cap, gzip that inflates past it, a body that stalls
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.write('{"resource":');
   };
-  for (const [doc, said, fix] of [[big, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [bomb, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [stall, /not read: the body broke off \(no answer in 500 ms\)/, /^Run the check again from another network\.$/]]) {
+  for (const [doc, said, fix] of [[big, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [bomb, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [stall, /not read: the body didn't end in 500 ms/, /^Make sure the metadata is served in time \(or rerun with a longer --timeout\)\.$/]]) {
     const r = await check(() => ({ '/.well-known/oauth-protected-resource/mcp': doc, '/.well-known/oauth-protected-resource': doc }), {}, 500);
     assert.deepEqual(rules(r), ['auth/discovery:info']);
     assert.match(r.findings[0].message, /^Couldn't read the protected resource metadata/);
@@ -757,7 +757,7 @@ test('a 4xx SSE body to server/discover isn\'t read, as the SDK client parses a 
 test('a resource_metadata the 401 names that can\'t be read, next to a well-known URI that serves: unchecked (info) for a 5xx, a 429 or a body over 1 MiB; a warn for a redirect the SDK client doesn\'t follow, or one that isn\'t there', async () => {
   const site = 'https://mcp.example.test';
   const cases = [
-    [() => new Response(null, { status: 503 }), 'auth/discovery:info', /which toolmenu couldn't read, so whether it serves the metadata wasn't checked\. The well-known URI serves it/, 'HTTP 503', /^Run the check again from another network\.$/],
+    [() => new Response(null, { status: 503 }), 'auth/discovery:info', /which toolmenu couldn't read, so whether it serves the metadata wasn't checked\. The well-known URI serves it, and the rest was checked from there, but a client that has the header's URL uses only that: the official SDK client doesn't try the well-known URIs then\.$/, 'HTTP 503', /^Fix the server error at https:\/\/mcp\.example\.test\/hdr, or point resource_metadata at the URL that serves the metadata\.$/],
     [() => new Response(null, { status: 429 }), 'auth/discovery:info', /which toolmenu couldn't read/, 'HTTP 429', /another network/],
     [() => new Response('x'.repeat(1_100_000), { status: 200, headers: { 'content-type': 'application/json' } }), 'auth/discovery:info', /which toolmenu couldn't read/, 'HTTP 200, not read: over 1 MiB', /^Keep the document under 1 MiB/],
     [() => redirect(302, 'https://other.example/hdr'), 'auth/discovery:warn', /which answers with a redirect to https:\/\/other\.example\/hdr, not followed: it leaves the origin.*the official SDK client doesn't try the well-known URIs then\./, 'HTTP 302 (a redirect to https://other.example/hdr, not followed: it leaves the origin, and the official SDK client follows a redirect only within it)', /^Serve the metadata at the URL a client asks for, or redirect within that origin\.$/],
@@ -780,6 +780,9 @@ test('a resource_metadata the 401 names that can\'t be read, next to a well-know
     assert.deepEqual(r.findings[0].detail, [`GET ${site}/hdr: ${got}`]);
     assert.match(r.findings[0].fix, fix, got);
     assert.equal(r.metadataUrl, `${site}/.well-known/oauth-protected-resource/mcp`);
+    // Found, but not where a client that has the header's URL looks: nothing to tick.
+    assert.ok(r.serverMetadataUrl, got);
+    assert.ok(!authCheckText(r).includes('✓'), got);
   }
 });
 
@@ -796,7 +799,7 @@ test('the URL is compared with resource as a client sends it: the scheme and hos
     await s.close();
   }
   const site = 'https://mcp.example.test';
-  for (const [typed, url] of [[site, site], [`${site}/`, `${site}/`], ['HTTPS://MCP.example.test', site]]) {
+  for (const [typed, url] of [[site, site], [`${site}/`, `${site}/`], ['HTTPS://MCP.example.test', site], [`${site}?`, `${site}/?`]]) {
     const { result: r } = await withFetch(
       (u, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : u === `${site}/prm` ? jsonResponse({ resource: url, authorization_servers: [site] }) : u === `${site}/.well-known/oauth-authorization-server` ? jsonResponse(as()) : new Response(null, { status: 404 })),
       () => authCheck(typed, 2000),
@@ -804,6 +807,55 @@ test('the URL is compared with resource as a client sends it: the scheme and hos
     assert.equal(r.url, url, typed);
     assert.deepEqual(rules(r), [], typed);
   }
+});
+
+test('a 4xx to server/discover whose body doesn\'t end stops a 2026-07-28 client, as the SDK client\'s probe times out; one that breaks off falls back', async () => {
+  const initialized = { jsonrpc: '2.0', id: 1, result: { protocolVersion: '2025-11-25', capabilities: {}, serverInfo: { name: 'x', version: '1' } } };
+  const stalled = await check(ok, {
+    post: (message, req, res) => {
+      if (message.method !== 'server/discover') return reply(res, 200, initialized);
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.write('{"jsonrpc":');
+    },
+  }, 500);
+  assert.equal(stalled.answers['server/discover'].error, 'no JSON-RPC response in 500 ms');
+  assert.equal(stalled.answers['tools/list'], undefined);
+  assert.equal(stalled.answers['server/discover'].timedOut, undefined, 'not in --json');
+  assert.deepEqual(rules(stalled), ['auth/discovery:info']);
+  assert.match(stalled.findings[0].message, /^A 2026-07-28 client gets HTTP 400 \(no JSON-RPC response in 500 ms\) to server\/discover and stops there, while initialize, the 2025 handshake, is answered without credentials/);
+  assert.match(stalled.findings[0].fix, /^Make sure server\/discover is answered in time/);
+  const broken = await check(ok, {
+    post: (message, req, res) => {
+      if (message.method !== 'server/discover') return reply(res, 200, initialized);
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.write('{"jsonrpc":', () => res.destroy());
+    },
+  });
+  assert.match(broken.answers['server/discover'].error, /^the body broke off/);
+  assert.deepEqual(rules(broken), ['auth/discovery:info']);
+  assert.match(broken.findings[0].message, /doesn't ask for OAuth: nothing to check/);
+});
+
+test('2xx bodies that don\'t end or break off, and no 401: said as no answer, with their own next steps', async () => {
+  const stalled = await check(ok, {
+    post: (message, req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.write('{"jsonrpc":');
+    },
+  }, 500);
+  assert.deepEqual(rules(stalled), ['auth/discovery:info']);
+  assert.match(stalled.findings[0].fix, /^Some requests got no answer, or one that broke off: run the check again, with a longer --timeout or from another network\.$/);
+  // discover asks; initialize's answer breaks off: a 2025 client isn't told to log in.
+  const broken = await check(ok, {
+    post: (message, req, res, challenge) => {
+      if (message.method === 'server/discover') return challenge();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.write('{"jsonrpc":', () => res.destroy());
+    },
+  });
+  assert.equal(broken.findings[0].rule, 'auth/discovery');
+  assert.match(broken.findings[0].message, /^A 2025 client gets HTTP 200 \(the body broke off \([^)]*\)\) to initialize, so it isn't told to log in\./);
+  assert.equal(broken.findings[0].fix, 'The answer to initialize broke off before it ended: make sure the server sends it whole, since a client can\'t read a cut-off answer.');
 });
 
 test('a discover result the SDK client wouldn\'t take (instructions not a string, a capability not an object, a flag not a boolean): initialize, as it falls back', async () => {

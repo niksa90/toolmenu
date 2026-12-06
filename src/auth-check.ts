@@ -333,6 +333,8 @@ interface Got extends ProbeAnswer {
   message?: Record<string, unknown>;
   /** For a redirect that wasn't followed: what would let a client follow it. */
   fix?: string;
+  /** The body didn't end within --timeout (one that broke off isn't this). */
+  timedOut?: boolean;
 }
 
 const isTimeout = (error: unknown): boolean => error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
@@ -381,7 +383,8 @@ async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> 
     } catch (error) {
       // The body stalled past the timeout, or broke off: no response in it, and said so.
       got.message = undefined;
-      got.error = isTimeout(error) ? `no JSON-RPC response in ${timeoutMs} ms` : `the body broke off (${reason(error, timeoutMs)})`;
+      got.timedOut = isTimeout(error);
+      got.error = got.timedOut ? `no JSON-RPC response in ${timeoutMs} ms` : `the body broke off (${reason(error, timeoutMs)})`;
     }
     if (ok) got.reply = truncated ? 'over 1 MiB' : !got.message ? 'none' : 'result' in got.message ? 'result' : 'error';
     if (got.message && 'error' in got.message) {
@@ -445,7 +448,8 @@ const isModernVersion = (v: string) => v >= MODERN_VERSION;
  */
 function modernStep(discover: Got): 'modern' | 'legacy' | 'stop' {
   const { status, reply, message } = discover;
-  if (status === 0 || status === 401 || status === 403 || status >= 500) return 'stop';
+  // A body that never ends, a 4xx's included, is the SDK client's probe timing out: it stops.
+  if (status === 0 || discover.timedOut || status === 401 || status === 403 || status >= 500) return 'stop';
   if (reply === 'over 1 MiB') return 'modern';
   if (reply === 'none') return 'stop';
   if (reply === 'result') return isModernDiscover(message) ? 'modern' : 'legacy';
@@ -491,7 +495,7 @@ const served = (answer: ProbeAnswer) => isOk(answer.status) && (answer.reply ===
  */
 async function probeBoth(url: string, timeoutMs: number): Promise<{ answers: AuthCheck['answers']; modern: [Probe, Got]; legacy: [Probe, Got]; versions?: string[] }> {
   // What the report keeps of an answer: no body, no fix, the header clipped.
-  const kept = ({ message: _, fix: __, ...answer }: Got): ProbeAnswer => ({ ...answer, ...(answer.wwwAuthenticate ? { wwwAuthenticate: clip(answer.wwwAuthenticate, 2000) } : {}) });
+  const kept = ({ message: _, fix: __, timedOut: ___, ...answer }: Got): ProbeAnswer => ({ ...answer, ...(answer.wwwAuthenticate ? { wwwAuthenticate: clip(answer.wwwAuthenticate, 2000) } : {}) });
   const discover = await ask(url, 'server/discover', timeoutMs);
   const step = modernStep(discover);
   const list = step === 'modern' ? await ask(url, 'tools/list', timeoutMs) : undefined;
@@ -529,7 +533,7 @@ async function getJson(url: string, timeoutMs: number): Promise<Fetched> {
     if (read.truncated) return { status: r.status, unread: `over ${MAX_BODY / 1_048_576} MiB` };
     text = read.text;
   } catch (error) {
-    return { status: r.status, unread: `the body broke off (${reason(error, timeoutMs)})` };
+    return { status: r.status, unread: isTimeout(error) ? `the body didn't end in ${timeoutMs} ms` : `the body broke off (${reason(error, timeoutMs)})` };
   }
   try {
     const json: unknown = JSON.parse(text);
@@ -555,6 +559,7 @@ function unreadFix(fetches: Fetched[]): string {
     else if (f.skipped === TOO_LONG) fixes.add('Check the URL: one over 2,048 characters is usually a mistake.');
     else if (f.skipped) fixes.add('Name the metadata by its https URL.');
     else if (f.unread?.startsWith('over')) fixes.add(`Keep the document under ${MAX_BODY / 1_048_576} MiB: it's a few kilobytes of JSON.`);
+    else if (f.unread?.startsWith("the body didn't end")) fixes.add('Make sure the metadata is served in time (or rerun with a longer --timeout).');
     else if (f.fix) fixes.add(f.fix.replace(/^Serve it /, 'Serve the metadata '));
     else if (f.status === 0 || f.status === 401 || f.status === 403 || f.status === 429 || f.status >= 500 || f.unread) fixes.add('Run the check again from another network.');
   }
@@ -620,7 +625,8 @@ function kindOf(answer: ProbeAnswer): Kind {
 /** What to do about a request that neither asked for credentials nor was served, given how the other protocol's request was answered. */
 function fixFor(probe: Probe, answer: Got, other: { probe: Probe; kind: Kind }): string {
   if (answer.fix) return answer.fix.replace(/^Serve it /, 'Serve MCP ');
-  if (answer.status === 0 || (isOk(answer.status) && answer.error)) return `Make sure ${probe} is answered in time (or rerun with a longer --timeout): a client can't go on without an answer.`;
+  if (answer.status === 0 || answer.timedOut) return `Make sure ${probe} is answered in time (or rerun with a longer --timeout): a client can't go on without an answer.`;
+  if (isOk(answer.status) && answer.error) return `The answer to ${probe} broke off before it ended: make sure the server sends it whole, since a client can't read a cut-off answer.`;
   if (answer.status === 429) return `${probe} was rate-limited (HTTP 429): run the check again later.`;
   if (answer.status >= 500) return `Fix the server error on ${probe}: a client can't go on past it.`;
   if (answer.reply === 'none') return `Answer ${probe} with a JSON-RPC response${probe === 'server/discover' ? ' (a result, or "method not found" from a server that doesn\'t speak 2026-07-28)' : ''}.`;
@@ -638,7 +644,7 @@ function asSent(typed: string): string {
   try {
     const u = new URL(typed);
     u.hash = '';
-    return u.pathname === '/' && !u.search && !typed.replace(/#.*$/, '').endsWith('/') ? u.href.slice(0, -1) : u.href;
+    return u.href.endsWith('/') && u.pathname === '/' && !typed.replace(/#.*$/, '').endsWith('/') ? u.href.slice(0, -1) : u.href;
   } catch {
     return typed;
   }
@@ -721,8 +727,8 @@ export async function authCheck(typed: string, timeoutMs = 15_000): Promise<Auth
         'info',
         `${url} answered ${said} without credentials, none with 401, so a client isn't told to log in.`,
         [modernAnswer, legacyAnswer].find((a) => a.fix)?.fix?.replace(/^Serve it /, 'Serve MCP ') ??
-        (sent.some(([, a]) => a.status === 0)
-          ? 'Some requests got no answer: run the check again, with a longer --timeout or from another network.'
+        (sent.some(([, a]) => a.status === 0 || (isOk(a.status) && a.error))
+          ? 'Some requests got no answer, or one that broke off: run the check again, with a longer --timeout or from another network.'
           : sent.some(([, a]) => a.status === 403)
             ? 'A server that wants OAuth answers 401 with WWW-Authenticate, not 403.'
             : 'If the server needs a login, answer requests without credentials with 401 and WWW-Authenticate: Bearer resource_metadata="…".'),
@@ -796,8 +802,8 @@ export async function authCheck(typed: string, timeoutMs = 15_000): Promise<Auth
     } else if (head.skipped === TOO_LONG || (!head.skipped && unreadable([head]))) {
       say('auth/discovery',
         'info',
-        `The 401's WWW-Authenticate names ${clip(fromHeader, 200)}, which toolmenu couldn't read, so whether it serves the metadata wasn't checked. The well-known URI serves it, and discovery was checked from there.`,
-        unreadFix([head]),
+        `The 401's WWW-Authenticate names ${clip(fromHeader, 200)}, which toolmenu couldn't read, so whether it serves the metadata wasn't checked. The well-known URI serves it, and the rest was checked from there, but a client that has the header's URL uses only that: the official SDK client doesn't try the well-known URIs then.`,
+        head.status >= 500 ? `Fix the server error at ${clip(fromHeader, 200)}, or point resource_metadata at the URL that serves the metadata.` : unreadFix([head]),
         got);
     } else {
       say('auth/discovery',
@@ -952,9 +958,11 @@ export function authCheckText(checked: AuthCheck): string {
     ...(checked.serverMetadataUrl ? [`  server metadata      ${plain(checked.serverMetadataUrl)} · PKCE ${checked.pkce?.map(plain).join(', ') ?? 'not listed'} · registration ${checked.registration}`] : []),
     '',
     ...findingLines(checked.findings),
-    // Only when discovery was walked to the authorization server's metadata: an answer
-    // that stopped earlier (unread, unreached, nothing asked) checked nothing to tick.
-    checked.serverMetadataUrl && !checked.findings.some((f) => f.severity !== 'info') ? '✓ discovery works the way the spec says' : '',
+    // Only when discovery was walked to the authorization server's metadata, the way a
+    // client walks it: an answer that stopped earlier (unread, unreached, nothing asked)
+    // checked nothing to tick, and metadata found at a well-known URI while the header
+    // names another URL isn't where a client that has the header looks.
+    checked.serverMetadataUrl && !checked.findings.some((f) => f.severity !== 'info') && !(resourceMetadataOf(checked.wwwAuthenticate) && checked.foundBy !== 'header') ? '✓ discovery works the way the spec says' : '',
   ];
   return lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }
