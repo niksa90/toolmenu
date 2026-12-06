@@ -81,7 +81,7 @@ export const versionError: Rule = {
   since: '2026-07-28',
   summary: 'A request in an unsupported version gets -32022 with data.supported',
   run(ctx) {
-    const a = ctx.wireProbes?.version;
+    const a = ctx.wireProbes?.control?.result !== undefined ? ctx.wireProbes.version : undefined;
     if (!a || inconclusive(a)) return [];
     const http = ctx.transport === 'http';
     const wrong: string[] = [];
@@ -121,7 +121,7 @@ export const unknownMethod: Rule = {
   since: '2026-07-28',
   summary: 'An unknown method gets -32601 (HTTP 404)',
   run(ctx) {
-    const a = ctx.wireProbes?.method;
+    const a = ctx.wireProbes?.control?.result !== undefined ? ctx.wireProbes.method : undefined;
     if (!a || inconclusive(a)) return [];
     const http = ctx.transport === 'http';
     const codeRight = a.error?.code === -32601;

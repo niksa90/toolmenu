@@ -128,6 +128,12 @@ export function supportedIn(data: unknown, message: string): string[] | undefine
 
 /** What the version and method probes got. */
 export interface WireProbes {
+  /**
+   * The control: tools/list in the negotiated version, sent the same way, after the
+   * version probe. Without a result to it, the other answers say nothing about versions
+   * or methods (the raw request isn't served at all: a login, a gateway).
+   */
+  control?: RawAnswer;
   /** tools/list in version 1900-01-01. */
   version?: RawAnswer;
   /** An unknown method, in 2026-07-28. */
@@ -139,14 +145,18 @@ export interface WireProbes {
  * agree, so the answer is about the version, not a mismatch), and a method no
  * revision defines. Over stdio both go to one fresh process.
  */
-export async function wireProbes(target: Target, timeoutMs: number, which: { version: boolean; method: boolean }): Promise<WireProbes> {
+export async function wireProbes(target: Target, timeoutMs: number, which: { version: boolean; method: boolean }, negotiated: string = '2026-07-28'): Promise<WireProbes> {
+  const control = modernRequest('toolmenu-control-probe', 'tools/list', negotiated);
   const version = modernRequest('toolmenu-version-probe', 'tools/list', UNSUPPORTED_VERSION);
-  const method = modernRequest('toolmenu-method-probe', UNKNOWN_METHOD);
+  const method = modernRequest('toolmenu-method-probe', UNKNOWN_METHOD, negotiated);
+  // The version probe first: on stdio, the official SDK's serveStdio takes the first
+  // request's version for the whole process and serves later ones in any version.
   if (target.kind === 'http') {
-    return {
-      ...(which.version ? { version: await rawHttp(target, version, { protocolVersion: UNSUPPORTED_VERSION, timeoutMs }) } : {}),
-      ...(which.method ? { method: await rawHttp(target, method, { protocolVersion: '2026-07-28', timeoutMs }) } : {}),
-    };
+    const v = which.version ? await rawHttp(target, version, { protocolVersion: UNSUPPORTED_VERSION, timeoutMs }) : undefined;
+    const c = await rawHttp(target, control, { protocolVersion: negotiated, timeoutMs });
+    if (c.result === undefined) return { control: c };
+    const m = which.method ? await rawHttp(target, method, { protocolVersion: negotiated, timeoutMs }) : undefined;
+    return { control: c, ...(v ? { version: v } : {}), ...(m ? { method: m } : {}) };
   }
   let p: RawProcess;
   try {
@@ -155,8 +165,11 @@ export async function wireProbes(target: Target, timeoutMs: number, which: { ver
     return {};
   }
   try {
-    const [v, m] = await Promise.all([which.version ? p.request(version, timeoutMs) : undefined, which.method ? p.request(method, timeoutMs) : undefined]);
-    return { ...(v ? { version: v } : {}), ...(m ? { method: m } : {}) };
+    const v = which.version ? await p.request(version, timeoutMs) : undefined;
+    const c = await p.request(control, timeoutMs);
+    if (c.result === undefined) return { control: c };
+    const m = which.method ? await p.request(method, timeoutMs) : undefined;
+    return { control: c, ...(v ? { version: v } : {}), ...(m ? { method: m } : {}) };
   } finally {
     await p.close();
   }

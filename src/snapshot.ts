@@ -156,7 +156,7 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
   const timeoutMs = options.timeoutMs ?? 30_000;
   const legacy = negotiated && connection.era === 'modern' && (on('spec/era-coverage') || on('menu/era-variance')) ? await legacyEra(seeded(target, MAIN_SEED), timeoutMs) : undefined;
   const which = { version: on('spec/version-error'), method: on('spec/unknown-method') };
-  const wire = negotiated && connection.era === 'modern' && (which.version || which.method) ? await wireProbes(seeded(target, MAIN_SEED), timeoutMs, which) : undefined;
+  const wire = negotiated && connection.era === 'modern' && (which.version || which.method) ? await wireProbes(seeded(target, MAIN_SEED), timeoutMs, which, connection.protocolVersion) : undefined;
   const servedEras = erasOf(connection.protocolVersion, legacy);
   if (servedEras) menu.server.eras = servedEras;
 

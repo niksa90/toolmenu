@@ -151,6 +151,15 @@ test('eraDifferences: a root $schema is not a difference; a description is; one-
   assert.equal(erasOf('2026-07-28', { unknown: 'timeout' }), undefined);
 });
 
+test('version and method rules: nothing said when the control tools/list got no result', async () => {
+  const { versionError, unknownMethod } = await import('../dist/rules/era.js');
+  const ctx = (control) => ({ menu: { tools: [] }, pages: [], capabilities: {}, usedAuth: false, transport: 'stdio', protocolVersion: '2026-07-28', wireProbes: { control, version: { result: { tools: [] } }, method: { result: {} } } });
+  assert.deepEqual(versionError.run(ctx({ error: { code: -32002, message: 'Server is not initialized' } })), []);
+  assert.deepEqual(unknownMethod.run(ctx({ none: 'timeout' })), []);
+  assert.equal(versionError.run(ctx({ result: { tools: [] } })).length, 1, 'with the control answered, the same answers are findings');
+  assert.equal(unknownMethod.run(ctx({ result: { tools: [] } })).length, 1);
+});
+
 // --- snapshot, over stdio and HTTP --------------------------------------------------
 
 for (const transport of ['stdio', 'http']) {
