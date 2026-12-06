@@ -157,6 +157,13 @@ for (const transport of ['stdio', 'http']) {
     assert.deepEqual(menu.server.eras, ['2025-11-25', '2026-07-28']);
   });
 
+  if (transport === 'http') {
+    test('http: the 2025 probe does not make later connections in the run start on 2025', async () => {
+      const r = await overHttp('dual');
+      assert.equal(r.requests.filter((q) => q.method === 'initialize').length, 1, 'only the era probe sends initialize');
+    });
+  }
+
   test(`${transport}: menu/era-variance on a tool defined differently; quiet on a $schema-only difference and a one-era tool`, async () => {
     const r = await snapshotOf('differ');
     assert.equal(r.ours.length, 1);

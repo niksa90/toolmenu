@@ -268,7 +268,9 @@ export async function connect(target: Target, options: ConnectOptions = {}): Pro
   wire.tap(transport);
 
   const protocolVersion = client.getNegotiatedProtocolVersion();
-  if (target.kind === 'http' && eraOf(protocolVersion) === 'legacy') LEGACY_URLS.add(target.url);
+  // Only a negotiated 2025: a connection held to 2025 (snapshot's era probe) says nothing
+  // about what the server negotiates.
+  if (target.kind === 'http' && (!target.protocol || target.protocol === 'auto') && eraOf(protocolVersion) === 'legacy') LEGACY_URLS.add(target.url);
   // The SDK waits for server/discover as long as the connect timeout (60 s by default).
   const discoverWait =
     target.kind === 'stdio' && (!target.protocol || target.protocol === 'auto') && eraOf(protocolVersion) === 'legacy' && trace.sessionStartedAt !== undefined
