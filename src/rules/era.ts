@@ -103,7 +103,7 @@ export const versionError: Rule = {
     } else then = '';
     if (http && a.status !== 400) {
       wrong.push(`over HTTP the status was ${a.status}, not 400`);
-      if (!then) then = `The official TypeScript SDK client reads the JSON-RPC body whatever the status, but a client or proxy that goes by the status reads ${a.status! < 300 ? 'a success' : `HTTP ${a.status}`} where the spec says 400.`;
+      if (!then) then = `The transport says a server MUST answer an unsupported version with 400 and the version error. The official TypeScript SDK client reads the JSON-RPC body whatever the status, but a client or proxy that goes by the status takes HTTP ${a.status} for ${a.status! < 300 ? 'a success' : 'another failure'}.`;
     }
     if (!wrong.length) return [];
     return [
@@ -124,13 +124,16 @@ export const unknownMethod: Rule = {
     const a = ctx.wireProbes?.method;
     if (!a || inconclusive(a)) return [];
     const http = ctx.transport === 'http';
-    const wrong: string[] = [];
-    if (a.error?.code !== -32601) wrong.push(`it got ${said(a)}, not -32601 Method not found`);
-    if (http && a.status !== 404) wrong.push(`over HTTP the status was ${a.status}, not 404`);
-    if (!wrong.length) return [];
+    const codeRight = a.error?.code === -32601;
+    const statusRight = !http || a.status === 404;
+    if (codeRight && statusRight) return [];
+    const wrong = [...(codeRight ? [] : [`it got ${said(a)}, not -32601 Method not found`]), ...(statusRight ? [] : [`over HTTP the status was ${a.status}, not 404`])];
+    const then = codeRight
+      ? `The JSON-RPC error is right; the status isn't, and the transport says a server MUST answer an unknown method with 404 and -32601. A client that goes by the status first takes HTTP ${a.status} for something other than a missing method.`
+      : `A client that sends a method the server lacks (a newer revision's, or an extension's) can't tell that apart from ${a.result !== undefined ? 'a method that worked' : 'another failure'}, so it can't fall back.`;
     return [
       {
-        message: `A request for a method no revision defines (${UNKNOWN_METHOD}, in 2026-07-28) wasn't answered as the spec says: ${wrong.join('; ')}. A client that sends a method the server lacks (a newer revision's, or an extension's) can't tell that apart from ${a.result !== undefined ? 'a method that worked' : 'another failure'}, so it can't fall back.`,
+        message: `A request for a method no revision defines (${UNKNOWN_METHOD}, in 2026-07-28) wasn't answered as the spec says: ${wrong.join('; ')}. ${then}`,
         fix: `Answer methods the server doesn't implement with -32601 Method not found${http ? ' and HTTP 404' : ''}.`,
       },
     ];

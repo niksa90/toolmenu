@@ -93,18 +93,20 @@ export async function rawHttp(
     await response.body?.cancel().catch(() => {});
     return { ...base, none: 'redirect' };
   }
+  // An event stream can stay open after the answer: stop reading once it's there.
+  const type = kept['content-type'] ?? '';
   let text: string;
   try {
-    text = await cappedText(response, MAX_BODY);
+    text = await cappedText(response, MAX_BODY, /text\/event-stream/i.test(type) ? (sofar) => findAnswer(sofar, type, message.id) !== undefined : undefined);
   } catch {
     return { ...base, none: signal.aborted ? 'timeout' : 'body' };
   }
-  const answer = findAnswer(text, kept['content-type'] ?? '', message.id);
-  return answer ? { ...base, ...answer } : { ...base, none: 'body' };
+  const answer = findAnswer(text, type, message.id);
+  return answer ? { ...base, ...answer } : { ...base, none: signal.aborted ? 'timeout' : 'body' };
 }
 
-/** The body, at most `max` bytes of it (the rest isn't read). */
-async function cappedText(response: Response, max: number): Promise<string> {
+/** The body, at most `max` bytes of it (the rest isn't read), or up to where `enough` says so. */
+async function cappedText(response: Response, max: number, enough?: (sofar: string) => boolean): Promise<string> {
   if (!response.body) return '';
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -116,6 +118,7 @@ async function cappedText(response: Response, max: number): Promise<string> {
       chunks.push(value);
       size += value.byteLength;
       if (size >= max) break;
+      if (enough?.(Buffer.concat(chunks).toString('utf8'))) break;
     }
   } finally {
     await reader.cancel().catch(() => {});

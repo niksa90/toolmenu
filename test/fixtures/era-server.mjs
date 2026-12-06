@@ -11,6 +11,7 @@
 //   version-bare: -32022 without data.supported
 //   version-200: (HTTP) -32022 with data.supported, but HTTP 200
 //   unknown-200: an unknown method answered with a result (HTTP 200)
+//   unknown-status: (HTTP) an unknown method answered -32601, but with HTTP 200
 //   legacy: 2025 only; server/discover answered -32601 at once
 //   silent: 2025 only; server/discover never answered
 import { createInterface } from 'node:readline';
@@ -61,7 +62,7 @@ function handle(era, msg, state, header) {
     if (msg.method === 'server/discover') return result({ supportedVersions: [MODERN], capabilities: { tools: {} }, resultType: 'complete', ttlMs: 0, cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: 'era-fixture', version: '1.0.0' } } });
     if (msg.method === 'tools/list') return result({ tools: tools(era, 'modern'), resultType: 'complete', ttlMs: 0, cacheScope: 'private' });
     if (era === 'unknown-200') return result({});
-    return error(-32601, 'Method not found', undefined, 404);
+    return error(-32601, 'Method not found', undefined, era === 'unknown-status' ? 200 : 404);
   }
   if (msg.method === 'server/discover') return era === 'silent' ? undefined : error(-32601, 'Method not found', undefined, 404);
   if (msg.method === 'tools/list') return result({ tools: tools(era, 'legacy', ++state.lists) });

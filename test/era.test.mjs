@@ -89,6 +89,23 @@ test('rawHttp: a server that never answers is a timeout, not an error', async ()
   }
 });
 
+test('rawHttp: an event stream that stays open after the answer is read up to the answer, not to the timeout', async () => {
+  const r = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.write('event: message\ndata: {"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"Method not found"}}\n\n');
+  }).listen(0, '127.0.0.1');
+  await new Promise((ok) => r.once('listening', ok));
+  try {
+    const started = Date.now();
+    const a = await rawHttp({ kind: 'http', url: `http://127.0.0.1:${r.address().port}/mcp` }, { id: 1, method: 'x' }, { timeoutMs: 5000 });
+    assert.equal(a.error?.code, -32601);
+    assert.ok(Date.now() - started < 4000, 'did not wait for the timeout');
+  } finally {
+    r.closeAllConnections();
+    await new Promise((ok) => r.close(ok));
+  }
+});
+
 test('rawStdio: against raw-server, on its own process; a command that does not start is no answer', async () => {
   const a = await rawStdio({ kind: 'stdio', command: process.execPath, args: [join(FIXTURES, 'raw-server.mjs')], env: { FIXTURE: 'smells' } }, { id: 'x', method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, 5000);
   assert.equal(typeof a.result?.protocolVersion, 'string');
@@ -237,9 +254,19 @@ test('http: spec/version-error when the -32022 comes with HTTP 200; the header a
   assert.equal(r.ours.length, 1);
   assert.equal(r.ours[0].rule, 'spec/version-error');
   assert.match(r.ours[0].message, /over HTTP the status was 200, not 400/);
+  assert.match(r.ours[0].message, /MUST answer an unsupported version with 400/);
   assert.match(r.ours[0].fix, /with HTTP 400/);
   const probe = r.requests.find((q) => q.version === '1900-01-01');
   assert.equal(probe.header, '1900-01-01');
+});
+
+test('http: spec/unknown-method when -32601 comes with HTTP 200: the status is the finding, the code is right', async () => {
+  const r = await overHttp('unknown-status');
+  assert.equal(r.ours.length, 1);
+  assert.equal(r.ours[0].rule, 'spec/unknown-method');
+  assert.match(r.ours[0].message, /wasn't answered as the spec says: over HTTP the status was 200, not 404\. The JSON-RPC error is right; the status isn't/);
+  assert.match(r.ours[0].message, /MUST answer an unknown method with 404 and -32601/);
+  assert.doesNotMatch(r.ours[0].message, /can't tell that apart/);
 });
 
 test('http: rules off: no probe for them', async () => {
