@@ -42,6 +42,7 @@ test('findAnswer: a JSON body, a batch, an event stream; only the response with 
   assert.deepEqual(findAnswer(sse, 'text/event-stream', 'p'), { result: { ok: true } });
   assert.equal(findAnswer('{"jsonrpc":"2.0","id":2,"result":{}}', 'application/json', 1), undefined, 'another id');
   assert.deepEqual(findAnswer('{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Unsupported"}}', 'application/json', 1), { error: { code: -32600, message: 'Unsupported' } }, 'an error with a null id answers a request whose id the server could not read');
+  assert.deepEqual(findAnswer('{"jsonrpc":"2.0","error":{"code":-32600,"message":"Unsupported"}}', 'application/json', 1), { error: { code: -32600, message: 'Unsupported' } }, 'an error with no id at all, as subtensor.com sends');
   assert.equal(findAnswer('{"jsonrpc":"2.0","id":null,"result":{}}', 'application/json', 1), undefined, 'a result is never for a null id');
   assert.equal(findAnswer('<html>', 'text/html', 1), undefined);
   assert.equal(findAnswer('{"jsonrpc":"2.0","id":1,"method":"x"}', 'application/json', 1), undefined, 'a request with that id is not an answer');

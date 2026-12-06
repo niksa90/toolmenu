@@ -156,8 +156,9 @@ function pick(candidates: unknown[], id: string | number): Pick<RawAnswer, 'resu
   const answer = (m: Record<string, unknown>) =>
     'error' in m && typeof m.error === 'object' && m.error !== null ? { error: m.error as RawError } : 'result' in m ? { result: m.result } : undefined;
   for (const m of messages) if (m.id === id && answer(m)) return answer(m);
-  // An error with a null id: JSON-RPC's answer to a request whose id the server couldn't read.
-  for (const m of messages) if (m.id === null && 'error' in m && answer(m)) return answer(m);
+  // An error with a null id (JSON-RPC's answer to a request whose id the server couldn't
+  // read), or with none at all, which some servers send for the same thing.
+  for (const m of messages) if ((m.id === null || !('id' in m)) && 'error' in m && answer(m)) return answer(m);
   return undefined;
 }
 
