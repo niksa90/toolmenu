@@ -1,0 +1,267 @@
+// Which clients can reach the server (plan 0.31, phase 1): the raw request helper, the
+// era probe (spec/era-coverage, menu/era-variance, server.eras), version and method
+// errors (spec/version-error, spec/unknown-method), and a silent server/discover
+// (spec/discover-silent), on test/fixtures/era-server.mjs over stdio and HTTP.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { findAnswer, modernRequest, rawHttp, rawStdio } from '../dist/raw.js';
+import { eraDifferences, erasOf, refusal, supportedIn, unstable } from '../dist/era.js';
+import { start as startRaw } from './fixtures/raw-http-server.mjs';
+import { start as startEra } from './fixtures/era-server.mjs';
+import { FIXTURES, run, tempDir, tool } from './helpers.mjs';
+
+const ERA = join(FIXTURES, 'era-server.mjs');
+const stdio = (era) => ['--env', `ERA=${era}`, '--', process.execPath, ERA];
+const RULES = ['spec/era-coverage', 'menu/era-variance', 'spec/version-error', 'spec/unknown-method', 'spec/discover-silent'];
+
+async function snap(args, opts) {
+  const r = await run(['snapshot', '--json', '--timeout', '5000', ...args], opts);
+  const out = JSON.parse(r.stdout);
+  return { ...r, out, ours: out.findings.filter((f) => RULES.includes(f.rule)) };
+}
+
+async function overHttp(era, extra = [], opts) {
+  const s = await startEra({ era });
+  try {
+    const r = await snap([...extra, s.url], opts);
+    return { ...r, requests: s.requests };
+  } finally {
+    await s.close();
+  }
+}
+
+// --- the raw helper -----------------------------------------------------------------
+
+test('findAnswer: a JSON body, a batch, an event stream; only the response with that id', () => {
+  assert.deepEqual(findAnswer('{"jsonrpc":"2.0","id":1,"result":{"a":1}}', 'application/json', 1), { result: { a: 1 } });
+  assert.deepEqual(findAnswer('[{"jsonrpc":"2.0","id":2,"result":{}},{"jsonrpc":"2.0","id":1,"error":{"code":-32601}}]', 'application/json', 1), { error: { code: -32601 } });
+  const sse = 'event: message\ndata: {"jsonrpc":"2.0","method":"notifications/message","params":{}}\n\nevent: message\ndata: {"jsonrpc":"2.0","id":"p","result":{"ok":true}}\n\n';
+  assert.deepEqual(findAnswer(sse, 'text/event-stream', 'p'), { result: { ok: true } });
+  assert.equal(findAnswer('{"jsonrpc":"2.0","id":2,"result":{}}', 'application/json', 1), undefined, 'another id');
+  assert.equal(findAnswer('<html>', 'text/html', 1), undefined);
+  assert.equal(findAnswer('{"jsonrpc":"2.0","id":1,"method":"x"}', 'application/json', 1), undefined, 'a request with that id is not an answer');
+});
+
+test('modernRequest: the version, client and capabilities in _meta', () => {
+  const r = modernRequest(7, 'tools/list', '1900-01-01');
+  assert.equal(r.params._meta['io.modelcontextprotocol/protocolVersion'], '1900-01-01');
+  assert.equal(r.params._meta['io.modelcontextprotocol/clientInfo'].name, 'toolmenu');
+  assert.deepEqual(r.params._meta['io.modelcontextprotocol/clientCapabilities'], {});
+});
+
+test('rawHttp: against raw-http-server, --header values sent, the answer read, no redirect followed', async () => {
+  const s = await startRaw({ requireAuth: true });
+  try {
+    const target = { kind: 'http', url: s.url };
+    const init = { id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } } };
+    const refused = await rawHttp(target, init, { timeoutMs: 5000 });
+    assert.equal(refused.status, 401);
+    assert.equal(refused.none, 'body', 'a 401 body with no JSON-RPC answer');
+    const answered = await rawHttp({ ...target, headers: { Authorization: 'Bearer anything' } }, init, { timeoutMs: 5000 });
+    assert.equal(answered.status, 200);
+    assert.equal(answered.result.protocolVersion, '2025-11-25');
+  } finally {
+    await s.close();
+  }
+  const r = createServer((req, res) => res.writeHead(307, { location: 'http://127.0.0.1:9/elsewhere' }).end()).listen(0, '127.0.0.1');
+  await new Promise((ok) => r.once('listening', ok));
+  try {
+    const a = await rawHttp({ kind: 'http', url: `http://127.0.0.1:${r.address().port}/mcp`, headers: { Authorization: 'Bearer secret' } }, { id: 1, method: 'ping' }, { timeoutMs: 5000 });
+    assert.equal(a.status, 307);
+    assert.equal(a.none, 'redirect');
+  } finally {
+    await new Promise((ok) => r.close(ok));
+  }
+});
+
+test('rawHttp: a server that never answers is a timeout, not an error', async () => {
+  const r = createServer(() => {}).listen(0, '127.0.0.1');
+  await new Promise((ok) => r.once('listening', ok));
+  try {
+    const a = await rawHttp({ kind: 'http', url: `http://127.0.0.1:${r.address().port}/mcp` }, { id: 1, method: 'ping' }, { timeoutMs: 300 });
+    assert.equal(a.none, 'timeout');
+  } finally {
+    r.closeAllConnections();
+    await new Promise((ok) => r.close(ok));
+  }
+});
+
+test('rawStdio: against raw-server, on its own process; a command that does not start is no answer', async () => {
+  const a = await rawStdio({ kind: 'stdio', command: process.execPath, args: [join(FIXTURES, 'raw-server.mjs')], env: { FIXTURE: 'smells' } }, { id: 'x', method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '1' } } }, 5000);
+  assert.equal(typeof a.result?.protocolVersion, 'string');
+  const unknown = await rawStdio({ kind: 'stdio', command: process.execPath, args: [join(FIXTURES, 'raw-server.mjs')] }, { id: 2, method: 'toolmenu/probe-unknown' }, 5000);
+  assert.equal(unknown.error?.code, -32601);
+  const none = await rawStdio({ kind: 'stdio', command: join(tempDir(), 'no-such-server'), args: [] }, { id: 1, method: 'ping' }, 2000);
+  assert.ok(none.none, 'no answer');
+});
+
+// --- the era helpers ----------------------------------------------------------------
+
+test('refusal: a JSON-RPC error to initialize, or an HTTP 400; access and load are not refusals', () => {
+  const protocolError = Object.assign(new Error('Unsupported'), { code: -32022, data: { supported: ['2026-07-28'] } });
+  assert.deepEqual(refusal(Object.assign(new Error('wrapped'), { cause: protocolError })), { code: -32022, message: 'Unsupported', supported: ['2026-07-28'] });
+  class SdkHttpError extends Error {}
+  const http = (status, text) => Object.assign(new SdkHttpError('http'), { code: 'CLIENT_HTTP_NOT_IMPLEMENTED', data: { status, text } });
+  assert.deepEqual(refusal(http(400, '{"jsonrpc":"2.0","id":0,"error":{"code":-32022,"message":"no","data":{"supported":["2026-07-28"]}}}')), { code: -32022, message: 'no', supported: ['2026-07-28'], status: 400 });
+  assert.deepEqual(refusal(http(400, 'Bad Request')), { status: 400, message: 'Bad Request' });
+  assert.equal(refusal(http(401, '')), undefined);
+  assert.equal(refusal(http(503, '')), undefined);
+  assert.equal(refusal(new Error('Request timed out')), undefined);
+});
+
+test('supportedIn: data.supported, else the dates the message names', () => {
+  assert.deepEqual(supportedIn({ supported: ['2026-07-28'] }, ''), ['2026-07-28']);
+  assert.deepEqual(supportedIn(undefined, 'Supported versions: 2026-07-28, 2027-03-30'), ['2026-07-28', '2027-03-30']);
+  assert.equal(supportedIn({ supported: [] }, 'No.'), undefined);
+});
+
+test('eraDifferences: a root $schema is not a difference; a description is; one-era tools are listed apart', () => {
+  const a = tool('a');
+  const withDialect = { ...a, inputSchema: { $schema: 'https://json-schema.org/draft/2020-12/schema', ...a.inputSchema } };
+  const b = tool('b');
+  const b2 = { ...b, description: 'Something else.' };
+  const d = eraDifferences([withDialect, b, tool('only_modern')], [a, b2, tool('only_legacy')]);
+  assert.deepEqual(d.differ, [{ tool: 'b', fields: ['description'] }]);
+  assert.deepEqual(d.onlyModern, ['only_modern']);
+  assert.deepEqual(d.onlyLegacy, ['only_legacy']);
+  assert.equal(unstable([a], [withDialect]), false);
+  assert.equal(unstable([b], [b2]), true);
+  assert.deepEqual(erasOf('2026-07-28', { version: '2025-11-25', tools: [] }), ['2025-11-25', '2026-07-28']);
+  assert.deepEqual(erasOf('2026-07-28', { refused: { message: 'no' } }), ['2026-07-28']);
+  assert.equal(erasOf('2026-07-28', { unknown: 'timeout' }), undefined);
+});
+
+// --- snapshot, over stdio and HTTP --------------------------------------------------
+
+for (const transport of ['stdio', 'http']) {
+  const snapshotOf = (era, extra = []) => (transport === 'stdio' ? snap([...extra, ...stdio(era)]) : overHttp(era, extra));
+
+  test(`${transport}: a dual-era server with one menu: no finding, both eras in the menu file, the report line`, async () => {
+    const dir = tempDir();
+    const r = transport === 'stdio'
+      ? await run(['snapshot', '--timeout', '5000', '--out', join(dir, 'menu.json'), ...stdio('dual')])
+      : await (async () => {
+          const s = await startEra({ era: 'dual' });
+          try {
+            return await run(['snapshot', '--timeout', '5000', '--out', join(dir, 'menu.json'), s.url]);
+          } finally {
+            await s.close();
+          }
+        })();
+    assert.match(r.stdout, /reachable by: 2025 and 2026 clients\n/);
+    for (const rule of RULES) assert.doesNotMatch(r.stdout, new RegExp(rule));
+    const menu = JSON.parse(readFileSync(join(dir, 'menu.json'), 'utf8'));
+    assert.deepEqual(menu.server.eras, ['2025-11-25', '2026-07-28']);
+  });
+
+  test(`${transport}: menu/era-variance on a tool defined differently; quiet on a $schema-only difference and a one-era tool`, async () => {
+    const r = await snapshotOf('differ');
+    assert.equal(r.ours.length, 1);
+    const [f] = r.ours;
+    assert.equal(f.rule, 'menu/era-variance');
+    assert.equal(f.severity, 'warn');
+    assert.equal(f.tool, 'get_note');
+    assert.match(f.message, /listed on both protocols but defined differently/);
+    assert.deepEqual(f.detail, ['get_note: description differs']);
+    assert.match(f.fix, /Build each tool once/);
+    assert.match(r.out.reach, /only on 2026: trigger_event/);
+  });
+
+  test(`${transport}: menu/era-variance stays quiet when the 2025 menu doesn't hold still`, async () => {
+    const r = await snapshotOf('unstable');
+    assert.deepEqual(r.ours, []);
+  });
+
+  test(`${transport}: spec/era-coverage on a modern-only server, with and without the versions named`, async () => {
+    const named = await snapshotOf('modern-only');
+    assert.equal(named.ours.length, 1);
+    assert.equal(named.ours[0].rule, 'spec/era-coverage');
+    assert.equal(named.ours[0].severity, 'warn');
+    assert.match(named.ours[0].message, /refused the 2025 handshake: initialize in protocol 2025-11-25 got “Unsupported protocol version: 2025-11-25” \(-32022/);
+    assert.match(named.ours[0].message, /The error names 2026-07-28/);
+    assert.match(named.ours[0].fix, /Serve initialize as well as server\/discover/);
+    assert.deepEqual(named.out.server.eras, ['2026-07-28']);
+    assert.match(named.out.reach, /2026 clients only/);
+    const bare = await snapshotOf('modern-only-bare');
+    assert.match(bare.ours[0].message, /SHOULD do \(-32022 with data\.supported\)/);
+    assert.match(bare.ours[0].fix, /data: \{ supported: \["2026-07-28"\] \}/);
+  });
+
+  test(`${transport}: spec/version-error on -32602, and on -32022 without data.supported`, async () => {
+    const wrongCode = await snapshotOf('version-32602');
+    assert.equal(wrongCode.ours.length, 1);
+    assert.equal(wrongCode.ours[0].rule, 'spec/version-error');
+    assert.equal(wrongCode.ours[0].severity, 'error');
+    assert.match(wrongCode.ours[0].message, /got error -32602 \(“Invalid params: protocol version”\), not -32022 UnsupportedProtocolVersion/);
+    assert.match(wrongCode.ours[0].message, /falls back to initialize/);
+    assert.match(wrongCode.ours[0].fix, /-32022 UnsupportedProtocolVersion and data: \{ supported: \["2026-07-28"\], requested \}/);
+    const bare = await snapshotOf('version-bare');
+    assert.equal(bare.ours[0].rule, 'spec/version-error');
+    assert.match(bare.ours[0].message, /its -32022 has no data\.supported list/);
+  });
+
+  test(`${transport}: spec/unknown-method when an unknown method gets a result`, async () => {
+    const r = await snapshotOf('unknown-200');
+    assert.equal(r.ours.length, 1);
+    assert.equal(r.ours[0].rule, 'spec/unknown-method');
+    assert.equal(r.ours[0].severity, 'error');
+    assert.match(r.ours[0].message, /toolmenu\/probe-unknown, in 2026-07-28\) wasn't answered as the spec says: it got a result/);
+    if (transport === 'http') assert.match(r.ours[0].message, /over HTTP the status was 200, not 404/);
+    assert.match(r.ours[0].fix, /-32601 Method not found/);
+  });
+
+  test(`${transport}: --protocol pinned: no era, version or method probe, and no reach line`, async () => {
+    const r = await snapshotOf('version-32602', ['--protocol', 'modern']);
+    assert.deepEqual(r.ours, []);
+    assert.equal(r.out.reach, undefined);
+    assert.equal(r.out.server.eras, undefined);
+    if (transport === 'http') {
+      assert.ok(!r.requests.some((q) => q.method === 'initialize'), 'no 2025 handshake');
+      assert.ok(!r.requests.some((q) => q.version === '1900-01-01' || q.method === 'toolmenu/probe-unknown'), 'no protocol probe');
+    }
+  });
+}
+
+test('http: spec/version-error when the -32022 comes with HTTP 200; the header and _meta agree', async () => {
+  const r = await overHttp('version-200');
+  assert.equal(r.ours.length, 1);
+  assert.equal(r.ours[0].rule, 'spec/version-error');
+  assert.match(r.ours[0].message, /over HTTP the status was 200, not 400/);
+  assert.match(r.ours[0].fix, /with HTTP 400/);
+  const probe = r.requests.find((q) => q.version === '1900-01-01');
+  assert.equal(probe.header, '1900-01-01');
+});
+
+test('http: rules off: no probe for them', async () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'toolmenu.config.json'), JSON.stringify({ rules: { 'spec/era-coverage': 'off', 'menu/era-variance': 'off', 'spec/version-error': 'off' } }));
+  const r = await overHttp('dual', [], { cwd: dir });
+  assert.ok(!r.requests.some((q) => q.method === 'initialize'), 'no 2025 handshake with both era rules off');
+  assert.ok(!r.requests.some((q) => q.version === '1900-01-01'), 'no version probe with its rule off');
+  assert.ok(r.requests.some((q) => q.method === 'toolmenu/probe-unknown'), 'the method probe still runs');
+});
+
+test('stdio: spec/discover-silent on a 2025 server that never answers server/discover; quiet on one that refuses it', async () => {
+  const silent = await snap(['--timeout', '3000', ...stdio('silent')]);
+  assert.equal(silent.ours.length, 1);
+  const [f] = silent.ours;
+  assert.equal(f.rule, 'spec/discover-silent');
+  assert.equal(f.severity, 'warn');
+  assert.match(f.message, /server\/discover went unanswered: toolmenu waited 3 s \(its --timeout\)/);
+  assert.match(f.message, /60 s unless set/);
+  assert.match(f.fix, /-32601 Method not found/);
+  const refusing = await snap(['--timeout', '3000', ...stdio('legacy')]);
+  assert.deepEqual(refusing.ours, []);
+  assert.equal(refusing.out.reach, undefined, 'no era probe on a 2025 server');
+});
+
+test('the official SDK server (dual-era by default): none of these findings', async () => {
+  const r = await snap(['--', process.execPath, join(FIXTURES, 'sdk-server.mjs')]);
+  assert.deepEqual(r.ours, []);
+  assert.deepEqual(r.out.server.eras, ['2025-11-25', '2026-07-28']);
+  const legacyOnly = await snap(['--env', 'LEGACY=1', '--', process.execPath, join(FIXTURES, 'sdk-server.mjs')]);
+  assert.deepEqual(legacyOnly.ours, []);
+});

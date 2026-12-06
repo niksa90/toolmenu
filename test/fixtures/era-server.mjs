@@ -69,8 +69,10 @@ function handle(era, msg, state, header) {
   return error(-32601, 'Method not found', undefined, 404);
 }
 
+// requests: each POST's method, the version its _meta names, and its MCP-Protocol-Version header.
 export async function start({ era = 'dual' } = {}) {
   const state = { lists: 0 };
+  const requests = [];
   const server = createServer(async (req, res) => {
     if (req.method !== 'POST') return void res.writeHead(405).end();
     const chunks = [];
@@ -81,12 +83,13 @@ export async function start({ era = 'dual' } = {}) {
     } catch {
       return void res.writeHead(400).end();
     }
+    requests.push({ method: msg.method, version: msg.params?._meta?.[META] ?? msg.params?.protocolVersion, header: req.headers['mcp-protocol-version']?.toString() });
     const answer = handle(era, msg, state, req.headers['mcp-protocol-version']?.toString());
     if (!answer) return void res.writeHead(202).end();
     res.writeHead(answer.status, { 'content-type': 'application/json' }).end(JSON.stringify(answer.body));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  return { url: `http://127.0.0.1:${server.address().port}/mcp`, close: () => new Promise((r) => server.close(r)) };
+  return { url: `http://127.0.0.1:${server.address().port}/mcp`, requests, close: () => new Promise((r) => server.close(r)) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

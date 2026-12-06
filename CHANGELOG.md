@@ -2,6 +2,22 @@
 
 ## 0.31.0
 
+### New
+
+- **`snapshot` says which clients can reach a 2026-07-28 server.** It connects once more
+  as a 2025 client: `spec/era-coverage` (warn) when `initialize` is refused, so every
+  client that starts with it fails, and when the refusal doesn't name the supported
+  versions; `menu/era-variance` (warn) when a tool both protocols list is defined
+  differently on each. The report says "reachable by: 2025 and 2026 clients" with the
+  tools only one lists, and the menu file records `server.eras`. Then `tools/list` in
+  version `1900-01-01` and an unknown method: `spec/version-error` (error) unless it's
+  `-32022` with `data.supported` (HTTP 400), `spec/unknown-method` (error) unless it's
+  `-32601` (HTTP 404). On a 2025 stdio server, `spec/discover-silent` (warn) when
+  `server/discover` is never answered, which makes a dual-era client wait out its probe
+  timeout before every start. One more connection or process for the era probe, one more
+  stdio process for the version and method probes; `--protocol` turns them off.
+  [docs/snapshot.md](docs/snapshot.md#which-clients-can-reach-the-server).
+
 ### Changes
 
 - **`auth check --json`: `status` and `wwwAuthenticate` are the 401 discovery was walked
