@@ -5,7 +5,7 @@
 # week's); findings that appeared or went away. Each week's dir holds http/ (build-http.py),
 # when stdio servers were rechecked stdio/ (build-results.py), vendors/ (build-vendors.py: the
 # servers vendors publish, at their latest release) and docker/ (Docker's MCP catalog).
-import atexit, gzip, hashlib, json, os, runpy, shutil, subprocess, sys, tempfile, collections
+import atexit, gzip, hashlib, json, os, re, runpy, shutil, subprocess, sys, tempfile, collections
 
 PREV, CUR = sys.argv[1], sys.argv[2]
 CLI = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), '..', '..', 'dist', 'cli.js')
@@ -30,6 +30,24 @@ def findings(d):
             f = json.loads(line)
             if f['severity'] != 'info' and f['kind'] not in ('run', 'registry'):
                 out[f['url']].add((f['rule'], f['severity']))
+    return out
+
+
+def refiled(path, key):
+    """Findings kept this week as the run's or the registry's (build-http.py,
+    build-vendors.py), by server and (rule, severity): a finding that leaves the list
+    because it's filed differently didn't go away, and isn't a fix."""
+    out = collections.defaultdict(dict)
+    if os.path.exists(path):
+        for line in open(path):
+            if not line.strip():
+                continue
+            f = json.loads(line)
+            k = key(f)
+            if f['severity'] == 'info' or f['kind'] not in ('run', 'registry') or k is None:
+                continue
+            why = next((w for w in ('transient', 'needs_access', 'needs_service') if f.get(w)), None)
+            out[k][(f['rule'], f['severity'])] = "the registry's" if f['kind'] == 'registry' else "the run's" + (f' ({why})' if why else '')
     return out
 
 
@@ -154,7 +172,13 @@ gone_f = {u: v for u, v in gone_f.items() if v}
 if new_f or gone_f:
     lines += ['### Findings (warn and error, run notes aside)', '']
     lines += [f'- new on {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in sorted(v)) for u, v in sorted(new_f.items())]
-    lines += [f'- gone from {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in sorted(v)) for u, v in sorted(gone_f.items())]
+    moved = refiled(os.path.join(CUR, 'http', 'findings.jsonl'), lambda f: f.get('url'))
+    for u, v in sorted(gone_f.items()):
+        gone = sorted(x for x in v if x not in moved.get(u, {}))
+        if gone:
+            lines.append(f'- gone from {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in gone))
+        for label in sorted({moved[u][x] for x in v if x in moved.get(u, {})}):
+            lines.append(f'- now filed as {label} on {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in sorted(x for x in v if moved.get(u, {}).get(x) == label)))
     lines.append('')
 
 
@@ -259,6 +283,21 @@ def menu_tools(path):
         return None
 
 
+def version_key(spec):
+    """pkg@1.2.3-beta.4 or pkg==1.2.3 to a sortable key; None when there's no version
+    (an image digest). A pre-release sorts below its release."""
+    m = re.search(r'(?:@|==)v?(\d+(?:\.\d+)*)(?:[-.]?((?:alpha|beta|rc|pre|a|b|dev)[\w.]*))?$', spec.split('@sha256:')[0])
+    if not m:
+        return None
+    pre = m.group(2)
+    return (tuple(int(x) for x in m.group(1).split('.')), 0 if pre else 1, tuple(int(x) for x in re.split(r'[.-]', pre or '') if x.isdigit()))
+
+
+def went_down(old, new):
+    a, b = version_key(old), version_key(new)
+    return a is not None and b is not None and b < a
+
+
 def own_servers(kind, title):
     """vendors/ or docker/: the same servers every week, matched by id whatever the version."""
     pa, pb = vendor_rows(PREV, kind), vendor_rows(CUR, kind)
@@ -276,7 +315,9 @@ def own_servers(kind, title):
             changed.append((i, old, new))
     lines.extend([f'### {title}', '', f'{len(pb)} this week and {len(pa)} last week, {len(both)} in both: {len(bumped)} new releases, {len(changed)} menus changed, {len(started)} started that didn\'t, {len(stopped)} stopped.', ''])
     for i in sorted(bumped):
-        lines.append(f'- new release: `{pa[i]["server"]}` → `{pb[i]["server"]}`')
+        down = went_down(pa[i]['server'], pb[i]['server'])
+        lines.append(f'- new release: `{pa[i]["server"]}` → `{pb[i]["server"]}`'
+                     + (' (the version went down: the latest release moved to another line, so a change below is between lines, not one release)' if down else ''))
     for i in sorted(started):
         lines.append(f'- now starts: `{pb[i]["server"]}` ({pb[i]["tools"]} tools)')
     for i in sorted(stopped):
@@ -293,9 +334,14 @@ def own_servers(kind, title):
         except Exception:
             pass
         lines.append(f'- menu changed: `{pb[i]["server"]}`: {what} ({pa[i]["tools"]} → {pb[i]["tools"]} tools){verdict}')
+    ids = {r['server']: i for i, r in pb.items()}
+    moved = refiled(os.path.join(CUR, kind, 'findings.jsonl'), lambda f: ids.get(f.get('server')))
     for i in sorted(both):
         new_v, gone_v = fb_.get(i, set()) - fa_.get(i, set()), fa_.get(i, set()) - fb_.get(i, set())
-        if gone_v: lines.append(f'- fixed in `{pb[i]["server"]}`: ' + ', '.join(f'`{r}`' for r, _ in sorted(gone_v)))
+        fixed_v = sorted(x for x in gone_v if x not in moved.get(i, {}))
+        if fixed_v: lines.append(f'- fixed in `{pb[i]["server"]}`: ' + ', '.join(f'`{r}`' for r, _ in fixed_v))
+        for label in sorted({moved[i][x] for x in gone_v if x in moved.get(i, {})}):
+            lines.append(f'- now filed as {label} in `{pb[i]["server"]}`: ' + ', '.join(f'`{r}`' for r, _ in sorted(x for x in gone_v if moved.get(i, {}).get(x) == label)))
         if new_v: lines.append(f'- new in `{pb[i]["server"]}`: ' + ', '.join(f'`{r}` ({sev})' for r, sev in sorted(new_v)))
     lines.append('')
     return pb, changed

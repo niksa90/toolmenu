@@ -4,6 +4,22 @@
 
 ### Bench
 
+- **stdio packages start with the registry's arguments.** Many of the most-installed
+  packages are CLIs that serve MCP behind a subcommand the registry gives (`snyk mcp -t
+  stdio`, `gk mcp`); started bare they printed their help, and 348 of 2026-12-06's 1,000
+  picks listed no tools. 213 of the 372 that listed none get arguments now, and
+  `stdio-versions.tsv` records the arguments, so a package tried without them is tried
+  again.
+- **A wrong registry URL means the server lives below it.** On 2026-12-06, 11 of the 12
+  servers filed as wrong registry entries were listed at `…/mcp` with metadata naming the
+  site root: the server's own loose metadata, which an auth layer answering 401 on every
+  path lets pass at the root. Only a metadata URL below the listed one is the registry's
+  now; `bench/scripts/refile-registry.py` applies the rule to an earlier week.
+- **`CHANGES.md` doesn't call a refiled finding gone or fixed.** A finding now kept as the
+  run's or the registry's reads "now filed as …"; on 2026-12-06 that was 20 lines that
+  said "gone" or "fixed". A release whose version went down (`@azure/mcp` 4.0.0-beta.11 →
+  3.0.1) is marked as a move between release lines.
+- `temporarily_busy` and `service_unavailable` count as transient, as their spaced forms did.
 - **The weekly stdio pick favours packages people use.** Candidates are ranked by last
   week's npm downloads (`bench/scripts/npm-downloads.py`, cached in
   `bench/results/weekly/npm-downloads.tsv`), with at most 2 per publisher (the GitHub
