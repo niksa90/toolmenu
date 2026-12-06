@@ -67,8 +67,9 @@ meets it too. After the main connection has closed:
   The menu file records the versions that answered in `server.eras`, e.g.
   `["2025-11-25", "2026-07-28"]`. A tool only one protocol lists is no finding: it's
   usually a feature only that protocol has. Only an error answer to `initialize` counts
-  as refused; a process that doesn't start, a timeout, a 401, 403, 429 or 5xx leaves it
-  unknown, said in the report line.
+  as refused; a process that doesn't start, a timeout, a 401, 403, 407, 408, 429 or 5xx
+  leaves it unknown, said in the report line, unless the body is a `-32022` or lists the
+  supported versions.
 - **A version and a method the server doesn't know.** `tools/list` in version
   `1900-01-01` (over HTTP the `MCP-Protocol-Version` header says the same) and a request
   for `toolmenu/probe-unknown`. Over HTTP these are two requests; over stdio they go to

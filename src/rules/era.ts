@@ -12,9 +12,6 @@ import { clip, count, names, type Rule } from './rule.js';
 /** What the official TypeScript SDK client (2.4) does by default: versionNegotiation is 'legacy'. */
 const SDK_DEFAULT = 'the official TypeScript SDK client (2.4) connects with initialize unless it is set to try 2026-07-28 first (versionNegotiation defaults to legacy)';
 
-/** What a client meets when a request goes unanswered. */
-const UNANSWERED = 'JSON-RPC says a server MUST answer every request: a client gets nothing back and waits out its own timeout.';
-
 export const eraCoverage: Rule = {
   id: 'spec/era-coverage',
   severity: 'warn',
@@ -69,30 +66,20 @@ export const eraVariance: Rule = {
 };
 
 /**
- * An answer that says nothing about the server's version or method handling: a refusal
- * for access or load, or no answer over HTTP (the network's as often as the server's).
- * Over stdio, with the control answered on the same process, no answer is the server's.
+ * An answer that says nothing about the server's version or method handling: no answer
+ * (over stdio as over HTTP: a fresh process may still be starting, and an answer with no
+ * id may have been lost), or a refusal for access or load.
  */
-function inconclusive(a: RawAnswer | undefined, transport: string | undefined, probes?: { timeoutMs?: number; connectMs?: number }): boolean {
+function inconclusive(a: RawAnswer | undefined): boolean {
   if (!a) return true;
-  // Silence counts only when the main process started and answered in under half the
-  // timeout: a fresh process is then unlikely to have been still starting.
-  if (transport === 'stdio' && a.none === 'timeout') return !(probes?.timeoutMs && probes.connectMs !== undefined && probes.connectMs < probes.timeoutMs / 2);
   if (a.status !== undefined && [401, 403, 407, 408, 429, 502, 503, 504].includes(a.status)) return true;
   return a.none !== undefined && !(a.status !== undefined && a.status !== 200 && a.none === 'body');
-}
-
-/** How long a stdio probe went unanswered, and why the server, not the start, is the cause. */
-function waited(p: { timeoutMs?: number; connectMs?: number } | undefined): string {
-  const s = (ms: number) => `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
-  return `toolmenu waited its --timeout${p?.timeoutMs ? `, ${s(p.timeoutMs)}` : ''}, where the main process started and answered in ${p?.connectMs !== undefined ? s(p.connectMs) : 'less'}; a tools/list sent after it on the same process was answered`;
 }
 
 function said(a: RawAnswer): string {
   if (a.error) return `error ${typeof a.error.code === 'number' ? a.error.code : JSON.stringify(a.error.code)}${typeof a.error.message === 'string' && a.error.message ? ` (“${clip(a.error.message, 120)}”)` : ''}`;
   if (a.result !== undefined) return 'a result, as if nothing were wrong';
   if (a.status !== undefined) return `HTTP ${a.status} with no JSON-RPC answer in its body${a.headers?.['content-type'] ? ` (${clip(a.headers['content-type'], 40)})` : ''}`;
-  if (a.none === 'timeout') return 'no answer';
   return 'no JSON-RPC answer';
 }
 
@@ -103,17 +90,14 @@ export const versionError: Rule = {
   summary: 'A request in an unsupported version gets -32022 with data.supported',
   run(ctx) {
     const a = ctx.wireProbes?.control?.result !== undefined ? ctx.wireProbes.version : undefined;
-    if (!a || inconclusive(a, ctx.transport, ctx.wireProbes)) return [];
+    if (!a || inconclusive(a)) return [];
     const http = ctx.transport === 'http';
     const wrong: string[] = [];
     let then: string;
     const code = a.error?.code;
     const supported = (a.error?.data as { supported?: unknown } | undefined)?.supported;
     const list = Array.isArray(supported) && supported.every((v) => typeof v === 'string') && supported.length ? (supported as string[]) : undefined;
-    if (a.none === 'timeout') {
-      wrong.push(`it was never answered (${waited(ctx.wireProbes)})`);
-      then = UNANSWERED;
-    } else if (code !== -32022) {
+    if (code !== -32022) {
       wrong.push(`it got ${said(a)}, not -32022 UnsupportedProtocolVersion`);
       then = a.result !== undefined
         ? 'A client on a version the server doesn\'t speak is answered anyway, in a format it may misread, and never told.'
@@ -146,16 +130,14 @@ export const unknownMethod: Rule = {
   summary: 'An unknown method gets -32601 (HTTP 404)',
   run(ctx) {
     const a = ctx.wireProbes?.control?.result !== undefined ? ctx.wireProbes.method : undefined;
-    if (!a || inconclusive(a, ctx.transport, ctx.wireProbes)) return [];
+    if (!a || inconclusive(a)) return [];
     const http = ctx.transport === 'http';
     const codeRight = a.error?.code === -32601;
     const statusRight = !http || a.status === 404;
     if (codeRight && statusRight) return [];
-    const wrong = [...(codeRight ? [] : [a.none === 'timeout' ? `it was never answered (${waited(ctx.wireProbes)})` : `it got ${said(a)}, not -32601 Method not found`]), ...(statusRight ? [] : [`over HTTP the status was ${a.status}, not 404`])];
+    const wrong = [...(codeRight ? [] : [`it got ${said(a)}, not -32601 Method not found`]), ...(statusRight ? [] : [`over HTTP the status was ${a.status}, not 404`])];
     const then = codeRight
       ? `The JSON-RPC error is right; the status isn't, and the transport says a server MUST answer an unknown method with 404 and -32601. A client that goes by the status first takes HTTP ${a.status} for something other than a missing method.`
-      : a.none === 'timeout'
-      ? UNANSWERED
       : `A client that sends a method the server lacks (a newer revision's, or an extension's) can't tell that apart from ${a.result !== undefined ? 'a method that worked' : 'another failure'}, so it can't fall back.`;
     return [
       {

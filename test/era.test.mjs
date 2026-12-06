@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { findAnswer, modernRequest, rawHttp, rawStdio, RawProcess } from '../dist/raw.js';
-import { eraDifferences, erasOf, refusal, supportedIn, unstable } from '../dist/era.js';
+import { discoverSilent, eraDifferences, erasOf, refusal, supportedIn, unstable } from '../dist/era.js';
 import { start as startRaw } from './fixtures/raw-http-server.mjs';
 import { start as startEra } from './fixtures/era-server.mjs';
 import { FIXTURES, run, tempDir, tool } from './helpers.mjs';
@@ -141,6 +141,7 @@ test('refusal: a JSON-RPC error to initialize, or an HTTP 400; access and load a
   assert.equal(refusal(http(401, '{"jsonrpc":"2.0","id":0,"error":{"code":-32001,"message":"Unauthorized"}}')), undefined, 'a 401 with a JSON-RPC body is access, not a refusal');
   assert.equal(refusal(http(429, '{"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"slow down"}}')), undefined);
   assert.deepEqual(refusal(http(500, '{"jsonrpc":"2.0","id":0,"error":{"code":-32022,"message":"no","data":{"supported":["2026-07-28"]}}}')), { code: -32022, message: 'no', supported: ['2026-07-28'], status: 500 }, 'a body that is about the version is a refusal whatever the status');
+  assert.equal(refusal(http(401, '{"jsonrpc":"2.0","id":0,"error":{"code":-32001,"message":"no","data":{"supported":["Bearer"]}}}')), undefined, 'a supported list that is not versions is not about the version');
   assert.equal(refusal(new Error('Request timed out')), undefined);
 });
 
@@ -356,15 +357,9 @@ test('http: version and method probes answered 503 say nothing', async () => {
   assert.deepEqual(r.ours, []);
 });
 
-test('stdio: a version request and an unknown method left unanswered, while tools/list on the same process is answered', async () => {
-  const r = await snap(['--timeout', '6000', ...stdio('version-silent')]);
-  const v = r.ours.find((f) => f.rule === 'spec/version-error');
-  const m = r.ours.find((f) => f.rule === 'spec/unknown-method');
-  assert.equal(v.severity, 'error');
-  assert.match(v.message, /it was never answered \(toolmenu waited its --timeout, 6\.0 s, where the main process started and answered in [\d.]+ s; a tools\/list sent after it on the same process was answered\)/);
-  assert.match(v.message, /MUST answer every request/);
-  assert.equal(m.severity, 'error');
-  assert.match(m.message, /it was never answered/);
+test('stdio: a version request and an unknown method left unanswered say nothing (a fresh process may still be starting)', async () => {
+  const r = await snap(['--timeout', '3000', ...stdio('version-silent')]);
+  assert.deepEqual(r.ours, []);
 });
 
 test('stdio: menu/era-variance stays quiet when the menu differs per process (--processes 1 and 2), or the 2026 menu between lists', async () => {
@@ -405,6 +400,15 @@ test('http: a -32022 naming the supported versions is a refusal even with HTTP 5
   assert.equal(r.ours.length, 1);
   assert.equal(r.ours[0].rule, 'spec/era-coverage');
   assert.match(r.ours[0].message, /\(-32022, HTTP 500\)/);
+});
+
+test('discoverSilent: an error with no id while server/discover and initialize both wait is not silence', async () => {
+  // Reads both lines, then answers: a null-id error first (whose is it?), initialize second.
+  const script = `let n=0;require('readline').createInterface({input:process.stdin}).on('line',(l)=>{const m=JSON.parse(l);if(++n<2)return;setTimeout(()=>{process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:null,error:{code:-32600,message:'bad'}})+'\\n');process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:'toolmenu-initialize',result:{protocolVersion:'2025-11-25',capabilities:{},serverInfo:{name:'x',version:'1'}}})+'\\n')},100)})`;
+  assert.equal(await discoverSilent({ kind: 'stdio', command: process.execPath, args: ['-e', script] }, 3000), false);
+  // The same server without the null-id error: silence.
+  const quiet = script.replace("process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:null,error:{code:-32600,message:'bad'}})+'\\n');", '');
+  assert.equal(await discoverSilent({ kind: 'stdio', command: process.execPath, args: ['-e', quiet] }, 3000), true);
 });
 
 test('stdio: spec/discover-silent stays quiet when server/discover gets an error with a null id', async () => {
