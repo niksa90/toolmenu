@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { findAnswer, modernRequest, rawHttp, rawStdio, RawProcess } from '../dist/raw.js';
-import { discoverSilent, eraDifferences, erasOf, refusal, supportedIn, unstable } from '../dist/era.js';
+import { discoverSilent, wireProbes, eraDifferences, erasOf, refusal, supportedIn, unstable } from '../dist/era.js';
 import { start as startRaw } from './fixtures/raw-http-server.mjs';
 import { start as startEra } from './fixtures/era-server.mjs';
 import { FIXTURES, run, tempDir, tool } from './helpers.mjs';
@@ -358,6 +358,11 @@ test('http: version and method probes answered 503 say nothing', async () => {
 });
 
 test('stdio: a version request and an unknown method left unanswered say nothing (a fresh process may still be starting)', async () => {
+  // The probes do run: the control is answered, the other two are not.
+  const w = await wireProbes({ kind: 'stdio', command: process.execPath, args: [ERA], env: { ERA: 'version-silent' } }, 2000, { version: true, method: true });
+  assert.ok(w.control?.result, 'control answered');
+  assert.equal(w.version?.none, 'timeout');
+  assert.equal(w.method?.none, 'timeout');
   const r = await snap(['--timeout', '3000', ...stdio('version-silent')]);
   assert.deepEqual(r.ours, []);
 });
