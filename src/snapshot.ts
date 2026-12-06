@@ -83,7 +83,11 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
   const target = withElicitation(asIdentity(given, mainIdentity));
   // Connecting and listing are read-only: a refusal for being too many is waited
   // out and they're sent again (CI behind a shared rate limit).
+  const connectStarted = Date.now();
   const connection = await connectPatiently(seeded(target, MAIN_SEED), { timeoutMs: options.timeoutMs });
+  // How long the main process (or connection) took to start and finish the handshake:
+  // the bound a fresh process is held to before its silence counts (spec/version-error).
+  const connectMs = Date.now() - connectStarted;
   let menu: Menu;
   let secondList: Menu['tools'];
   let first: Awaited<ReturnType<typeof listTools>>;
@@ -262,7 +266,7 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
       ...(target.kind === 'http' ? { serverUrl: new URL(target.url).origin + new URL(target.url).pathname } : {}),
       ...(connection.era === 'legacy' && eras.has('modern') ? { laterModern: true } : {}),
       ...(legacy ? { legacyEra: legacy } : {}),
-      ...(wire ? { wireProbes: wire } : {}),
+      ...(wire ? { wireProbes: { ...wire, connectMs } } : {}),
       ...(silent ? { discoverSilent: silent } : {}),
       ...(target.protocol === 'legacy' ? { pinned: 'legacy' as const } : {}),
       ...(reads.length || undeclared.length ? { lists: { read: reads, undeclared } } : {}),

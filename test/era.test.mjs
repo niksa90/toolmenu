@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { findAnswer, modernRequest, rawHttp, rawStdio } from '../dist/raw.js';
+import { findAnswer, modernRequest, rawHttp, rawStdio, RawProcess } from '../dist/raw.js';
 import { eraDifferences, erasOf, refusal, supportedIn, unstable } from '../dist/era.js';
 import { start as startRaw } from './fixtures/raw-http-server.mjs';
 import { start as startEra } from './fixtures/era-server.mjs';
@@ -140,6 +140,7 @@ test('refusal: a JSON-RPC error to initialize, or an HTTP 400; access and load a
   assert.equal(refusal(http(503, '{"jsonrpc":"2.0","id":0,"error":{"code":-32603,"message":"Service temporarily unavailable"}}')), undefined, 'a 5xx with a JSON-RPC body is load, not a refusal');
   assert.equal(refusal(http(401, '{"jsonrpc":"2.0","id":0,"error":{"code":-32001,"message":"Unauthorized"}}')), undefined, 'a 401 with a JSON-RPC body is access, not a refusal');
   assert.equal(refusal(http(429, '{"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"slow down"}}')), undefined);
+  assert.deepEqual(refusal(http(500, '{"jsonrpc":"2.0","id":0,"error":{"code":-32022,"message":"no","data":{"supported":["2026-07-28"]}}}')), { code: -32022, message: 'no', supported: ['2026-07-28'], status: 500 }, 'a body that is about the version is a refusal whatever the status');
   assert.equal(refusal(new Error('Request timed out')), undefined);
 });
 
@@ -356,14 +357,14 @@ test('http: version and method probes answered 503 say nothing', async () => {
 });
 
 test('stdio: a version request and an unknown method left unanswered, while tools/list on the same process is answered', async () => {
-  const r = await snap(['--timeout', '2000', ...stdio('version-silent')]);
+  const r = await snap(['--timeout', '6000', ...stdio('version-silent')]);
   const v = r.ours.find((f) => f.rule === 'spec/version-error');
   const m = r.ours.find((f) => f.rule === 'spec/unknown-method');
   assert.equal(v.severity, 'error');
-  assert.match(v.message, /it got no answer at all, while a tools\/list on the same process was answered/);
+  assert.match(v.message, /it was never answered \(toolmenu waited its --timeout, 6\.0 s, where the main process started and answered in [\d.]+ s; a tools\/list sent after it on the same process was answered\)/);
   assert.match(v.message, /MUST answer every request/);
   assert.equal(m.severity, 'error');
-  assert.match(m.message, /no answer at all/);
+  assert.match(m.message, /it was never answered/);
 });
 
 test('stdio: menu/era-variance stays quiet when the menu differs per process (--processes 1 and 2), or the 2026 menu between lists', async () => {
@@ -381,6 +382,34 @@ test('http: a --header MCP-Protocol-Version or Mcp-Method does not change what t
   const r = await overHttp('version-200', ['--header', 'MCP-Protocol-Version: 2025-11-25', '--header', 'Mcp-Method: ping']);
   const probe = r.requests.find((q) => q.version === '1900-01-01');
   assert.equal(probe.header, '1900-01-01');
+  assert.equal(probe.methodHeader, 'tools/list');
+  assert.equal(r.requests.find((q) => q.method === 'toolmenu/probe-unknown').methodHeader, 'toolmenu/probe-unknown');
+});
+
+test('RawProcess: a null-id error after a request timed out is put down to no one, not to the next request', async () => {
+  const script = `require('readline').createInterface({input:process.stdin}).on('line',(l)=>{const m=JSON.parse(l);const out=(o,ms)=>setTimeout(()=>process.stdout.write(JSON.stringify(o)+'\\n'),ms);if(m.id==='v')out({jsonrpc:'2.0',id:null,error:{code:-32600,message:'late version'}},1500);else if(m.id==='c')out({jsonrpc:'2.0',id:'c',result:{tools:[]}},0);else out({jsonrpc:'2.0',id:m.id,error:{code:-32601,message:'Method not found'}},800)})`;
+  const p = await RawProcess.start({ kind: 'stdio', command: process.execPath, args: ['-e', script] });
+  try {
+    assert.equal((await p.request({ id: 'v', method: 'tools/list' }, 1000)).none, 'timeout');
+    assert.ok((await p.request({ id: 'c', method: 'tools/list' }, 3000)).result);
+    const m = await p.request({ id: 'm', method: 'toolmenu/probe-unknown' }, 3000);
+    assert.equal(m.error?.code, -32601, 'the method probe keeps its own answer');
+    assert.equal(p.unattributed, 1);
+  } finally {
+    await p.close();
+  }
+});
+
+test('http: a -32022 naming the supported versions is a refusal even with HTTP 500', async () => {
+  const r = await overHttp('init-500-version');
+  assert.equal(r.ours.length, 1);
+  assert.equal(r.ours[0].rule, 'spec/era-coverage');
+  assert.match(r.ours[0].message, /\(-32022, HTTP 500\)/);
+});
+
+test('stdio: spec/discover-silent stays quiet when server/discover gets an error with a null id', async () => {
+  const r = await snap(['--timeout', '3000', ...stdio('discover-nullid')]);
+  assert.deepEqual(r.ours, []);
 });
 
 test('the official SDK server (dual-era by default): none of these findings', async () => {

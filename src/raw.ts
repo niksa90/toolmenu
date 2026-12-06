@@ -6,6 +6,7 @@
  */
 import type { JSONRPCMessage } from '@modelcontextprotocol/client';
 import type { ChildProcess } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import { hasLogin, StoredOAuthProvider } from './auth.js';
 import { MODERN_VERSION, proxyEnvironment, type Target } from './connect.js';
@@ -178,6 +179,10 @@ export class RawProcess {
   private readonly transport: StdioClientTransport;
   private readonly waiting = new Map<string | number, (answer: RawAnswer) => void>();
   private closed = false;
+  /** A request here went unanswered for its whole timeout: an error with no id may be that one's, late. */
+  private lost = false;
+  /** Errors with a null id, or none, that couldn't be put down to one request. */
+  unattributed = 0;
 
   private constructor(target: Extract<Target, { kind: 'stdio' }>) {
     this.transport = new StdioClientTransport({
@@ -211,8 +216,10 @@ export class RawProcess {
     // read those off stdout here. Only errors: a result is never for a null id.
     const stdout = (p.transport as unknown as { _process?: ChildProcess })._process?.stdout;
     let partial = '';
+    // A decoder of our own: setEncoding would hand the SDK's reader strings too.
+    const decoder = new StringDecoder('utf8');
     stdout?.on('data', (chunk: Buffer) => {
-      const lines = (partial + chunk.toString()).split('\n');
+      const lines = (partial + decoder.write(chunk)).split('\n');
       partial = (lines.pop() ?? '').slice(-MAX_BODY);
       for (const line of lines) {
         let m: Record<string, unknown>;
@@ -222,8 +229,15 @@ export class RawProcess {
           continue;
         }
         if (typeof m !== 'object' || m === null || 'method' in m || !('error' in m) || (m.id !== null && m.id !== undefined)) continue;
-        for (const settle of p.waiting.values()) settle({ error: m.error as RawError });
-        p.waiting.clear();
+        // Whose answer it is can only be told when one request is waiting and none has
+        // been given up on (a late answer to that one would land on the next).
+        if (p.waiting.size !== 1 || p.lost) {
+          p.unattributed++;
+          continue;
+        }
+        const [[id, settle]] = [...p.waiting];
+        p.waiting.delete(id);
+        settle({ error: m.error as RawError });
       }
     });
     return p;
@@ -235,6 +249,7 @@ export class RawProcess {
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.waiting.delete(message.id);
+        this.lost = true;
         resolve({ none: 'timeout' });
       }, timeoutMs);
       this.waiting.set(message.id, (answer) => {

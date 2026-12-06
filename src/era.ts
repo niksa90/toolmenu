@@ -79,7 +79,8 @@ export async function legacyEra(target: Target, timeoutMs: number): Promise<Lega
 /**
  * The error answer to initialize in a failed connect, if there was one: a JSON-RPC
  * error (any transport), or over HTTP a 400 (what a version error is over HTTP),
- * whatever its body. A 401, 403, 429 or 5xx is about access or load, not the version.
+ * whatever its body. A 401, 403, 407, 408, 429 or 5xx is about access or load, not the
+ * version, unless its body is a -32022 or names the supported versions.
  */
 export function refusal(error: unknown): LegacyEra['refused'] | undefined {
   for (let e = error as Record<string, unknown> | undefined, depth = 0; e && depth < 6; e = e.cause as Record<string, unknown> | undefined, depth++) {
@@ -90,10 +91,12 @@ export function refusal(error: unknown): LegacyEra['refused'] | undefined {
     const data = e.data as { status?: unknown; text?: unknown } | undefined;
     if (typeof data?.status === 'number' && (e.constructor as { name?: string } | undefined)?.name === 'SdkHttpError') {
       const status = data.status;
-      // Access, load or a gateway, whatever the body says: not an answer about the version.
-      if (status === 401 || status === 403 || status === 407 || status === 408 || status === 429 || status >= 500) return undefined;
       const body = typeof data.text === 'string' ? data.text : '';
       const answer = anyError(body);
+      // Access, load or a gateway: not an answer about the version, unless the body says
+      // it is one (-32022, or the versions the server supports).
+      const aboutVersion = answer?.code === -32022 || supportedIn(answer?.data, '') !== undefined;
+      if (!aboutVersion && (status === 401 || status === 403 || status === 407 || status === 408 || status === 429 || status >= 500)) return undefined;
       if (answer && typeof answer.code === 'number') return { ...withSupported({ code: answer.code, message: String(answer.message ?? ''), data: answer.data }), status };
       if (status === 400) return { status, message: body.trim().slice(0, 300) };
       return undefined;
@@ -140,6 +143,10 @@ export interface WireProbes {
    * or methods (the raw request isn't served at all: a login, a gateway).
    */
   control?: RawAnswer;
+  /** How long each was waited for. */
+  timeoutMs?: number;
+  /** How long the main connection took to start and finish its handshake (snapshot sets it). */
+  connectMs?: number;
   /** tools/list in version 1900-01-01. */
   version?: RawAnswer;
   /** An unknown method, in 2026-07-28. */
@@ -162,7 +169,7 @@ export async function wireProbes(target: Target, timeoutMs: number, which: { ver
     const c = await rawHttp(target, control, { protocolVersion: negotiated, timeoutMs });
     if (c.result === undefined) return { control: c };
     const m = which.method ? await rawHttp(target, method, { protocolVersion: negotiated, timeoutMs }) : undefined;
-    return { control: c, ...(v ? { version: v } : {}), ...(m ? { method: m } : {}) };
+    return { control: c, timeoutMs, ...(v ? { version: v } : {}), ...(m ? { method: m } : {}) };
   }
   let p: RawProcess;
   try {
@@ -175,7 +182,7 @@ export async function wireProbes(target: Target, timeoutMs: number, which: { ver
     const c = await p.request(control, timeoutMs);
     if (c.result === undefined) return { control: c };
     const m = which.method ? await p.request(method, timeoutMs) : undefined;
-    return { control: c, ...(v ? { version: v } : {}), ...(m ? { method: m } : {}) };
+    return { control: c, timeoutMs, ...(v ? { version: v } : {}), ...(m ? { method: m } : {}) };
   } finally {
     await p.close();
   }
@@ -210,9 +217,10 @@ export async function discoverSilent(target: Target, timeoutMs: number): Promise
       timeoutMs,
     );
     if (init.none || init.error) return false;
-    if (discoverAnswered) return false;
+    // An error with no id while both were waiting: likely server/discover's answer.
+    if (discoverAnswered || p.unattributed) return false;
     const late = await Promise.race([discover, new Promise<undefined>((r) => setTimeout(() => r(undefined), DISCOVER_GRACE_MS))]);
-    return late === undefined || late.none === 'timeout';
+    return (late === undefined || late.none === 'timeout') && !p.unattributed;
   } finally {
     await p.close();
   }

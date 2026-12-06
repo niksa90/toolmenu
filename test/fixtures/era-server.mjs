@@ -20,6 +20,8 @@
 //   probes-503: (HTTP) the version and method probes get 503
 //   version-silent: (stdio) the 1900-01-01 request and the unknown method get no answer
 //   version-nullid: the 1900-01-01 request gets -32600 with a null id
+//   init-500-version: (HTTP) initialize answered 500 with -32022 and data.supported
+//   discover-nullid: 2025 only; server/discover answered with a null-id error
 //   legacy: 2025 only; server/discover answered -32601 at once
 //   silent: 2025 only; server/discover never answered
 import { createInterface } from 'node:readline';
@@ -51,7 +53,7 @@ function tools(era, era_, listCount) {
 }
 
 const modernOnly = (era) => era === 'modern-only' || era === 'modern-only-bare' || era === 'modern-only-echo';
-const speaksModern = (era) => !['legacy', 'silent'].includes(era);
+const speaksModern = (era) => !['legacy', 'silent', 'discover-nullid'].includes(era);
 
 /**
  * One message in, the answer out (undefined: none). `http` gets the status too.
@@ -65,6 +67,7 @@ function handle(era, msg, state, header) {
   const version = msg.params?._meta?.[META];
   if (msg.method === 'initialize') {
     if (era === 'modern-only-echo') return error(-32022, `Unsupported protocol version: ${msg.params?.protocolVersion}`);
+    if (era === 'init-500-version') return error(-32022, 'Unsupported protocol version', { supported: [MODERN], requested: msg.params?.protocolVersion }, 500);
     if (era === 'init-503') return error(-32603, 'Service temporarily unavailable', undefined, 503);
     if (era === 'init-401') return error(-32001, 'Unauthorized', undefined, 401);
     if (modernOnly(era)) return era === 'modern-only' ? error(-32022, `Unsupported protocol version: ${msg.params?.protocolVersion}`, { supported: [MODERN], requested: msg.params?.protocolVersion }) : error(-32022, 'This server needs a newer client.');
@@ -85,7 +88,10 @@ function handle(era, msg, state, header) {
     if (era === 'unknown-200') return result({});
     return error(-32601, 'Method not found', undefined, era === 'unknown-status' ? 200 : 404);
   }
-  if (msg.method === 'server/discover') return era === 'silent' ? undefined : error(-32601, 'Method not found', undefined, 404);
+  if (msg.method === 'server/discover') {
+    if (era === 'discover-nullid') return { status: 400, body: { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid request' } } };
+    return era === 'silent' ? undefined : error(-32601, 'Method not found', undefined, 404);
+  }
   if (msg.method === 'tools/list') return result({ tools: tools(era, 'legacy', ++state.lists) });
   if (msg.method === 'ping') return result({});
   return error(-32601, 'Method not found', undefined, 404);
@@ -105,7 +111,7 @@ export async function start({ era = 'dual' } = {}) {
     } catch {
       return void res.writeHead(400).end();
     }
-    requests.push({ method: msg.method, version: msg.params?._meta?.[META] ?? msg.params?.protocolVersion, header: req.headers['mcp-protocol-version']?.toString() });
+    requests.push({ method: msg.method, version: msg.params?._meta?.[META] ?? msg.params?.protocolVersion, header: req.headers['mcp-protocol-version']?.toString(), methodHeader: req.headers['mcp-method']?.toString() });
     if (era === 'version-text' && msg.params?._meta?.[META] === '1900-01-01') return void res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }).end('Bad Request: Unsupported protocol version (supported versions: 2026-07-28,2025-11-25)\n');
     const answer = handle(era, msg, state, req.headers['mcp-protocol-version']?.toString());
     if (!answer) return void res.writeHead(202).end();
