@@ -316,22 +316,22 @@ This week ran toolmenu 0.30.2 (0e5375e); last week 0.30.2 (cb77449). New in its 
 - new on io.github.Mintreetech/ssl-toolkit-mcp: `write/unannotated` (warn)
 - new on xyz.dolphinamp/dolphin: `naming/vague-id` (warn)
 - gone from ca.905trades/business-card: `naming/vague-id` (warn), `spec/server-card` (warn)
-- gone from com.agentdataco/api: `session/tool-error` (warn)
+- now filed as the run's (needs_access) on com.agentdataco/api: `session/tool-error` (warn)
 - gone from com.agentdrives/directory: `lists/schema` (error)
 - gone from com.agentery/agentery: `session/step-failed` (error)
 - gone from kz.agentnet/agentnet: `naming/vague-id` (warn), `session/tool-error` (warn)
 - gone from io.github.Kaixxrua/aigc-radar: `lists/resource-unreadable` (warn)
 - gone from ru.aliasbakery/bakery: `session/step-failed` (error)
-- gone from com.aurelianflo/core: `session/tool-error` (warn)
+- now filed as the run's (needs_access) on com.aurelianflo/core: `session/tool-error` (warn)
 - gone from com.avedaris/agent-utility-network: `session/tool-error` (warn)
 - gone from xyz.getava/ava: `write/unannotated` (warn)
 - gone from ai.last-price/pricing: `session/append` (warn), `session/remove` (error)
-- gone from io.github.songbrain-ai/songbrain: `session/tool-error` (warn)
-- gone from de.ausschreibungsagenten/tender-search: `session/step-failed` (error)
-- gone from ai.zerowidth/workbench: `session/tool-error` (warn)
-- gone from guide.capitol/capitolguide: `session/step-failed` (error)
+- now filed as the run's (needs_access) on io.github.songbrain-ai/songbrain: `session/tool-error` (warn)
+- now filed as the run's (needs_access) on de.ausschreibungsagenten/tender-search: `session/step-failed` (error)
+- now filed as the run's (needs_access) on ai.zerowidth/workbench: `session/tool-error` (warn)
+- now filed as the run's (needs_access) on guide.capitol/capitolguide: `session/step-failed` (error)
 - gone from io.ceadigital/fdic-bank-health-audit: `write/read-only-mismatch` (warn)
-- gone from io.github.beneb89/changegamer: `session/tool-error` (warn)
+- now filed as the run's (needs_access) on io.github.beneb89/changegamer: `session/tool-error` (warn)
 - gone from io.github.LAHutchins91/desk: `spec/discover-refused` (warn)
 - gone from site.chatgpt.orangeslug16.dmitry-agent-appeal/voluntary-support: `naming/vague-id` (warn), `session/result-type` (error), `spec/schema` (error)
 - gone from com.fitralo/carriers: `session/tool-error` (warn)
@@ -340,47 +340,25 @@ This week ran toolmenu 0.30.2 (0e5375e); last week 0.30.2 (cb77449). New in its 
 - gone from app.lukija/lukija: `auth/resource-metadata` (warn)
 - gone from io.github.atomno-mcp/mcp-catalog: `naming/vague-id` (warn)
 - gone from com.360dialog/mcp: `menu/connection-variance` (warn), `session/append` (warn), `session/unannounced` (warn)
-- gone from com.accountingqb/accountingqb: `auth/resource-metadata` (warn)
-- gone from ai.askyouraudience/ask-your-audience: `auth/resource-metadata` (warn)
 - gone from box: `auth/resource-metadata` (warn)
-- gone from io.chainhelix/intel: `session/step-failed` (error)
-- gone from com.e2llm/element-to-llm: `auth/resource-metadata` (warn)
-- gone from io.github.DevDizzle/gammarips: `session/step-failed` (error)
-- gone from com.instatus/mcp: `auth/resource-metadata` (warn)
-- gone from dev.mailkite/agent-mail: `auth/resource-metadata` (warn)
+- now filed as the run's (needs_access) on io.chainhelix/intel: `session/step-failed` (error)
+- now filed as the run's (needs_access) on io.github.DevDizzle/gammarips: `session/step-failed` (error)
 - gone from io.github.me-qr/mcp-server: `auth/discovery` (warn), `auth/resource-metadata` (warn)
-- gone from io.github.huseyincig/nc-mcp: `auth/resource-metadata` (warn)
 - gone from com.noxgild/noxgild: `lists/schema` (warn)
-- gone from io.github.oathlayer/oathlayer: `auth/resource-metadata` (error)
-- gone from ai.openhelm/seo-growth: `auth/resource-metadata` (warn)
-- gone from vision.pragma/observatory: `auth/resource-metadata` (warn)
+- now filed as the registry's on io.github.oathlayer/oathlayer: `auth/resource-metadata` (error)
 - gone from io.tounify/mcp: `auth/resource-metadata` (warn)
-- gone from io.github.digital-wisdom-ai/wondercal: `auth/resource-metadata` (warn)
-- gone from io.github.tylerscomic-lab/pinescript-mcp: `auth/resource-metadata` (warn)
 - gone from io.github.jakegallen/poascan: `session/step-failed` (error)
 - gone from dev.pages.project100-7vk/project100: `session/tool-error` (warn)
-- gone from com.recipebooq/recipebooq: `session/tool-error` (warn)
-- gone from io.github.TheCompanyAtlas/australia-company: `auth/resource-metadata` (warn)
-- gone from io.github.CodeWever/wever-labs-products: `session/tool-error` (warn)
-- gone from io.github.northsideventuresllc-sketch/northside-intelligence: `session/tool-error` (warn)
+- now filed as the run's (needs_access) on com.recipebooq/recipebooq: `session/tool-error` (warn)
+- now filed as the run's (needs_access) on io.github.CodeWever/wever-labs-products: `session/tool-error` (warn)
+- now filed as the run's (transient) on io.github.northsideventuresllc-sketch/northside-intelligence: `session/tool-error` (warn)
 - gone from io.github.angelnikolov/remote-jobs: `session/step-failed` (error)
 
 ### Registry entries with the wrong URL
 
-12 hosted servers are listed at a URL their own metadata doesn't name, and pass discovery at the one it does: the registry entry is what's wrong, so these aren't counted among the findings above. New this week: 12.
+1 hosted servers are listed at a URL their own metadata doesn't name, and pass discovery at the one it does: the registry entry is what's wrong, so these aren't counted among the findings above. New this week: 1.
 
-- com.accountingqb/accountingqb: listed at `https://mcp.accountingqb.com/mcp`, serves at `https://mcp.accountingqb.com/`
-- ai.askyouraudience/ask-your-audience: listed at `https://mcp.askyouraudience.ai/mcp`, serves at `https://mcp.askyouraudience.ai/`
-- com.e2llm/element-to-llm: listed at `https://mcp.e2llm.com/mcp`, serves at `https://mcp.e2llm.com/`
-- com.instatus/mcp: listed at `https://mcp.instatus.com/mcp`, serves at `https://mcp.instatus.com/`
-- dev.mailkite/agent-mail: listed at `https://mcp.mailkite.dev/mcp?ref=agent-mail`, serves at `https://mcp.mailkite.dev/mcp`
-- io.github.huseyincig/nc-mcp: listed at `https://mcp.nodecommand.app/mcp`, serves at `https://mcp.nodecommand.app/`
 - io.github.oathlayer/oathlayer: listed at `https://mcp.oathlayer.com`, serves at `https://mcp.oathlayer.com/mcp`
-- ai.openhelm/seo-growth: listed at `https://mcp.openhelm.ai/seo/mcp`, serves at `https://mcp.openhelm.ai/`
-- vision.pragma/observatory: listed at `https://mcp.pragma.vision/mcp`, serves at `https://mcp.pragma.vision/`
-- io.github.digital-wisdom-ai/wondercal: listed at `https://mcp.wondercal.com/mcp`, serves at `https://mcp.wondercal.com/`
-- io.github.tylerscomic-lab/pinescript-mcp: listed at `https://pinescript-mcp.mcpize.run/mcp`, serves at `https://pinescript-mcp.mcpize.run/`
-- io.github.TheCompanyAtlas/australia-company: listed at `https://thecompanyatlas.com/mcp/australia`, serves at `https://thecompanyatlas.com/mcp`
 
 ### stdio: new releases and new servers
 
@@ -393,7 +371,7 @@ This week ran toolmenu 0.30.2 (0e5375e); last week 0.30.2 (cb77449). New in its 
 98 this week and 98 last week, 98 in both: 18 new releases, 14 menus changed, 0 started that didn't, 0 stopped.
 
 - new release: `@apify/actors-mcp-server@0.23.0` → `@apify/actors-mcp-server@0.23.3`
-- new release: `@azure/mcp@4.0.0-beta.11` → `@azure/mcp@3.0.1`
+- new release: `@azure/mcp@4.0.0-beta.11` → `@azure/mcp@3.0.1` (the version went down: the latest release moved to another line, so a change below is between lines, not one release)
 - new release: `@browserstack/mcp-server@2.8.1` → `@browserstack/mcp-server@2.9.1`
 - new release: `@mailgun/mcp-server@2.3.1` → `@mailgun/mcp-server@2.4.0`
 - new release: `@mapbox/mcp-server@0.18.1` → `@mapbox/mcp-server@0.19.0`
@@ -425,7 +403,7 @@ This week ran toolmenu 0.30.2 (0e5375e); last week 0.30.2 (cb77449). New in its 
 - menu changed: `mcp-server-kubernetes@4.2.4`: same tools, definitions changed (23 → 23 tools) · review: **safe**, ✓ safe to accept: nothing breaks callers, and no new finding at or above error.
 - menu changed: `mcp-clickhouse==0.8.0`: same tools, definitions changed (3 → 3 tools) · review: **safe**, ✓ safe to accept: nothing breaks callers, and no new finding at or above error.
 - new in `@mapbox/mcp-server@0.19.0`: `instructions/unknown-name` (warn)
-- fixed in `docker.io/mcp/elasticsearch`: `session/step-failed`
+- now filed as the run's (needs_service) in `docker.io/mcp/elasticsearch`: `session/step-failed`
 
 ### Docker's MCP catalog
 
@@ -440,12 +418,13 @@ This week ran toolmenu 0.30.2 (0e5375e); last week 0.30.2 (cb77449). New in its 
 - menu changed: `mcp/elasticsearch@sha256:9c978b8277e32be0229e0c2f5c631e4106dd1c9c955ec361814588688582bcfd`: same tools, definitions changed (5 → 5 tools) · review: **safe**, ✓ safe to accept: nothing breaks callers, and no new finding at or above error.
 - menu changed: `kapish88/hoverfly-mcp-server@sha256:80c9fb90eb15703f98729ecb969263aa20c5b5a76fc99f68b616051504149aa1`: same tools, definitions changed (12 → 12 tools) · review: **safe**, ✓ safe to accept: nothing breaks callers, and no new finding at or above error.
 - menu changed: `mcp/zscaler-mcp-server@sha256:a3951ea456e1e69925ac8b4d1b5ad1a35b4ee5648cd8104602f7302dac7b806b`: same tools, definitions changed (239 → 239 tools) · review: **safe**, ✓ safe to accept: nothing breaks callers, and no new finding at or above error.
-- fixed in `mcp/couchbase@sha256:85a104706d8b2b3bceddf47f2a0e30e68dd5ddcdc2cbff3faa48e885d4b9f4bc`: `session/server-unresponsive`, `session/step-failed`
-- fixed in `mcp/elasticsearch@sha256:9c978b8277e32be0229e0c2f5c631e4106dd1c9c955ec361814588688582bcfd`: `session/step-failed`
-- fixed in `mcp/firecrawl@sha256:3b22a74af1986ba36dd3480359c78b8813cd561bcfe0930fe1f759dcf813014f`: `session/tool-error`
-- fixed in `mcp/onlyoffice-docspace@sha256:e7c4de3a7d1807871f1ab8ecacec0b3361a199b2153b99406f1b074dea222ea7`: `session/tool-error`
-- fixed in `mcp/schemacrawler-ai@sha256:3321b42e2bb807a0f4ecbb971433cd216c884f2c42f40c9b7310f78a0b0da22d`: `session/server-unresponsive`, `session/tool-error`
-- fixed in `mcp/smartbear@sha256:8a64acae01b6c5d7ebd45f712e657c4ea961c22a9ab36fd6619ea6ca1415d443`: `session/tool-error`
+- now filed as the run's (needs_service) in `mcp/couchbase@sha256:85a104706d8b2b3bceddf47f2a0e30e68dd5ddcdc2cbff3faa48e885d4b9f4bc`: `session/server-unresponsive`, `session/step-failed`
+- now filed as the run's (needs_service) in `mcp/elasticsearch@sha256:9c978b8277e32be0229e0c2f5c631e4106dd1c9c955ec361814588688582bcfd`: `session/step-failed`
+- now filed as the run's (needs_service) in `mcp/firecrawl@sha256:3b22a74af1986ba36dd3480359c78b8813cd561bcfe0930fe1f759dcf813014f`: `session/tool-error`
+- now filed as the run's (needs_service) in `mcp/onlyoffice-docspace@sha256:e7c4de3a7d1807871f1ab8ecacec0b3361a199b2153b99406f1b074dea222ea7`: `session/tool-error`
+- fixed in `mcp/schemacrawler-ai@sha256:3321b42e2bb807a0f4ecbb971433cd216c884f2c42f40c9b7310f78a0b0da22d`: `session/server-unresponsive`
+- now filed as the run's (needs_service) in `mcp/schemacrawler-ai@sha256:3321b42e2bb807a0f4ecbb971433cd216c884f2c42f40c9b7310f78a0b0da22d`: `session/tool-error`
+- now filed as the run's (needs_service) in `mcp/smartbear@sha256:8a64acae01b6c5d7ebd45f712e657c4ea961c22a9ab36fd6619ea6ca1415d443`: `session/tool-error`
 
 ### Trend
 
