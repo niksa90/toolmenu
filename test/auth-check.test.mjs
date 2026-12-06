@@ -62,6 +62,8 @@ const statuses = (r) => Object.fromEntries(Object.entries(r.answers).map(([k, a]
 test('helpers: resource_metadata from the header, the well-known URIs in the spec\'s order', () => {
   assert.equal(resourceMetadataOf('Bearer realm="x", resource_metadata="https://a/.well-known/oauth-protected-resource/mcp"'), 'https://a/.well-known/oauth-protected-resource/mcp');
   assert.deepEqual(wellKnownResource('https://a.example/public/mcp'), { path: 'https://a.example/.well-known/oauth-protected-resource/public/mcp', root: 'https://a.example/.well-known/oauth-protected-resource' });
+  // As the official SDK client builds them: the query on the path-aware URI only.
+  assert.deepEqual(wellKnownResource('https://a.example/mcp?tenant=1'), { path: 'https://a.example/.well-known/oauth-protected-resource/mcp?tenant=1', root: 'https://a.example/.well-known/oauth-protected-resource' });
   assert.deepEqual(serverMetadataUrls('https://auth.example/tenant1'), [
     'https://auth.example/.well-known/oauth-authorization-server/tenant1',
     'https://auth.example/.well-known/openid-configuration/tenant1',
@@ -431,7 +433,7 @@ test('401 to server/discover while initialize gets a server error or no answer: 
   assert.equal(dropped.probedWith, 'server/discover');
   assert.equal(dropped.answers.initialize.status, 0);
   assert.match(dropped.findings[0].message, /^A 2025 client gets no answer \(.+\) to initialize, so it isn't told to log in/);
-  assert.match(dropped.findings[0].fix, /answered in time/);
+  assert.match(dropped.findings[0].fix, /^Make sure initialize reaches the server and is answered \(or run the check again from another network\)/);
 });
 
 test('a JSON-RPC error to initialize, in a 200 as in a 400, is the 2025 handshake turned down, not a missing login: no note', async () => {
@@ -605,7 +607,19 @@ test('metadata over the body cap, gzip that inflates past it, a body that stalls
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.write('{"resource":');
   };
-  for (const [doc, said, fix] of [[big, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [bomb, /not read: over 1 MiB/, /^Keep the document under 1 MiB/], [stall, /not read: the body didn't end in 500 ms/, /^Make sure the metadata is served in time \(or rerun with a longer --timeout\)\.$/]]) {
+  const cut = (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.write('{"resource":', () => res.destroy());
+  };
+  const silent = () => {};
+  const inTime = /^Make sure the metadata is served in time \(or rerun with a longer --timeout\)\.$/;
+  for (const [doc, said, fix] of [
+    [big, /not read: over 1 MiB/, /^Keep the document under 1 MiB/],
+    [bomb, /not read: over 1 MiB/, /^Keep the document under 1 MiB/],
+    [stall, /not read: the body didn't end in 500 ms/, inTime],
+    [cut, /not read: the body broke off \(the connection closed\)/, /^Run the check again from another network\.$/],
+    [silent, /no answer in 500 ms/, inTime],
+  ]) {
     const r = await check(() => ({ '/.well-known/oauth-protected-resource/mcp': doc, '/.well-known/oauth-protected-resource': doc }), {}, 500);
     assert.deepEqual(rules(r), ['auth/discovery:info']);
     assert.match(r.findings[0].message, /^Couldn't read the protected resource metadata/);
@@ -757,7 +771,7 @@ test('a 4xx SSE body to server/discover isn\'t read, as the SDK client parses a 
 test('a resource_metadata the 401 names that can\'t be read, next to a well-known URI that serves: unchecked (info) for a 5xx, a 429 or a body over 1 MiB; a warn for a redirect the SDK client doesn\'t follow, or one that isn\'t there', async () => {
   const site = 'https://mcp.example.test';
   const cases = [
-    [() => new Response(null, { status: 503 }), 'auth/discovery:info', /which toolmenu couldn't read, so whether it serves the metadata wasn't checked\. The well-known URI serves it, and the rest was checked from there, but a client that has the header's URL uses only that: the official SDK client doesn't try the well-known URIs then\.$/, 'HTTP 503', /^Fix the server error at https:\/\/mcp\.example\.test\/hdr, or point resource_metadata at the URL that serves the metadata\.$/],
+    [() => new Response(null, { status: 503 }), 'auth/discovery:info', /which toolmenu couldn't read, so whether it serves the metadata wasn't checked\. The well-known URI serves it, and the rest was checked from there, but a client that has the header's URL uses only that: the official SDK client doesn't try the well-known URIs then\.$/, 'HTTP 503', /^Fix the server error at the URL resource_metadata names, or point resource_metadata at the URL that serves the metadata\.$/],
     [() => new Response(null, { status: 429 }), 'auth/discovery:info', /which toolmenu couldn't read/, 'HTTP 429', /another network/],
     [() => new Response('x'.repeat(1_100_000), { status: 200, headers: { 'content-type': 'application/json' } }), 'auth/discovery:info', /which toolmenu couldn't read/, 'HTTP 200, not read: over 1 MiB', /^Keep the document under 1 MiB/],
     [() => redirect(302, 'https://other.example/hdr'), 'auth/discovery:warn', /which answers with a redirect to https:\/\/other\.example\/hdr, not followed: it leaves the origin.*the official SDK client doesn't try the well-known URIs then\./, 'HTTP 302 (a redirect to https://other.example/hdr, not followed: it leaves the origin, and the official SDK client follows a redirect only within it)', /^Serve the metadata at the URL a client asks for, or redirect within that origin\.$/],
@@ -780,10 +794,63 @@ test('a resource_metadata the 401 names that can\'t be read, next to a well-know
     assert.deepEqual(r.findings[0].detail, [`GET ${site}/hdr: ${got}`]);
     assert.match(r.findings[0].fix, fix, got);
     assert.equal(r.metadataUrl, `${site}/.well-known/oauth-protected-resource/mcp`);
+    assert.equal(r.headerMetadataUrl, `${site}/hdr`);
     // Found, but not where a client that has the header's URL looks: nothing to tick.
     assert.ok(r.serverMetadataUrl, got);
     assert.ok(!authCheckText(r).includes('✓'), got);
   }
+});
+
+test('the ✓ is decided on the URL the header names, however long the header; a well-known URI the header names is fetched once', async () => {
+  const site = 'https://mcp.example.test';
+  const { result: long } = await withFetch(
+    (url, init) => {
+      if (init.method === 'POST') return new Response(null, { status: 401, headers: { 'www-authenticate': `Bearer realm="${'x'.repeat(2100)}", resource_metadata="${site}/hdr"` } });
+      if (url === `${site}/hdr`) return new Response(null, { status: 503 });
+      if (url === `${site}/.well-known/oauth-protected-resource/mcp`) return jsonResponse(prm(site));
+      if (url === `${site}/.well-known/oauth-authorization-server`) return jsonResponse(as());
+      return new Response(null, { status: 404 });
+    },
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.deepEqual(rules(long), ['auth/discovery:info']);
+  assert.ok(!long.wwwAuthenticate.includes('resource_metadata'), 'clipped before it');
+  assert.equal(long.headerMetadataUrl, `${site}/hdr`);
+  assert.ok(!authCheckText(long).includes('✓'));
+  // The header names the path-aware well-known URI, which fails once and would serve the second time.
+  const named = `${site}/.well-known/oauth-protected-resource/mcp`;
+  let asked = 0;
+  const { result: r, calls } = await withFetch(
+    (url, init) => {
+      if (init.method === 'POST') return unauthorized(named);
+      if (url === named) return asked++ ? jsonResponse(prm(site)) : new Response(null, { status: 503 });
+      if (url === `${site}/.well-known/oauth-authorization-server`) return jsonResponse(as());
+      return new Response(null, { status: 404 });
+    },
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.equal(calls.filter((c) => c === `GET ${named}`).length, 1, String(calls));
+  assert.deepEqual(rules(r), ['auth/discovery:info']);
+  assert.match(r.findings[0].message, /^Couldn't read the protected resource metadata/);
+  assert.deepEqual(r.findings[0].detail, [`GET ${named}: HTTP 503`, `GET ${site}/.well-known/oauth-protected-resource: HTTP 404`]);
+  assert.equal(r.findings[0].fix, 'Fix the server error at the URL resource_metadata names.');
+  assert.ok(!authCheckText(r).includes('✓'));
+});
+
+test('a resource_metadata that isn\'t a URL, while the well-known URI serves: a warn that says the SDK client drops it and finds the metadata there', async () => {
+  const site = 'https://mcp.example.test';
+  const { result: r } = await withFetch(
+    (url, init) => {
+      if (init.method === 'POST') return unauthorized('/prm');
+      if (url === `${site}/.well-known/oauth-protected-resource/mcp`) return jsonResponse(prm(site));
+      if (url === `${site}/.well-known/oauth-authorization-server`) return jsonResponse(as());
+      return new Response(null, { status: 404 });
+    },
+    () => authCheck(`${site}/mcp`, 2000),
+  );
+  assert.deepEqual(rules(r), ['auth/discovery:warn']);
+  assert.match(r.findings[0].message, /^The 401's WWW-Authenticate names \/prm as resource_metadata, which isn't a URL\. The well-known URI serves the metadata, and the official SDK client, which drops a resource_metadata it can't parse, finds it there; a client that uses the header's value as given doesn't\.$/);
+  assert.equal(r.findings[0].fix, 'Point resource_metadata at the https URL that serves the metadata.');
 });
 
 test('the URL is compared with resource as a client sends it: the scheme and host however they\'re typed, no fragment, a bare origin as typed', async () => {
@@ -799,7 +866,7 @@ test('the URL is compared with resource as a client sends it: the scheme and hos
     await s.close();
   }
   const site = 'https://mcp.example.test';
-  for (const [typed, url] of [[site, site], [`${site}/`, `${site}/`], ['HTTPS://MCP.example.test', site], [`${site}?`, `${site}/?`]]) {
+  for (const [typed, url] of [[site, site], [`${site}/`, `${site}/`], ['HTTPS://MCP.example.test', site], [`${site}?`, `${site}/?`], [`${site}?next=/ `, `${site}/?next=/`], [`${site}/ `, `${site}/`], [`${site}\\`, `${site}/`]]) {
     const { result: r } = await withFetch(
       (u, init) => (init.method === 'POST' ? unauthorized(`${site}/prm`) : u === `${site}/prm` ? jsonResponse({ resource: url, authorization_servers: [site] }) : u === `${site}/.well-known/oauth-authorization-server` ? jsonResponse(as()) : new Response(null, { status: 404 })),
       () => authCheck(typed, 2000),
@@ -832,6 +899,18 @@ test('a 4xx to server/discover whose body doesn\'t end stops a 2026-07-28 client
     },
   });
   assert.match(broken.answers['server/discover'].error, /^the body broke off/);
+  for (const status of [403, 503]) {
+    const r = await check(ok, {
+      post: (message, req, res) => {
+        if (message.method !== 'server/discover') return reply(res, status, {});
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.write('{"jsonrpc":');
+      },
+    }, 500);
+    assert.deepEqual(rules(r), ['auth/discovery:info'], String(status));
+    assert.match(r.findings[0].message, /none with 401/);
+    assert.equal(r.findings[0].fix, 'Some requests got no answer, or one that broke off: run the check again, with a longer --timeout or from another network.', String(status));
+  }
   assert.deepEqual(rules(broken), ['auth/discovery:info']);
   assert.match(broken.findings[0].message, /doesn't ask for OAuth: nothing to check/);
 });
@@ -855,7 +934,8 @@ test('2xx bodies that don\'t end or break off, and no 401: said as no answer, wi
   });
   assert.equal(broken.findings[0].rule, 'auth/discovery');
   assert.match(broken.findings[0].message, /^A 2025 client gets HTTP 200 \(the body broke off \([^)]*\)\) to initialize, so it isn't told to log in\./);
-  assert.equal(broken.findings[0].fix, 'The answer to initialize broke off before it ended: make sure the server sends it whole, since a client can\'t read a cut-off answer.');
+  assert.match(broken.findings[0].message, /\(the body broke off \(the connection closed\)\)/);
+  assert.equal(broken.findings[0].fix, 'The answer to initialize broke off before it ended: make sure the server sends it whole (or run the check again from another network), since a client can\'t read a cut-off answer.');
 });
 
 test('a discover result the SDK client wouldn\'t take (instructions not a string, a capability not an object, a flag not a boolean): initialize, as it falls back', async () => {

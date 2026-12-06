@@ -10,7 +10,8 @@
   and serves `initialize` now reads `"status": 401`, where it read 200. `answers` has each
   request's own answer, and `probedWith` names the one discovery was walked from. `url` is
   the URL as a client sends it: `HTTPS://Example.com/mcp#top` reads
-  `https://example.com/mcp`.
+  `https://example.com/mcp`. `headerMetadataUrl` is the URL the 401's `resource_metadata`
+  names, wherever the metadata was found.
 
 ### Fixed
 
@@ -48,9 +49,13 @@
   the URL as a client sends it, so `HTTPS://Example.com/mcp` or a `#fragment` no longer
   makes a mismatch. A body that doesn't end within `--timeout` is said with the timeout
   ("no JSON-RPC response in 10000 ms"), one that breaks off as that, each with its own
-  next step; a 4xx to `server/discover` whose body doesn't end stops a 2026-07-28 client,
-  as the official SDK client's probe times out. A 4xx body to `server/discover` is read as
-  JSON only, as that client reads it. The ✓ line is printed only when discovery reached the
+  next step, and a request that timed out is told from one that failed; a 4xx to
+  `server/discover` whose body doesn't end stops a 2026-07-28 client, as the official SDK
+  client's probe times out. A 4xx body to `server/discover` is read as JSON only, as that
+  client reads it. A well-known URI the header names is fetched once, as a client fetches
+  it, and the path-aware one keeps the server URL's query, as the official SDK client
+  builds it. A `resource_metadata` that isn't a URL is said as the official SDK client
+  treats it: dropped, the well-known URIs tried. The ✓ line is printed only when discovery reached the
   authorization server's metadata.
   Server text in the report is capped and escaped (the PKCE methods were neither), a
   detail line no longer starts with the server's text, and a URL with `user:password@`

@@ -57,6 +57,8 @@ export interface AuthCheck {
   answers: Partial<Record<Probe, ProbeAnswer>>;
   /** The versions server/discover named: its result's supportedVersions, or an UnsupportedProtocolVersion error's data.supported. */
   supportedVersions?: string[];
+  /** The URL the 401's WWW-Authenticate names as resource_metadata, as written (clipped), wherever the metadata was found. */
+  headerMetadataUrl?: string;
   /** Where the protected resource metadata was found, and how. */
   metadataUrl?: string;
   foundBy?: 'header' | 'well-known path' | 'well-known root';
@@ -333,7 +335,7 @@ interface Got extends ProbeAnswer {
   message?: Record<string, unknown>;
   /** For a redirect that wasn't followed: what would let a client follow it. */
   fix?: string;
-  /** The body didn't end within --timeout (one that broke off isn't this). */
+  /** No answer, or a body that didn't end, within --timeout (one that broke off isn't this). */
   timedOut?: boolean;
 }
 
@@ -343,6 +345,7 @@ const isTimeout = (error: unknown): boolean => error instanceof Error && (error.
 function reason(error: unknown, timeoutMs: number): string {
   if (isTimeout(error)) return `no answer in ${timeoutMs} ms`;
   const cause = error instanceof Error ? (error.cause as { code?: unknown; message?: unknown } | undefined) : undefined;
+  if (cause?.code === 'UND_ERR_SOCKET') return 'the connection closed';
   const text = typeof cause?.code === 'string' ? cause.code : typeof cause?.message === 'string' ? cause.message : error instanceof Error ? error.message : String(error);
   // The sentence it's put in has its own full stop.
   return text.replace(/\.+$/, '').slice(0, 200);
@@ -393,7 +396,7 @@ async function ask(url: string, method: Probe, timeoutMs: number): Promise<Got> 
     }
     return got;
   } catch (error) {
-    return { status: 0, error: reason(error, timeoutMs) };
+    return { status: 0, error: reason(error, timeoutMs), ...(isTimeout(error) ? { timedOut: true } : {}) };
   }
 }
 
@@ -513,6 +516,8 @@ interface Fetched extends ProbeAnswer {
   skipped?: string;
   /** For a redirect that wasn't followed: what would let a client follow it. */
   fix?: string;
+  /** No answer, or a body that didn't end, within --timeout. */
+  timedOut?: boolean;
 }
 
 async function getJson(url: string, timeoutMs: number): Promise<Fetched> {
@@ -520,7 +525,7 @@ async function getJson(url: string, timeoutMs: number): Promise<Fetched> {
   try {
     sent = await send(url, { method: 'GET', headers: { Accept: 'application/json' } }, AbortSignal.timeout(timeoutMs));
   } catch (error) {
-    return { status: 0, error: reason(error, timeoutMs) };
+    return { status: 0, error: reason(error, timeoutMs), ...(isTimeout(error) ? { timedOut: true } : {}) };
   }
   const { r, stopped, fix } = sent;
   if (stopped || !r.ok) {
@@ -533,7 +538,7 @@ async function getJson(url: string, timeoutMs: number): Promise<Fetched> {
     if (read.truncated) return { status: r.status, unread: `over ${MAX_BODY / 1_048_576} MiB` };
     text = read.text;
   } catch (error) {
-    return { status: r.status, unread: isTimeout(error) ? `the body didn't end in ${timeoutMs} ms` : `the body broke off (${reason(error, timeoutMs)})` };
+    return isTimeout(error) ? { status: r.status, unread: `the body didn't end in ${timeoutMs} ms`, timedOut: true } : { status: r.status, unread: `the body broke off (${reason(error, timeoutMs)})` };
   }
   try {
     const json: unknown = JSON.parse(text);
@@ -550,17 +555,18 @@ const fetchedText = (got: Fetched) => (got.skipped ? `not fetched: ${got.skipped
 /** One detail line per document tried. It starts with GET: a line that started with the server's text could be read as a CI workflow command. */
 const fetchLines = (urls: string[], fetches: Fetched[]) => fetches.map((got, i) => `GET ${clip(urls[i], 200)}: ${fetchedText(got)}`);
 
-/** What to do about documents that couldn't be read, by why. */
-function unreadFix(fetches: Fetched[]): string {
+/** What to do about documents that couldn't be read, by why. `named`: the first is the URL the 401's resource_metadata names. */
+function unreadFix(fetches: Fetched[], named = false): string {
   const fixes = new Set<string>();
-  for (const f of fetches) {
+  for (const [i, f] of fetches.entries()) {
     if (f.skipped === ON_MACHINE) fixes.add('Serve the metadata at an address a client on another machine can reach, and name it there.');
     else if (f.skipped === ON_PRIVATE) fixes.add('Serve the metadata at an address a client outside your network can reach, and name it there.');
     else if (f.skipped === TOO_LONG) fixes.add('Check the URL: one over 2,048 characters is usually a mistake.');
     else if (f.skipped) fixes.add('Name the metadata by its https URL.');
     else if (f.unread?.startsWith('over')) fixes.add(`Keep the document under ${MAX_BODY / 1_048_576} MiB: it's a few kilobytes of JSON.`);
-    else if (f.unread?.startsWith("the body didn't end")) fixes.add('Make sure the metadata is served in time (or rerun with a longer --timeout).');
+    else if (f.timedOut) fixes.add('Make sure the metadata is served in time (or rerun with a longer --timeout).');
     else if (f.fix) fixes.add(f.fix.replace(/^Serve it /, 'Serve the metadata '));
+    else if (named && i === 0 && f.status >= 500) fixes.add('Fix the server error at the URL resource_metadata names.');
     else if (f.status === 0 || f.status === 401 || f.status === 403 || f.status === 429 || f.status >= 500 || f.unread) fixes.add('Run the check again from another network.');
   }
   return [...fixes].join(' ') || 'Run the check again from another network.';
@@ -586,7 +592,7 @@ function unreadable(fetches: Fetched[]): boolean {
 export function wellKnownResource(url: string): { path: string; root: string } {
   const u = new URL(url);
   const path = u.pathname.replace(/\/$/, '');
-  return { path: `${u.origin}/.well-known/oauth-protected-resource${path}`, root: `${u.origin}/.well-known/oauth-protected-resource` };
+  return { path: `${u.origin}/.well-known/oauth-protected-resource${path}${u.search}`, root: `${u.origin}/.well-known/oauth-protected-resource` };
 }
 
 /** The spec's order for an authorization server's metadata: RFC 8414 then OpenID Connect, path-aware. */
@@ -625,8 +631,9 @@ function kindOf(answer: ProbeAnswer): Kind {
 /** What to do about a request that neither asked for credentials nor was served, given how the other protocol's request was answered. */
 function fixFor(probe: Probe, answer: Got, other: { probe: Probe; kind: Kind }): string {
   if (answer.fix) return answer.fix.replace(/^Serve it /, 'Serve MCP ');
-  if (answer.status === 0 || answer.timedOut) return `Make sure ${probe} is answered in time (or rerun with a longer --timeout): a client can't go on without an answer.`;
-  if (isOk(answer.status) && answer.error) return `The answer to ${probe} broke off before it ended: make sure the server sends it whole, since a client can't read a cut-off answer.`;
+  if (answer.timedOut) return `Make sure ${probe} is answered in time (or rerun with a longer --timeout): a client can't go on without an answer.`;
+  if (answer.status === 0) return `Make sure ${probe} reaches the server and is answered (or run the check again from another network): a client can't go on without an answer.`;
+  if (isOk(answer.status) && answer.error) return `The answer to ${probe} broke off before it ended: make sure the server sends it whole (or run the check again from another network), since a client can't read a cut-off answer.`;
   if (answer.status === 429) return `${probe} was rate-limited (HTTP 429): run the check again later.`;
   if (answer.status >= 500) return `Fix the server error on ${probe}: a client can't go on past it.`;
   if (answer.reply === 'none') return `Answer ${probe} with a JSON-RPC response${probe === 'server/discover' ? ' (a result, or "method not found" from a server that doesn\'t speak 2026-07-28)' : ''}.`;
@@ -644,7 +651,9 @@ function asSent(typed: string): string {
   try {
     const u = new URL(typed);
     u.hash = '';
-    return u.href.endsWith('/') && u.pathname === '/' && !typed.replace(/#.*$/, '').endsWith('/') ? u.href.slice(0, -1) : u.href;
+    // As the parser reads the text: tabs and newlines dropped, space at either end trimmed.
+    const read = typed.replace(/[\t\n\r]/g, '').replace(/^[\0- ]+|[\0- ]+$/g, '').replace(/#.*$/, '');
+    return u.href === `${u.origin}/` && !/[/\\]$/.test(read) ? u.href.slice(0, -1) : u.href;
   } catch {
     return typed;
   }
@@ -727,7 +736,7 @@ export async function authCheck(typed: string, timeoutMs = 15_000): Promise<Auth
         'info',
         `${url} answered ${said} without credentials, none with 401, so a client isn't told to log in.`,
         [modernAnswer, legacyAnswer].find((a) => a.fix)?.fix?.replace(/^Serve it /, 'Serve MCP ') ??
-        (sent.some(([, a]) => a.status === 0 || (isOk(a.status) && a.error))
+        ([modernAnswer, legacyAnswer].some((a) => a.status === 0 || a.timedOut || (isOk(a.status) && a.error))
           ? 'Some requests got no answer, or one that broke off: run the check again, with a longer --timeout or from another network.'
           : sent.some(([, a]) => a.status === 403)
             ? 'A server that wants OAuth answers 401 with WWW-Authenticate, not 403.'
@@ -742,8 +751,18 @@ export async function authCheck(typed: string, timeoutMs = 15_000): Promise<Auth
 
   // 1. Where the protected resource metadata is: the header first, then the well-known URIs.
   const fromHeader = resourceMetadataOf(answer.wwwAuthenticate);
+  if (fromHeader) out.headerMetadataUrl = clip(fromHeader, 2000);
   const known = wellKnownResource(url);
-  const tries: [string, AuthCheck['foundBy']][] = [...(fromHeader ? ([[fromHeader, 'header']] as [string, AuthCheck['foundBy']][]) : []), [known.path, 'well-known path'], [known.root, 'well-known root']];
+  const href = (u: string) => {
+    try {
+      return new URL(u).href;
+    } catch {
+      return u;
+    }
+  };
+  // A well-known URI the header names is the header's: fetched once, as a client fetches it.
+  const wellKnown = ([[known.path, 'well-known path'], [known.root, 'well-known root']] as [string, AuthCheck['foundBy']][]).filter(([u]) => !fromHeader || href(u) !== href(fromHeader));
+  const tries: [string, AuthCheck['foundBy']][] = [...(fromHeader ? ([[fromHeader, 'header']] as [string, AuthCheck['foundBy']][]) : []), ...wellKnown];
   let prm: Record<string, unknown> | undefined;
   const prmFetches: Fetched[] = [];
   const headerSkipped = fromHeader ? notFetchable(fromHeader, url) : undefined;
@@ -758,7 +777,7 @@ export async function authCheck(typed: string, timeoutMs = 15_000): Promise<Auth
     }
   }
   if (!prm && unreadable(prmFetches)) {
-    say('auth/discovery', 'info', `${out.wwwAuthenticate ? "Couldn't read" : "The 401 has no WWW-Authenticate header, and toolmenu couldn't read"} the protected resource metadata, so whether it's there wasn't checked: a 403, a 5xx, no answer, a URL or redirect toolmenu doesn't follow, or a body it doesn't read says nothing about the document.`, unreadFix(prmFetches), fetchLines(tries.map(([u]) => u), prmFetches));
+    say('auth/discovery', 'info', `${out.wwwAuthenticate ? "Couldn't read" : "The 401 has no WWW-Authenticate header, and toolmenu couldn't read"} the protected resource metadata, so whether it's there wasn't checked: a 403, a 5xx, no answer, a URL or redirect toolmenu doesn't follow, or a body it doesn't read says nothing about the document.`, unreadFix(prmFetches, !!fromHeader), fetchLines(tries.map(([u]) => u), prmFetches));
     return out;
   }
   if (!out.wwwAuthenticate && !prm) {
@@ -785,11 +804,11 @@ export async function authCheck(typed: string, timeoutMs = 15_000): Promise<Auth
       'error',
       `No OAuth protected resource metadata where the spec says to look, so a client that follows it can't find where to log in. MCP servers MUST serve it (RFC 9728), named in the 401's WWW-Authenticate header or at a well-known URI.`,
       'Serve the metadata at /.well-known/oauth-protected-resource (with the MCP path appended), and name it in the 401: WWW-Authenticate: Bearer resource_metadata="…".',
-      [...(fromHeader ? [`named in WWW-Authenticate: ${clip(fromHeader, 200)} (${headerSkipped ? `not fetched: ${headerSkipped}` : 'not JSON, or not there'})`] : []), `tried ${known.path}`, `tried ${known.root}`],
+      [...(fromHeader ? [`named in WWW-Authenticate: ${clip(fromHeader, 200)} (${headerSkipped ? `not fetched: ${headerSkipped}` : 'not JSON, or not there'})`] : []), ...wellKnown.map(([u]) => `tried ${u}`)],
     );
     return out;
   }
-  if (fromHeader && out.metadataUrl !== fromHeader) {
+  if (fromHeader && out.foundBy !== 'header') {
     const head = prmFetches[0];
     const got = [`GET ${clip(fromHeader, 200)}: ${fetchedText(head)}`];
     if (head.fix) {
@@ -803,7 +822,13 @@ export async function authCheck(typed: string, timeoutMs = 15_000): Promise<Auth
       say('auth/discovery',
         'info',
         `The 401's WWW-Authenticate names ${clip(fromHeader, 200)}, which toolmenu couldn't read, so whether it serves the metadata wasn't checked. The well-known URI serves it, and the rest was checked from there, but a client that has the header's URL uses only that: the official SDK client doesn't try the well-known URIs then.`,
-        head.status >= 500 ? `Fix the server error at ${clip(fromHeader, 200)}, or point resource_metadata at the URL that serves the metadata.` : unreadFix([head]),
+        head.status >= 500 ? 'Fix the server error at the URL resource_metadata names, or point resource_metadata at the URL that serves the metadata.' : unreadFix([head]),
+        got);
+    } else if (headerSkipped === 'not a URL') {
+      say('auth/discovery',
+        'warn',
+        `The 401's WWW-Authenticate names ${clip(fromHeader, 200)} as resource_metadata, which isn't a URL. The well-known URI serves the metadata, and the official SDK client, which drops a resource_metadata it can't parse, finds it there; a client that uses the header's value as given doesn't.`,
+        'Point resource_metadata at the https URL that serves the metadata.',
         got);
     } else {
       say('auth/discovery',
@@ -962,7 +987,7 @@ export function authCheckText(checked: AuthCheck): string {
     // client walks it: an answer that stopped earlier (unread, unreached, nothing asked)
     // checked nothing to tick, and metadata found at a well-known URI while the header
     // names another URL isn't where a client that has the header looks.
-    checked.serverMetadataUrl && !checked.findings.some((f) => f.severity !== 'info') && !(resourceMetadataOf(checked.wwwAuthenticate) && checked.foundBy !== 'header') ? '✓ discovery works the way the spec says' : '',
+    checked.serverMetadataUrl && !checked.findings.some((f) => f.severity !== 'info') && !(checked.headerMetadataUrl && checked.foundBy !== 'header') ? '✓ discovery works the way the spec says' : '',
   ];
   return lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
 }

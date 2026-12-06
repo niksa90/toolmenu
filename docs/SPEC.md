@@ -1308,7 +1308,8 @@ everything a PR controls is untrusted. What changed:
 > leading white space before it looks for `::`, and the text report's detail lines are
 > indented and can start with a tool's name, so a tool named `::error::x` made one; a
 > newline in a name did the same in a JUnit or HTML file printed to a log, and the runner
-> reads `##[` anywhere in a line. Now `terminalSafe()` writes a `::` that starts a line as
-> `\u003a:` (not for `--format github`, whose own lines are commands), and `##[`, `##vso[`
-> and `##teamcity[` as `\u0023#[`; JUnit and HTML write newlines, and that first `#`, as
-> references, and HTML shows the hidden characters as escapes, as the text report does.
+> reads `##[` anywhere in a line, the `--sarif` file's included. Now `terminalSafe()` writes
+> a `::` that starts a line as `\u003a:` (not for `--format github`, whose own lines are
+> commands), and `##[`, `##vso[` and `##teamcity[` as `\u0023#[`, in the printed report and
+> the SARIF file alike; JUnit and HTML write newlines, and that first `#`, as references,
+> and HTML shows the hidden characters as escapes, as the text report does.
