@@ -126,10 +126,13 @@ is wrong until shown otherwise.
     for a key, a token, a paid plan or an x402 payment, which the bench never has.
     Timeouts and schema errors stay the server's: they fail in a client too. Hosted
     servers get 10 calls at most, so a transient failure isn't retried.
-  - When the metadata names another URL on the same host than the one the registry
-    lists, discovery runs there too (`auth-resource.json`); if it passes, the
-    `auth/resource-metadata` error is kept as kind `registry`: the registry entry is
-    wrong, not the server.
+  - When the metadata names a URL below the one the registry lists (listed
+    `https://host`, metadata `https://host/mcp`), discovery runs there too
+    (`auth-resource.json`); if it passes, the `auth/resource-metadata` finding is kept as
+    kind `registry`: the registry entry is wrong, not the server. Metadata naming a parent
+    (`https://host/` for `https://host/mcp`) or a sibling stays the server's: an auth
+    layer answers 401 on every path, so passing there proves nothing about the listing.
+    `scripts/refile-registry.py` applies the rule to an earlier week's findings.
 - **Vendor and Docker catalog servers** that need a service (a setting names a URL, host
   or database) get `http://localhost:9`, where nothing answers, in a container with no
   network. `build-vendors.py` keeps their failures to connect, and a hang after them, as
@@ -137,7 +140,12 @@ is wrong until shown otherwise.
 - **stdio servers with a new release, and new ones** (at most 1,000), in containers, with
   the sealed pass that calls every tool (`SEALED=1`) and `snapshot --read-resources`.
   `results/weekly/stdio-versions.tsv` records which version of each package was last
-  checked.
+  checked, and the arguments it was started with: a package is tried again when either
+  changes.
+  - Each package starts with the arguments the registry gives it (`registry-stdio.py`):
+    many CLIs serve MCP only behind a subcommand (`snyk mcp -t stdio`, `gk mcp`) and print
+    their help when started bare. A package with a required argument the bench has no
+    value for is left out, as is one whose value isn't a plain word.
   - The candidates are ranked by last week's npm downloads (`scripts/npm-downloads.py`,
     cached in `results/weekly/npm-downloads.tsv` and refreshed after 28 days), and at
     most 2 come from one publisher (`PER_PUBLISHER`): the GitHub owner of the
@@ -152,7 +160,9 @@ is wrong until shown otherwise.
   - The vendors' own npm servers (`corpus/vendors-npm.tsv`, matched by exact package name) are left out: their pass
     checks them every week, started with their own command and settings, where a
     generic start could fail for the run's reasons and count against them.
-- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`). It opens with
+- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`). A finding that leaves the list because it's now filed as the run's or the
+  registry's says so ("now filed as …"), instead of "gone" or "fixed", and a release whose
+  version went down (the latest tag moved to another line) is marked. It opens with
   toolmenu's own change when there is one, the version step and the CHANGELOG entries
   that are new since last week, since a new rule moves the numbers as surely as a server
   does. Then: servers that
