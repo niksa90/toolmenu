@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.31.0
+## Unreleased
 
 ### New
 
@@ -17,6 +17,8 @@
   timeout before every start. One more connection or process for the era probe, one more
   stdio process for the version and method probes; `--protocol` turns them off.
   [docs/snapshot.md](docs/snapshot.md#which-clients-can-reach-the-server).
+
+## 0.31.0
 
 ### Changes
 
