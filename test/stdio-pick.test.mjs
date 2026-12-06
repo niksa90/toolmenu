@@ -134,3 +134,45 @@ test('stdio pick: unscoped packages with no repository are capped by their regis
     'com.genco once; io.github.Genco is the owner genco, a different namespace from com.genco; no namespace: the package');
   assert.deepEqual(readFileSync(join(dir, 'picked.tsv'), 'utf8').trim().split('\n').slice(1).map((l) => l.split('\t')[1]), ['com.genco', 'genco', 'someone', 'bare']);
 });
+
+test('registry-stdio: the registry\'s fixed arguments go in the arguments column; a required one with no value still skips the package', async () => {
+  const dir = tempDir();
+  writeFileSync(join(dir, 'exclude.tsv'), '');
+  const entry = (identifier, packageArguments) => ({ server: { name: `io.example/${identifier}`, repository: { url: '' },
+    packages: [{ registryType: 'npm', identifier, version: '1.0.0', transport: { type: 'stdio' }, packageArguments }] } });
+  const server = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ servers: [
+      entry('snyk', [{ type: 'positional', value: 'mcp' }, { type: 'named', name: '-t', value: 'stdio' }]),
+      entry('needs-a-path', [{ type: 'positional', isRequired: true, valueHint: 'path' }]),
+      entry('spacey', [{ type: 'positional', value: 'two words' }]),
+      entry('plain', null),
+    ], metadata: {} }));
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const env = { ...process.env, MCP_REGISTRY: `http://127.0.0.1:${server.address().port}`, NO_PROXY: '127.0.0.1', no_proxy: '127.0.0.1' };
+  let stdout = '';
+  const code = await new Promise((ok) => {
+    const p = spawn('python3', ['-I', join(ROOT, 'bench/scripts/registry-stdio.py'), join(dir, 'exclude.tsv')], { env });
+    p.stdout.on('data', (d) => { stdout += d; });
+    p.on('exit', ok);
+  });
+  server.close();
+  assert.equal(code, 0);
+  const rows = Object.fromEntries(stdout.trim().split('\n').map((l) => l.split('\t')).map((c) => [c[1], c[4] ?? '']));
+  assert.deepEqual(rows, { 'snyk@1.0.0': 'mcp -t stdio', 'plain@1.0.0': '' },
+    'snyk starts as `snyk mcp -t stdio`; a required argument with no value, or a value with a space, skips the package');
+});
+
+test('stdio pick: a package tried without the registry\'s arguments is a candidate again once it has them, then not until a new release', () => {
+  const dir = tempDir();
+  const versions = join(dir, 'versions.tsv'), registry = join(dir, 'registry.tsv'), tried = join(dir, 'try.tsv');
+  writeFileSync(versions, 'snyk\t1.0.0\t2026-12-06\nplain\t1.0.0\t2026-12-06\n');
+  writeFileSync(registry, ['snyk\tsnyk@1.0.0\t\t\tmcp -t stdio\tio.snyk/mcp', 'plain\tplain@1.0.0\t\t\t\tio.example/plain'].join('\n') + '\n');
+  const ids = () => py([DELTA, 'candidates', versions, registry]).stdout.trim().split('\n').filter(Boolean).map((l) => l.split('\t')[0]);
+  assert.deepEqual(ids(), ['snyk'], 'started bare last time; the registry gives arguments now');
+  writeFileSync(tried, 'snyk\tsnyk@1.0.0\t\t\tmcp -t stdio\tio.snyk/mcp\n');
+  assert.equal(py([DELTA, 'record', versions, tried, '2026-12-13']).status, 0);
+  assert.ok(readFileSync(versions, 'utf8').includes('snyk\t1.0.0\t2026-12-13\tmcp -t stdio\n'), 'the arguments are recorded');
+  assert.deepEqual(ids(), [], 'same version, same arguments: not again');
+});
