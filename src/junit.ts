@@ -11,7 +11,7 @@
  * tool), not the message: messages carry counts that change between runs, and CI
  * systems track a test's history by its name.
  */
-import { HIDDEN_SOURCE } from './sanitize.js';
+import { HIDDEN_SOURCE, RUNNER_COMMAND } from './sanitize.js';
 import { SEVERITY_RANK, type Finding, type Severity } from './types.js';
 import { VERSION } from './version.js';
 import { toolsOf } from './sarif.js';
@@ -25,14 +25,18 @@ export interface JunitOptions {
   target?: string;
 }
 
-/** Hidden characters but tab and newline, which XML keeps as they are. */
-const HIDDEN_IN_XML = new RegExp(`(?![\\t\\n])${HIDDEN_SOURCE}`, 'gu');
+/** Hidden characters but tab, which XML keeps as it is. */
+const HIDDEN_IN_XML = new RegExp(`(?!\\t)${HIDDEN_SOURCE}`, 'gu');
 
 /**
  * Text that is safe inside an XML attribute or element: C0 controls XML can't hold are
- * dropped; the rest a terminal or a reader would act on or not see (CR, DEL, C1, bidi
- * and other format characters; the same class reports escape) as character references,
- * so --format junit printed to a terminal carries none of them raw.
+ * dropped; the rest a terminal or a reader would act on or not see (newline, CR, DEL,
+ * C1, bidi and other format characters; the same class reports escape) as character
+ * references, which an XML parser reads back as the same characters. So --format junit
+ * printed to a CI log carries none of them raw, no line of it starts with the server's
+ * text (a detail line that starts with a tool named `::error::x` stays inside its
+ * element's line), and a runner's logging-command prefix (##[, ##vso[, ##teamcity[) has
+ * its first # as a reference.
  */
 export function xml(text: string): string {
   return text
@@ -41,7 +45,8 @@ export function xml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(HIDDEN_IN_XML, (c) => `&#x${c.codePointAt(0)!.toString(16)};`);
+    .replace(HIDDEN_IN_XML, (c) => `&#x${c.codePointAt(0)!.toString(16)};`)
+    .replace(RUNNER_COMMAND, '&#35;');
 }
 
 function body(f: Finding): string {

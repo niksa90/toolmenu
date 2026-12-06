@@ -1,9 +1,113 @@
 # Changelog
 
-## Unreleased
+## 0.31.0
+
+### Changes
+
+- **`auth check --json`: `status` and `wwwAuthenticate` are the 401 discovery was walked
+  from**, not `initialize`'s answer; with no 401, the 2026-07-28 client's last answer
+  (`server/discover` or `tools/list`). A server that asks a 2026-07-28 client to log in
+  and serves `initialize` now reads `"status": 401`, where it read 200. `answers` has each
+  request's own answer, and `probedWith` names the one discovery was walked from. `url` is
+  the URL as a client sends it: `HTTPS://Example.com/mcp#top` reads
+  `https://example.com/mcp`. `headerMetadataUrl` is the URL the 401's `resource_metadata`
+  names, wherever the metadata was found.
+
+### Fixed
+
+- **`auth check` sends what both kinds of client send.** It sent only the 2025
+  `initialize`, so a server that refuses 2025 before it checks credentials answered 400,
+  and `auth check` said no client is told to log in. It now sends `server/discover` with
+  the 2026-07-28 headers and `_meta`, then `tools/list` when discover answers with a
+  usable 2026-07-28 result, and always `initialize`, and reads every 2xx body (an HTTP
+  200 can carry a JSON-RPC error; to `initialize`, as in a 400, that's the 2025 handshake
+  turned down, not a missing login). After discover it goes on, falls back or stops as the
+  official SDK client's probe does. Discovery is walked from any 401, preferring one that
+  names the metadata. When the two kinds of client fare differently (one asked to log in
+  and the other served or refused, one served and the other refused, two 401s that point
+  to different metadata), `auth/discovery` says so as info. `--json` has every answer
+  (`answers`), the 401 discovery was walked from (`probedWith`), and the versions
+  discover named (`supportedVersions`).
+- **`auth check` reads at most 1 MiB of any body**, counted after decompression (metadata
+  documents were read whole), and follows redirects by hand, as the official SDK client
+  (2.4) does by default: within the origin only, at most five, a POST only on 307 or 308.
+  Each redirect it doesn't follow is said with its own next step. A URL the server names is fetched only if
+  it's https: a `resource_metadata` that isn't is reported unchecked, and an
+  authorization server that isn't is an `auth/resource-metadata` error (an issuer is an
+  https URL, RFC 8414 §2); one that wasn't a URL at all crashed the command. A server
+  can't send `auth check` to this machine unless it's on it too, nor to a private network
+  unless it's on one or on this machine: a URL it names there isn't fetched (the address
+  as written, an IPv4 address inside IPv6 by its IPv4; a name isn't resolved first), and
+  an authorization server there is said as unchecked. A document
+  it doesn't read is reported as unchecked, not missing, with a next step that fits why.
+  That includes a `resource_metadata` the 401 names when a well-known URI serves the
+  metadata (it was "isn't there", a warn, after a 5xx), and the ✓ line isn't printed then,
+  since a client that has the header's URL uses only that; a redirect there that the
+  official SDK client doesn't follow is a warn with the redirect's own next step, since
+  that client doesn't try the well-known URIs once the header names a URL. An authorization
+  server URL over 2,048 characters is unchecked, not an error. `resource` is compared with
+  the URL as a client sends it, so `HTTPS://Example.com/mcp` or a `#fragment` no longer
+  makes a mismatch. A body that doesn't end within `--timeout` is said with the timeout
+  ("no JSON-RPC response in 10000 ms"), one that breaks off as that, each with its own
+  next step, and a request that timed out is told from one that failed; a 4xx to
+  `server/discover` whose body doesn't end stops a 2026-07-28 client, as the official SDK
+  client's probe times out. A 4xx body to `server/discover` is read as JSON only, as that
+  client reads it. A well-known URI the header names is fetched once, as a client fetches
+  it, and the path-aware one keeps the server URL's query, as the official SDK client
+  builds it. A `resource_metadata` that isn't a URL is said as the official SDK client
+  treats it: dropped, the well-known URIs tried. The ✓ line is printed only when discovery reached the
+  authorization server's metadata.
+  Server text in the report is capped and escaped (the PKCE methods were neither), a
+  detail line no longer starts with the server's text, and a URL with `user:password@`
+  is refused however it's written (`https:///user:pw@host` included), as `check_auth`
+  refuses it, without printing it. `--format markdown` and `github` are refused
+  too: they printed the text report as it was. The bench gives `auth check` a 10-second
+  `--timeout` per request, so its nine requests fit the batch's two minutes.
+- **A CI runner's logging commands can't come from a server's text.** GitHub's runner
+  reads `::error::`, `::add-mask::` or `::stop-commands::` at the start of a line once it
+  has trimmed the line's leading space, and `##[error]`, `##[set-output …]` or
+  `##[add-mask]` anywhere in a line. The text report's detail lines are indented and can
+  start with a tool's name, so a tool named `::error::x` made a command; so did a newline
+  in a name in a JUnit or HTML file printed to a log, and the `--sarif` file carried `##[`
+  as it was. Every report toolmenu prints now breaks a `::` that starts a line on its
+  first `:` (not `--format github`, whose own lines are commands), and every report and
+  JUnit, HTML and SARIF file breaks `##[`, Azure
+  Pipelines' `##vso[` and TeamCity's `##teamcity[` on the first `#` (`\u003a` and
+  `\u0023` in text and JSON, which JSON reads back as the same text; references in XML
+  and HTML, which write a newline as one too). The HTML report shows control and
+  invisible characters as escapes, as the text report does; it wrote them raw.
+- **`--timeout` takes whole milliseconds, up to 2147483647.** `auth check --timeout 1500.5`
+  crashed, and past 2^31 - 1 Node runs a timer after 1 ms.
+- **`spec/discover` under `--protocol legacy`** (or `"protocol": "legacy"` in the config)
+  says the run was held to 2025, so `server/discover` wasn't tried. It said the server
+  had no working `server/discover`, which the run never asked about.
+- **`spec/deprecated` is documented as what it checks**: the `logging` capability. The
+  docs said it also caught Sampling, Roots and HTTP+SSE, but Sampling and Roots are client
+  capabilities (a server that asks for them gets `session/undeclared-input`), and
+  toolmenu doesn't speak HTTP+SSE. The message now gives the earliest removal: the first
+  revision released on or after 2027-07-28.
+
+### Docs
+
+- **The prompt-cache rules cite MCP's own Client Best Practices.** "Adding or removing
+  tool definitions mid-conversation invalidates that cache" now backs `session/mid-insert`
+  and `session/append` in RULES.md, the session page, the README and a dated note in
+  SPEC §12. It's guidance for hosts, not a MUST, so no severity changes.
+- **SPEC §4's `spec/deprecated` row has a dated correction**: the rule checks the
+  `logging` capability only.
+- **The README's License section is at the end**, not inside the badge paragraph, where
+  GitHub and npm showed it as a heading between the badges.
+- **`docs/plans/0.31-2026-12-gaps.md`**: what the spec, its extensions and its docs added
+  since the 0.15 plan, and the order to build it in. The 0.15 plan's status line now says
+  it's built.
 
 ### Bench
 
+- **The reference server is pinned at `server-everything` 2.4.1** (was 2.1.0), which
+  adds the Events extension. toolmenu gives the same findings on both, all checked by
+  hand. bench/README.md now also runs it with `--protocol legacy`: both versions answer
+  the 2025 handshake, and 2.4.1 lists 19 tools there against 23 on 2026-07-28 (the tools
+  for features only one protocol has; 2.1.0 lists 22 on 2026-07-28).
 - **stdio packages start with the registry's arguments.** Many of the most-installed
   packages are CLIs that serve MCP behind a subcommand the registry gives (`snyk mcp -t
   stdio`, `gk mcp`); started bare they printed their help, and 348 of 2026-12-06's 1,000

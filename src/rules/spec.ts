@@ -181,6 +181,16 @@ export const discover: Rule = {
     if (ctx.era !== 'legacy') return [];
     // A refused server/discover is spec/discover-refused's, said once there.
     if (ctx.discoverRefused) return [];
+    // Held to 2025 (the flag or the config): server/discover was never tried, so the run
+    // says nothing about whether the server has it.
+    if (ctx.pinned === 'legacy') {
+      return [
+        {
+          message: `This run was held to the 2025 handshake (protocol ${ctx.protocolVersion}) by --protocol legacy or "protocol": "legacy" in the config, so server/discover wasn't tried and whether the server speaks 2026-07-28 wasn't checked. Rules for 2026-07-28 were skipped.`,
+          fix: 'Rerun with --protocol auto (or modern) to check the server as a 2026-07-28 client meets it.',
+        },
+      ];
+    }
     // A later process got 2026-07-28: this one's server/discover probe went unanswered in
     // time, and the SDK falls back to 2025 then (stdio). The server does speak 2026-07-28.
     if (ctx.laterModern) {
@@ -221,12 +231,15 @@ export const deprecated: Rule = {
   id: 'spec/deprecated',
   severity: 'info',
   since: '2026-07-28',
-  summary: 'Deprecated features still advertised',
+  summary: 'Advertises the deprecated logging capability',
   run(ctx) {
+    // Of the features 2026-07-28 deprecates, logging is the one a server advertises.
+    // Sampling and roots are the client's to declare; a server that asks for them is
+    // session/undeclared-input's.
     if ('logging' in ctx.capabilities) {
       return [
         {
-          message: 'The server advertises the logging capability, which 2026-07-28 deprecates (SEP-2577), so clients may stop asking for its logs.',
+          message: 'The server advertises the logging capability, which 2026-07-28 deprecates (SEP-2577), so clients may stop asking for its logs. It can be removed in the first revision released on or after 2027-07-28.',
           fix: 'Stop advertising logging; log to stderr or through OpenTelemetry instead.',
         },
       ];

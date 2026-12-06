@@ -16,14 +16,15 @@ one() {
   # One folder per URL (a registry name can cover several: com.cloudflare.mcp/mcp has 15).
   name=$1; url=$2; d="$OUT/$(printf '%s' "${url#https://}" | tr -c 'A-Za-z0-9._-' '_')"; mkdir -p "$d"; cd "$d" || return
   printf '%s\n' "$url" > url.txt; printf '%s\n' "$name" > name.txt
-  timeout 120 node "$T" auth check --json "$url" > auth.json 2> auth-err.txt
+  # --timeout is per request, and auth check sends up to nine: 9 × 10 s fits in 120.
+  timeout 120 node "$T" auth check --json --timeout 10000 "$url" > auth.json 2> auth-err.txt
   # The metadata names a URL below the listed one (the registry lists https://host, the
   # server is at https://host/mcp): check discovery there too, so build-http.py can tell a
   # wrong registry entry from a server that gets its metadata wrong. Discovery only. A
   # parent or a sibling is the server's own metadata, so it isn't checked.
   rm -f auth-resource.json  # a rerun on the same date reuses the folder
   res=$(node -e 'try{const a=JSON.parse(require("fs").readFileSync("auth.json","utf8"));const u=new URL(process.argv[1]),r=new URL(a.resource);const up=u.pathname.replace(/\/$/,""),rp=r.pathname.replace(/\/$/,"");if(r.origin===u.origin&&rp!==up&&rp.startsWith(up+"/"))console.log(r.href)}catch{}' "$url")
-  [ -n "$res" ] && timeout 120 node "$T" auth check --json "$res" > auth-resource.json 2>> auth-err.txt
+  [ -n "$res" ] && timeout 120 node "$T" auth check --json --timeout 10000 "$res" > auth-resource.json 2>> auth-err.txt
   timeout 420 node "$T" snapshot --json --timeout 30000 --lists prompts,resources --read-resources --max-reads 5 --client claude-code $AUTH_FLAG --out menu.json "$url" > snapshot.json 2> snapshot-err.txt
   sc=$?
   tools=$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync("snapshot.json","utf8")).tools||0)}catch{console.log(0)}')

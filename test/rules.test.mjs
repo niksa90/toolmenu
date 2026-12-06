@@ -180,6 +180,17 @@ test('2026-07-28 rules are skipped for 2025-era servers and run for modern ones'
   assert.deepEqual(modern, ['spec/cache-hints', 'spec/cache-hints', 'spec/deprecated']);
 });
 
+test('spec/deprecated: the logging capability, with the earliest removal; nothing for a server without it', () => {
+  const tools = [tool('ping_service', [], { annotations: { readOnlyHint: true } })];
+  const modern = { listMeta: { ttlMs: 60000, cacheScope: 'private' }, protocolVersion: '2026-07-28', era: 'modern' };
+  const [found] = lint(tools, { ...modern, capabilities: { tools: {}, logging: {} } }).filter((f) => f.rule === 'spec/deprecated');
+  assert.equal(found.severity, 'info');
+  assert.match(found.message, /logging capability, which 2026-07-28 deprecates/);
+  assert.match(found.message, /first revision released on or after 2027-07-28/);
+  assert.match(found.fix, /Stop advertising logging/);
+  assert.deepEqual(lint(tools, { ...modern, capabilities: { tools: {} } }).filter((f) => f.rule === 'spec/deprecated'), []);
+});
+
 test('config can turn rules off, change severity, and ignore tools', () => {
   const tools = [tool('get_thing', ['id'])];
   assert.ok(!ids(lint(tools, {}, { rules: { 'naming/vague-id': 'off' } })).some((i) => i.startsWith('naming/vague-id')));

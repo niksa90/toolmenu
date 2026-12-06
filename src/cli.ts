@@ -9,10 +9,9 @@ import { loadConfig, type Config } from './config.js';
 import { ELICITATIONS, PROTOCOLS, type Elicitation, type Protocol, type Target } from './connect.js';
 import { comparedTools, diffMenus } from './diff.js';
 import { formatReview, reviewMenus } from './review.js';
-import { authCheck } from './auth-check.js';
+import { authCheck, authCheckText } from './auth-check.js';
 import { loadMenu } from './menu.js';
 import { history, historyCsv } from './history.js';
-import { findingLines } from './report.js';
 import { counts, formatDiff, formatHistory, formatPlan, formatSession, formatSnapshot, type Format } from './report.js';
 import { loadScenario, session, starterScenario, unlockListers, valuesFromListing } from './session.js';
 import { listTools, quietExclusions } from './connect.js';
@@ -112,7 +111,8 @@ export async function main(given: string[]): Promise<number> {
   const emit = async (report: string, findings: Finding[], command: string, menuPath: string | undefined, html?: () => string) => {
     if (values.html !== undefined && html) await writeFile(values.html, html());
     const menu = values['sarif-menu'] ?? menuPath;
-    const sarif = values.sarif !== undefined || sarifToStdout ? toSarif(findings, { command, menuPath: menu }) + '\n' : undefined;
+    // terminalSafe: the --sarif file can be printed to a CI log too; its escapes read back as the same JSON.
+    const sarif = values.sarif !== undefined || sarifToStdout ? terminalSafe(toSarif(findings, { command, menuPath: menu })) + '\n' : undefined;
     // session's menuPath is where SARIF points, not what it checked (a live server): no target there.
     const junit = values.junit !== undefined || junitToStdout ? toJunit(findings, { command, failOn, target: command === 'session' ? undefined : menuPath }) + '\n' : undefined;
     if (values.sarif !== undefined) await writeFile(values.sarif, sarif!);
@@ -127,14 +127,16 @@ export async function main(given: string[]): Promise<number> {
   const show = (report: string) => {
     // JSON too: JSON.stringify leaves bidi and other format characters raw, and the
     // escapes terminalSafe writes read back as the same characters.
-    const safe = terminalSafe(report);
+    const safe = terminalSafe(report, format === 'github');
     if (format === 'json') return safe;
     return format === 'text' && colourFor(process.stdout) ? colourise(safe) : safe;
   };
   const failOn = (values['fail-on'] ?? 'error') as Severity;
   if (!(failOn in SEVERITY_RANK)) throw new UsageError(`--fail-on must be error, warn or info`);
   const timeoutMs = values.timeout ? Number(values.timeout) : 30_000;
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new UsageError(`--timeout must be a positive number of milliseconds`);
+  // Whole milliseconds a timer holds: AbortSignal.timeout throws on a fraction, and Node
+  // runs a timer set past 2^31 - 1 ms after 1 ms.
+  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) throw new UsageError(`--timeout must be a whole number of milliseconds, from 1 to 2147483647`);
 
   if (sub === 'mcp') {
     if (command || rest.length) throw new UsageError('mcp takes no server: it is one. Add it to a client as: npx -y toolmenu mcp');
@@ -149,23 +151,24 @@ export async function main(given: string[]): Promise<number> {
   guardStream(process.stdout);
   guardStream(process.stderr);
   if (sub === 'auth' && rest[0] === 'check') {
+    // Neither is made for it: the text report would go out as it is, with no markdown
+    // escaping and no annotations.
+    if (format === 'markdown' || format === 'github') throw new UsageError('auth check prints text or json.');
     if (rest.length !== 2) throw new UsageError('auth check needs one server URL: toolmenu auth check https://example.com/mcp');
-    if (!/^https:\/\//.test(rest[1])) throw new UsageError(`"${rest[1]}" isn't an https URL.`);
+    let target: URL;
+    try {
+      target = new URL(rest[1]);
+    } catch {
+      throw new UsageError("That isn't a URL: auth check needs the server's https URL, such as https://example.com/mcp.");
+    }
+    // The check is of what a client sees before it has credentials, so the URL carries
+    // none. Read as the URL parser reads it (https:///user:pw@host is user:pw@host), and
+    // before anything that would print the URL.
+    if (target.username || target.password) throw new UsageError('Drop the user:password@ part of the URL: auth check is made without credentials.');
+    if (target.protocol !== 'https:') throw new UsageError(`"${rest[1]}" isn't an https URL.`);
     const checked = await authCheck(rest[1], timeoutMs);
     if (format === 'json') writeUnguarded(process.stdout, show(JSON.stringify({ command: 'auth check', ...checked }, null, 2)) + '\n');
-    else {
-      const lines = [
-        `toolmenu auth check  ${plain(checked.url)}`,
-        `  without credentials  HTTP ${checked.status ?? '?'}${checked.wwwAuthenticate ? ` · WWW-Authenticate: ${plain(checked.wwwAuthenticate).slice(0, 120)}` : ''}`,
-        ...(checked.metadataUrl ? [`  resource metadata    ${plain(checked.metadataUrl)} (${checked.foundBy})`] : []),
-        ...(checked.authorizationServers?.length ? [`  authorization        ${checked.authorizationServers.map(plain).join(', ')}`] : []),
-        ...(checked.serverMetadataUrl ? [`  server metadata      ${plain(checked.serverMetadataUrl)} · PKCE ${checked.pkce?.join(', ') ?? 'not listed'} · registration ${checked.registration}`] : []),
-        '',
-        ...findingLines(checked.findings),
-        checked.findings.some((f) => f.severity !== 'info') ? '' : '✓ discovery works the way the spec says',
-      ];
-      writeUnguarded(process.stdout, show(lines.filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n')) + '\n');
-    }
+    else writeUnguarded(process.stdout, show(authCheckText(checked)) + '\n');
     return checked.findings.some((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[failOn]) ? 1 : 0;
   }
   if (sub === 'auth') return authCommand(rest, values);

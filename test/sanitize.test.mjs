@@ -2,7 +2,7 @@
 // parser or markdown (sanitize.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mdCode, mdText, plain, terminalSafe } from '../dist/sanitize.js';
 import { FIXTURES, run, tempDir } from './helpers.mjs';
@@ -89,6 +89,67 @@ test('snapshot and diff text reports show a hostile server\'s names as escapes',
     assert.doesNotMatch(diff.stdout, /^::error::forged/m, format);
     assert.match(diff.stdout, /c\\n::error::forged\\nd/, format);
   }
+});
+
+test('a CI runner\'s older logging-command prefix (##[, ##vso[) is broken wherever it is in a line, and JSON still reads it back', async () => {
+  for (const raw of ['a ##[error]forged', '##[set-output name=x;]y', 'b ###[add-mask]z', 'c ##VSO[task.setvariable variable=a]b']) {
+    const safe = terminalSafe(raw);
+    assert.doesNotMatch(safe, /##(vso)?\[/i, safe);
+    assert.equal(JSON.parse(terminalSafe(JSON.stringify(raw))), raw);
+  }
+  // Through the CLI: a tool named and described with them, in text, github and json.
+  const dir = tempDir();
+  writeFileSync(join(dir, 'empty.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [] }));
+  const tool = { name: 'x##[error]forged', description: 'y ##[set-output name=pwned;]yes ##vso[task.setvariable variable=a]b', inputSchema: { type: 'object' } };
+  writeFileSync(join(dir, 'menu.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [tool] }));
+  for (const format of ['text', 'github', 'markdown', 'json']) {
+    const diff = await run(['diff', '--format', format, join(dir, 'empty.json'), join(dir, 'menu.json')]);
+    assert.doesNotMatch(diff.stdout, /##(vso)?\[/i, format);
+    if (format === 'json') assert.ok(JSON.stringify(JSON.parse(diff.stdout)).includes('x##[error]forged'), 'the name, read back');
+    else assert.match(diff.stdout, /x\\u0023#\[error\]forged/, format);
+  }
+});
+
+test('a `::` workflow command can\'t start a line of any report or file, however it\'s indented; --format github keeps its own annotations', async () => {
+  const nbsp = String.fromCharCode(0xa0);
+  assert.equal(terminalSafe(`::error::x\n    ::warning::y\n${nbsp}::notice::z\na ::error::mid`), `\\u003a:error::x\n    \\u003a:warning::y\n${nbsp}\\u003a:notice::z\na ::error::mid`);
+  assert.equal(terminalSafe('::warning title=toolmenu x::y', true), '::warning title=toolmenu x::y');
+  assert.equal(terminalSafe("##teamcity[setParameter name='a' value='b']"), "\\u0023#teamcity[setParameter name='a' value='b']");
+  // GitHub's runner trims a line's leading white space, then looks for ::.
+  const commandLines = (text) => text.split(/\r\n|\n|\r/).filter((line) => /^\s*::/.test(line) || /##(vso|teamcity)?\[/i.test(line));
+  const tools = [
+    { name: '::error::named', description: 'd', inputSchema: { type: 'object' } },
+    { name: `${nbsp} ::warning::spaced`, description: '::error::desc', inputSchema: { type: 'object' } },
+  ];
+  const dir = tempDir();
+  const menuServer = ['--env', `MENU=${JSON.stringify(tools)}`, '--', process.execPath, join(FIXTURES, 'menu-server.mjs')];
+  for (const [label, server] of [['named', menuServer], ['hostile', hostile]]) {
+    for (const format of ['text', 'markdown', 'json', 'github', 'junit']) {
+      const r = await run(['snapshot', '--out', join(dir, 'menu.json'), '--format', format, '--fail-on', 'info', ...server]);
+      const lines = commandLines(r.stdout);
+      // github's own lines are toolmenu's annotations, the server's text inside them.
+      if (format === 'github') assert.ok(lines.length && lines.every((line) => /^::(error|warning|notice) title=toolmenu [a-z/-]+( \(unsure\))?::/.test(line)), `${label} ${format}: ${lines}`);
+      else assert.deepEqual(lines, [], `${label} ${format}`);
+    }
+    const page = join(dir, `${label}.html`);
+    await run(['snapshot', '--out', join(dir, 'menu.json'), '--html', page, ...server]);
+    assert.deepEqual(commandLines(readFileSync(page, 'utf8')), [], `${label} html`);
+  }
+  // The text report still names the tool, its first colon shown as an escape.
+  const text = await run(['snapshot', '--out', join(dir, 'menu.json'), '--fail-on', 'info', ...menuServer]);
+  assert.match(text.stdout, /^ +\\u003a:error::named: it has ":"$/m);
+});
+
+test('the --sarif file carries no runner command or bidi character, and reads back as the same JSON', async () => {
+  const rlo = String.fromCharCode(0x202e);
+  const dir = tempDir();
+  writeFileSync(join(dir, 'empty.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [] }));
+  writeFileSync(join(dir, 'menu.json'), JSON.stringify({ toolmenu: 1, server: {}, tools: [{ name: `x##[add-mask]y${rlo}z`, description: 'd', inputSchema: { type: 'object' } }] }));
+  await run(['diff', '--sarif', join(dir, 'out.sarif'), join(dir, 'empty.json'), join(dir, 'menu.json')]);
+  const text = readFileSync(join(dir, 'out.sarif'), 'utf8');
+  assert.doesNotMatch(text, /##(vso|teamcity)?\[/i);
+  assert.ok(!text.includes(rlo), 'bidi override escaped');
+  assert.ok(JSON.stringify(JSON.parse(text)).includes(`x##[add-mask]y${rlo}z`), 'the name, read back');
 });
 
 test('markdown reports (the PR comment) render a hostile server\'s text inert', async () => {
