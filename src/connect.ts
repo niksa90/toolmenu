@@ -1,4 +1,4 @@
-import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { Client, DEFAULT_REQUEST_TIMEOUT_MSEC, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { Transport } from '@modelcontextprotocol/client';
 import type { ChildProcess } from 'node:child_process';
 import type { Stream } from 'node:stream';
@@ -130,6 +130,11 @@ export interface Connection {
   capabilities: Record<string, unknown>;
   /** server/discover got this HTTP status (401 or 403) and the 2025 handshake served the menu (spec/discover-refused). */
   discoverRefused?: number;
+  /**
+   * stdio, negotiated by toolmenu and ended on 2025: how long the server/discover probe
+   * took (the SDK sends it to a throwaway process first), and the probe's timeout.
+   */
+  discoverWait?: { ms: number; timeoutMs: number };
   /** The handshake's instructions, which clients may add to the model's context. */
   instructions?: string;
   /** True when the request carried credentials (an Authorization-style header). */
@@ -264,6 +269,11 @@ export async function connect(target: Target, options: ConnectOptions = {}): Pro
 
   const protocolVersion = client.getNegotiatedProtocolVersion();
   if (target.kind === 'http' && eraOf(protocolVersion) === 'legacy') LEGACY_URLS.add(target.url);
+  // The SDK waits for server/discover as long as the connect timeout (60 s by default).
+  const discoverWait =
+    target.kind === 'stdio' && (!target.protocol || target.protocol === 'auto') && eraOf(protocolVersion) === 'legacy' && trace.sessionStartedAt !== undefined
+      ? { ms: trace.sessionStartedAt - trace.startedAt, timeoutMs: options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MSEC }
+      : undefined;
   const server: { name?: string; version?: string } = client.getServerVersion() ?? {};
   return {
     client,
@@ -273,6 +283,7 @@ export async function connect(target: Target, options: ConnectOptions = {}): Pro
     server: { name: server.name, version: server.version },
     capabilities: (client.getServerCapabilities() ?? {}) as Record<string, unknown>,
     instructions: client.getInstructions(),
+    ...(discoverWait ? { discoverWait } : {}),
     usedAuth:
       target.kind === 'http' &&
       (oauth || Object.keys(target.headers ?? {}).some(isCredentialHeader)),

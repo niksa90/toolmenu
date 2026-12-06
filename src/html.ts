@@ -162,6 +162,8 @@ export interface SnapshotHtmlOptions {
   notOffered?: string[];
   /** Where the menu file was written. */
   outPath?: string;
+  /** Which clients reach a 2026-07-28 server (snapshot's era probe). */
+  reach?: string;
 }
 
 /** The snapshot page. It counts as the text report does: every tool the server lists, app-only ones marked. */
@@ -178,6 +180,7 @@ export function snapshotHtml(menu: Menu, findings: Finding[], options: SnapshotH
   const lists = [menu.prompts && plural(menu.prompts.length, 'prompt', 'prompts'), menu.resources && plural(menu.resources.length, 'resource', 'resources'), menu.resourceTemplates && plural(menu.resourceTemplates.length, 'resource template', 'resource templates')].filter(Boolean);
   const notes = [
     appOnly ? `${plural(appOnly.tools, 'tool isn\'t', 'tools aren\'t')} shown to the agent (MCP Apps visibility without "model", ~${num(appOnly.tokens)} tokens).` : '',
+    options.reach ? `${upper(options.reach)}.` : '',
     options.cost ? `${upper(costLine(options.cost))}.` : '',
     lists.length ? `Also listed: ${lists.join(', ')}.` : '',
     options.notOffered?.length ? `Not offered by the server: ${options.notOffered.join(', ')}.` : '',

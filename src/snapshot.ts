@@ -22,6 +22,7 @@ import type { Routes } from './routes.js';
 import { SEVERITY_RANK, type Finding, type Menu } from './types.js';
 import type { RuleContext } from './rules/rule.js';
 import { shellWord } from './init.js';
+import { discoverSilent, erasOf, legacyEra, reachLine, wireProbes } from './era.js';
 
 export interface SnapshotOptions extends RuleSettings {
   routes?: Routes;
@@ -65,6 +66,8 @@ export interface SnapshotResult {
   notOffered?: ListKind[];
   /** --read-resources: how many listed resources were read, of how many listed. */
   resourcesRead?: { read: number; listed: number; byApps?: number };
+  /** A 2026-07-28 server, tried as a 2025 client too: which clients reach it, in one line. */
+  reach?: string;
 }
 
 /** The rules about --read-resources: with all of them off, nothing is read. */
@@ -145,7 +148,28 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
   // shouldn't have to share it with its own probe.
   // Eras later processes negotiated, before any retry on the main one's (spec/discover).
   const eras = new Set<string>();
+  // Which clients can reach a 2026-07-28 server (src/era.ts): once more as a 2025 client,
+  // then a request in a version it can't speak and a method it doesn't know. Not when
+  // --protocol (or the config) holds the run to one protocol, nor for rules that are off.
+  const on = (id: string) => options.rules?.[id] !== 'off';
+  const negotiated = !target.protocol || target.protocol === 'auto';
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  const legacy = negotiated && connection.era === 'modern' && (on('spec/era-coverage') || on('menu/era-variance')) ? await legacyEra(seeded(target, MAIN_SEED), timeoutMs) : undefined;
+  const which = { version: on('spec/version-error'), method: on('spec/unknown-method') };
+  const wire = negotiated && connection.era === 'modern' && (which.version || which.method) ? await wireProbes(seeded(target, MAIN_SEED), timeoutMs, which) : undefined;
+  const servedEras = erasOf(connection.protocolVersion, legacy);
+  if (servedEras) menu.server.eras = servedEras;
+
   const probes = await probeVariance(target, menu.tools, options.processes ?? 2, options.timeoutMs ?? 30_000, undefined, connection.era, eras);
+
+  // A 2025 stdio server whose server/discover took the whole probe timeout: one more
+  // process tells silence from a slow start (spec/discover-silent). Not when a later
+  // process got 2026-07-28: that was a fallback under load (spec/discover says so).
+  const wait = connection.discoverWait;
+  const silent =
+    target.kind === 'stdio' && wait && wait.ms >= wait.timeoutMs * 0.95 && !eras.has('modern') && on('spec/discover-silent') && (await discoverSilent(seeded(target, MAIN_SEED), timeoutMs))
+      ? { waitedMs: wait.ms }
+      : undefined;
 
   // The other lists from a second process (stdio) or connection (HTTP), as tools get.
   if ((options.processes ?? 2) > 1 && reads.some((r) => !r.first.error)) {
@@ -237,6 +261,9 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
       ...(card ? { serverCard: card } : {}),
       ...(target.kind === 'http' ? { serverUrl: new URL(target.url).origin + new URL(target.url).pathname } : {}),
       ...(connection.era === 'legacy' && eras.has('modern') ? { laterModern: true } : {}),
+      ...(legacy ? { legacyEra: legacy } : {}),
+      ...(wire ? { wireProbes: wire } : {}),
+      ...(silent ? { discoverSilent: silent } : {}),
       ...(target.protocol === 'legacy' ? { pinned: 'legacy' as const } : {}),
       ...(reads.length || undeclared.length ? { lists: { read: reads, undeclared } } : {}),
   };
@@ -254,7 +281,8 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
   }
   // What the agent pays: app-only tools aren't in its list.
   const cost = options.client ? clientCost(options.client, agentMenu(menu).shown) : undefined;
-  return { menu, findings, ...(identities ? { identities } : {}), ...(cost ? { cost } : {}), ...(undeclared.length ? { notOffered: undeclared } : {}), ...(resourceReads ? { resourcesRead: { read: resourceReads.reads.length, listed: resourceReads.listed, ...(resourceReads.byApps ? { byApps: resourceReads.byApps } : {}) } } : {}) };
+  const reach = legacy ? reachLine(menu.tools, legacy) : undefined;
+  return { menu, findings, ...(reach ? { reach } : {}), ...(identities ? { identities } : {}), ...(cost ? { cost } : {}), ...(undeclared.length ? { notOffered: undeclared } : {}), ...(resourceReads ? { resourcesRead: { read: resourceReads.reads.length, listed: resourceReads.listed, ...(resourceReads.byApps ? { byApps: resourceReads.byApps } : {}) } } : {}) };
 }
 
 /** The rules whose findings depend on the client: run once more for each further --client. */

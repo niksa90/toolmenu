@@ -23,6 +23,7 @@ export { crossServerFindings } from './cross.js';
 import { appsAppOnlyListed, appsLegacyKey, appsResource, appsVisibility } from './apps.js';
 import { agentMenu } from '../apps.js';
 import { serverCard } from './card.js';
+import { discoverSilentRule, eraCoverage, eraVariance, unknownMethod, versionError } from './era.js';
 import type { Rule, RuleContext } from './rule.js';
 
 export type { Rule, RuleContext } from './rule.js';
@@ -56,6 +57,11 @@ export const MENU_RULES: Rule[] = [
   toolsCapability,
   discover,
   discoverRefused,
+  discoverSilentRule,
+  eraCoverage,
+  eraVariance,
+  versionError,
+  unknownMethod,
   deprecated,
   cacheHints,
   authVariance,
