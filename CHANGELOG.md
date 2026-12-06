@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Repository
+
+- **The plugin runs toolmenu 0.31.0** (was 0.29.0): `auth check` asks as 2026-07-28 and
+  2025 clients do, and its `check-mcp-auth` skill says how to read the notes on how they
+  fare.
+
 ## 0.31.0
 
 ### Changes
