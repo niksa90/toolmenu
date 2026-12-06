@@ -104,11 +104,90 @@ is wrong until shown otherwise.
   --max-reads 5`: five resource reads at most), and a read-only `session --auto` of at
   most 10 calls (`scripts/batch-http.sh`). The same panel every week, so a change
   is the server's.
+  - `servers.tsv` has two menu hashes: `menu_hash`, exact, and `menu_hash_loose`, which
+    leaves out numbers, dates, times and IDs in descriptions, titles, defaults and
+    examples (names stay exact). A menu rebuilt with today's date or a live count changes
+    the first every week and not the second; `CHANGES.md` counts both.
+  - `http/menus/` keeps the vendors' menus, and, gzipped, every other menu the first time
+    it's seen and whenever it changes (about 4 MB a week; the first week with this, all of
+    them once, about 7 MB). The newest kept copy is a server's menu, so `compare-weeks.py`
+    can review any change against it.
+  - A failed call whose answer says the run caused it is kept as the run's (kind `run`,
+    left out of `CHANGES.md`'s findings): `transient` when the server was busy,
+    restarting, rate-limited or behind a 5xx gateway; `needs_access` when the tool asked
+    for a key, a token, a paid plan or an x402 payment, which the bench never has.
+    Timeouts and schema errors stay the server's: they fail in a client too. Hosted
+    servers get 10 calls at most, so a transient failure isn't retried.
+  - When the metadata names another URL on the same host than the one the registry
+    lists, discovery runs there too (`auth-resource.json`); if it passes, the
+    `auth/resource-metadata` error is kept as kind `registry`: the registry entry is
+    wrong, not the server.
+- **Vendor and Docker catalog servers** that need a service (a setting names a URL, host
+  or database) get `http://localhost:9`, where nothing answers, in a container with no
+  network. `build-vendors.py` keeps their failures to connect, and a hang after them, as
+  the run's (`needs_service`); a call that refused its arguments stays the server's.
 - **stdio servers with a new release, and new ones** (at most 1,000), in containers, with
   the sealed pass that calls every tool (`SEALED=1`) and `snapshot --read-resources`.
   `results/weekly/stdio-versions.tsv` records which version of each package was last
   checked.
-- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`): servers that
+  - The candidates are ranked by last week's npm downloads (`scripts/npm-downloads.py`,
+    cached in `results/weekly/npm-downloads.tsv` and refreshed after 28 days), and at
+    most 2 come from one publisher (`PER_PUBLISHER`): the GitHub owner of the
+    repository, else the npm scope, else the namespace of the registry name. A few accounts publish thousands of generated
+    packages (three held about 6,800 of the registry's 19,400 stdio entries in November)
+    and filled a third of the week; ranked and capped, they get a few slots, and the
+    rest go to packages people install.
+  - Nearly every npm package shows 60 to 70 downloads a week from mirrors and bots, so a
+    count only means use above that.
+  - `results/weekly/<date>/stdio/picked.tsv` lists what was picked: package, publisher,
+    downloads, rank.
+  - The vendors' own npm servers (`corpus/vendors-npm.tsv`, matched by exact package name) are left out: their pass
+    checks them every week, started with their own command and settings, where a
+    generic start could fail for the run's reasons and count against them.
+- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`). It opens with
+  toolmenu's own change when there is one, the version step and the CHANGELOG entries
+  that are new since last week, since a new rule moves the numbers as surely as a server
+  does. Then: servers that
   went up, down or behind a login, menus that changed (and, for the vendors, `toolmenu
   review` of last week's menu against this week's), findings that appeared or went away.
 
+
+## Every month
+
+`bench/scripts/monthly-report.py <YYYY-MM> <outdir>` turns a month of weekly runs into
+the "State of MCP" report: `state-of-mcp-<YYYY-MM>.md` (for AI readers),
+`state-of-mcp-<YYYY-MM>.html` (the page), `card.html` and `data.json` (every figure it
+uses). `node bench/scripts/monthly-card.mjs <outdir> <YYYY-MM>` renders the card to
+`state-of-mcp-<YYYY-MM>.png`, 1200x630 at 2x.
+
+- The window is the last week before the month and every week in it, so a menu change
+  counts across each step from one week to the next, and "changed at least once" is out
+  of the hosted servers that listed tools in every run of the window.
+- Vendor and Docker catalog releases, and the `toolmenu review` verdicts, come from each
+  week's `CHANGES.md`. So does toolmenu's own change: the caveat on it lists the version
+  each run used and the CHANGELOG entries new over the month, each once, by their first
+  sentence (for a week whose `CHANGES.md` predates that section, from git between the two
+  runs' commits), or says the whole month ran one version. A run's commit is read from
+  git, so run it where `bench/weekly`'s history is.
+- The hosted change figures (servers up in every run, changed at least once, changed
+  every week, the kinds of change) and the count of servers failing in a client are also
+  given for the vendor endpoints and the long tail, next to the totals; failures out of
+  the servers that answered without a login. The vendors are the panel's first rows as
+  `build-http.py` reads them (`KEEP_MENUS`, 109 when unset), from
+  `corpus/http-panel.tsv` at the last run's commit; `--panel` reads another file. The
+  headline figures stay the whole panel's.
+- The report answers four questions in order: how much tool menus change, how often the
+  changes break callers, where compatibility fails and why, and what that means for
+  people building on MCP. Each gets its finding in a sentence, then the evidence.
+- `--weeks DIR` reads the weekly results from another checkout (the data lives on
+  `bench/weekly`). `--notes notes.md` is the month's writing: a `title:` front-matter
+  line, then `## opening`, `## change`, `## breaking`, `## failures`, `## meaning` and
+  `## next`, each placed after the evidence it reads. The figures are computed; what they
+  mean isn't, so check every claim in the notes against the data, as for
+  `docs/FINDINGS.md`. An unknown part is an error.
+- When every week of the window has `menu_hash_loose`, change figures count only changes
+  beyond numbers, dates and IDs, and the report says how many were text alone.
+- No server outside the vendor table is named. Most hosted servers are one person's.
+- Each month's report goes to `main` under `results/monthly/<YYYY-MM>/`, with its notes,
+  `data.json`, `trend.tsv` and that month's `CHANGES.md` files (`changes/<date>.md`).
+  The raw weekly runs stay on the `bench/weekly` branch.

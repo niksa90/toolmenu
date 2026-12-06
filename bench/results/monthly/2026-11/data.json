@@ -1,0 +1,368 @@
+{
+ "month": "2026-11",
+ "month_name": "November 2026",
+ "weeks": [
+  "2026-11-09",
+  "2026-11-15",
+  "2026-11-22",
+  "2026-11-29"
+ ],
+ "window": [
+  "2026-11-09",
+  "2026-11-15",
+  "2026-11-22",
+  "2026-11-29"
+ ],
+ "toolmenu": {
+  "first": "0.28.0",
+  "last": "0.30.2"
+ },
+ "hosted": {
+  "panel": 2109,
+  "modes": {
+   "open": 1106,
+   "oauth": 728,
+   "auth": 32,
+   "unreachable": 243
+  },
+  "listing": 1106,
+  "menus_all_month": 1043,
+  "changed": 377,
+  "steps": 3,
+  "churn": [
+   666,
+   220,
+   83,
+   74
+  ],
+  "basis": "exact",
+  "text_only_changes": 0,
+  "change_kinds": {
+   "same tools, definitions changed": 392,
+   "tools added, none removed": 173,
+   "a tool removed": 43
+  },
+  "removed_a_tool": 41,
+  "every_week_reshaped": 53,
+  "tools_median": 7.0,
+  "tools_p90": 28,
+  "tools_max": 755,
+  "tokens_median": 1330.0,
+  "tokens_p90": 8167,
+  "tokens_max": 885638,
+  "over_10k_tokens": 89,
+  "over_vs_code": 15,
+  "token_buckets": [
+   {
+    "label": "under 1k",
+    "servers": 458
+   },
+   {
+    "label": "1k to 5k",
+    "servers": 461
+   },
+   {
+    "label": "5k to 10k",
+    "servers": 98
+   },
+   {
+    "label": "10k to 50k",
+    "servers": 79
+   },
+   {
+    "label": "50k or more",
+    "servers": 10
+   }
+  ],
+  "protocols": [
+   [
+    "2025-11-25",
+    527
+   ],
+   [
+    "2026-07-28",
+    312
+   ],
+   [
+    "2025-06-18",
+    203
+   ],
+   [
+    "2025-03-26",
+    33
+   ],
+   [
+    "2024-11-05",
+    31
+   ]
+  ],
+  "cuts": [
+   [
+    1068,
+    24
+   ],
+   [
+    105,
+    9
+   ]
+  ],
+  "client_fail_causes": {
+   "missing 2026-07-28 fields": 23,
+   "breaks its own outputSchema": 5,
+   "list off the schema": 2
+  },
+  "client_fail_groups": [
+   [
+    "missing 2026-07-28 fields",
+    20
+   ],
+   [
+    "missing fields + breaks its outputSchema",
+    3
+   ],
+   [
+    "breaks its own outputSchema",
+    2
+   ],
+   [
+    "list off the schema",
+    2
+   ]
+  ],
+  "step_changes": [
+   {
+    "week": "2026-11-15",
+    "value": 222
+   },
+   {
+    "week": "2026-11-22",
+    "value": 192
+   },
+   {
+    "week": "2026-11-29",
+    "value": 194
+   }
+  ],
+  "refresh": {
+   "changes": 608,
+   "kept_every_tool": 565,
+   "removed_a_tool": 43
+  }
+ },
+ "trend": {
+  "hosted_open": [
+   {
+    "week": "2026-11-09",
+    "value": 1120
+   },
+   {
+    "week": "2026-11-15",
+    "value": 1110
+   },
+   {
+    "week": "2026-11-22",
+    "value": 1119
+   },
+   {
+    "week": "2026-11-29",
+    "value": 1106
+   }
+  ],
+  "hosted_menus_changed": [
+   {
+    "week": "2026-11-09",
+    "value": null
+   },
+   {
+    "week": "2026-11-15",
+    "value": 225
+   },
+   {
+    "week": "2026-11-22",
+    "value": 201
+   },
+   {
+    "week": "2026-11-29",
+    "value": 211
+   }
+  ],
+  "hosted_client_fails": [
+   {
+    "week": "2026-11-09",
+    "value": 26
+   },
+   {
+    "week": "2026-11-15",
+    "value": 28
+   },
+   {
+    "week": "2026-11-22",
+    "value": 28
+   },
+   {
+    "week": "2026-11-29",
+    "value": 27
+   }
+  ],
+  "stdio_client_fails": [
+   {
+    "week": "2026-11-09",
+    "value": 12
+   },
+   {
+    "week": "2026-11-15",
+    "value": 115
+   },
+   {
+    "week": "2026-11-22",
+    "value": 103
+   },
+   {
+    "week": "2026-11-29",
+    "value": 2
+   }
+  ]
+ },
+ "stdio": {
+  "with_menu": 3174,
+  "with_menu_releases": 3214,
+  "client_fail": 231,
+  "client_fail_releases": 232,
+  "top_publisher": 218,
+  "top_publisher_releases": 219,
+  "top_publisher_weeks": [
+   {
+    "week": "2026-11-09",
+    "checked": 242,
+    "failing": 4,
+    "protocol": "2025-03-26"
+   },
+   {
+    "week": "2026-11-15",
+    "checked": 114,
+    "failing": 114,
+    "protocol": "2026-07-28"
+   },
+   {
+    "week": "2026-11-22",
+    "checked": 101,
+    "failing": 101,
+    "protocol": "2026-07-28"
+   },
+   {
+    "week": "2026-11-29",
+    "checked": 99,
+    "failing": 0,
+    "protocol": "2026-07-28"
+   }
+  ]
+ },
+ "vendors": {
+  "releases": {
+   "vendors": 77,
+   "docker": 9
+  },
+  "menus_changed": {
+   "vendors": 53,
+   "docker": 23
+  },
+  "breaking": [
+   {
+    "server": "firecrawl-mcp",
+    "release": "3.40.0",
+    "week": "2026-11-15",
+    "changes": 11,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "grafana/mcp-grafana",
+    "release": "image of 15 Nov",
+    "week": "2026-11-15",
+    "changes": 11,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@azure-devops/mcp",
+    "release": "2.11.1",
+    "week": "2026-11-29",
+    "changes": 6,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "firecrawl-mcp",
+    "release": "3.41.0",
+    "week": "2026-11-22",
+    "changes": 4,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "grafana/mcp-grafana",
+    "release": "image of 29 Nov",
+    "week": "2026-11-29",
+    "changes": 3,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@sentry/mcp-server",
+    "release": "0.50.0",
+    "week": "2026-11-22",
+    "changes": 2,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@apify/actors-mcp-server",
+    "release": "0.21.10",
+    "week": "2026-11-15",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@browserstack/mcp-server",
+    "release": "2.8.1",
+    "week": "2026-11-29",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": "accessibilityExpert"
+   },
+   {
+    "server": "chrome-devtools-mcp",
+    "release": "1.14.0",
+    "week": "2026-11-29",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "jpicklyk/task-orchestrator",
+    "release": "image of 15 Nov",
+    "week": "2026-11-15",
+    "changes": 1,
+    "catalog": "docker",
+    "removed": null
+   },
+   {
+    "server": "mcp-atlassian",
+    "release": "0.24.7",
+    "week": "2026-11-22",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "resend-mcp",
+    "release": "2.29.0",
+    "week": "2026-11-22",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   }
+  ]
+ }
+}

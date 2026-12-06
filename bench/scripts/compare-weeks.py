@@ -5,7 +5,7 @@
 # week's); findings that appeared or went away. Each week's dir holds http/ (build-http.py),
 # when stdio servers were rechecked stdio/ (build-results.py), vendors/ (build-vendors.py: the
 # servers vendors publish, at their latest release) and docker/ (Docker's MCP catalog).
-import json, os, subprocess, sys, collections
+import atexit, gzip, hashlib, json, os, runpy, shutil, subprocess, sys, tempfile, collections
 
 PREV, CUR = sys.argv[1], sys.argv[2]
 CLI = sys.argv[3] if len(sys.argv) > 3 else os.path.join(os.path.dirname(__file__), '..', '..', 'dist', 'cli.js')
@@ -25,8 +25,10 @@ def findings(d):
     out = collections.defaultdict(set)
     if os.path.exists(path):
         for line in open(path):
+            if not line.strip():
+                continue
             f = json.loads(line)
-            if f['severity'] != 'info' and f['kind'] != 'run':
+            if f['severity'] != 'info' and f['kind'] not in ('run', 'registry'):
                 out[f['url']].add((f['rule'], f['severity']))
     return out
 
@@ -35,12 +37,92 @@ def folder(url):
     return ''.join(c if c.isalnum() or c in '._-' else '_' for c in url.removeprefix('https://'))
 
 
+UNPACKED = tempfile.mkdtemp(prefix='toolmenu-menus-')
+atexit.register(shutil.rmtree, UNPACKED, ignore_errors=True)
+
+
+def menu_file(d, url, digest=None):
+    """A hosted server's menu as of week d: the newest copy kept in d or an earlier week
+    (build-http.py keeps the vendors' as .json, the rest gzipped, the first time it sees a
+    menu and when it changes). With digest, only a copy whose tools hash to it."""
+    weeks = os.path.dirname(os.path.abspath(d))
+    for w in sorted((x for x in os.listdir(weeks) if x <= os.path.basename(os.path.abspath(d))), reverse=True):
+        path = os.path.join(weeks, w, 'http', 'menus', folder(url) + '.json')
+        if os.path.exists(path + '.gz'):
+            out = os.path.join(UNPACKED, w + '-' + folder(url) + '.json')
+            with gzip.open(path + '.gz', 'rt') as src, open(out, 'w') as dst:
+                dst.write(src.read())
+            path = out
+        elif not os.path.exists(path):
+            continue
+        try:
+            tools = json.load(open(path)).get('tools', [])
+        except ValueError:
+            return None
+        ok = digest is None or hashlib.sha256(json.dumps(tools, sort_keys=True).encode()).hexdigest()[:16] == digest
+        return path if ok else None
+    return None
+
+
 a, b = servers(PREV), servers(CUR)
 fa, fb = findings(PREV), findings(CUR)
 lines = [f'## What changed: {os.path.basename(PREV.rstrip("/"))} → {os.path.basename(CUR.rstrip("/"))}', '']
+
+# toolmenu itself: each week runs the newest one, and a new rule or a changed check moves
+# the numbers as surely as a server does. Last week's commit is in its toolmenu-commit.txt;
+# this week's isn't written yet when this runs, so it's the checkout's. TOOLMENU_REPO
+# points the git calls at another repository (tests).
+REPO = os.environ.get('TOOLMENU_REPO', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+
+
+def git(*args):
+    r = subprocess.run(['git', '-C', REPO, *args], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def commit_of(d):
+    path = os.path.join(d, 'toolmenu-commit.txt')
+    return open(path).read().strip() if os.path.exists(path) else (git('rev-parse', 'HEAD') or '').strip()
+
+
+ENTRIES = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'changelog.py'))['entries']
+
+
+def entries(sha):
+    """The CHANGELOG's entries at a commit, as (lead, first sentence) pairs (changelog.py)."""
+    return ENTRIES(git('show', f'{sha}:CHANGELOG.md') or '')
+
+
+def version(sha):
+    try:
+        return json.loads(git('show', f'{sha}:package.json') or '{}').get('version')
+    except ValueError:
+        return None
+
+
+was, now = commit_of(PREV), commit_of(CUR)
+if was and now and was != now:
+    v1, v2 = version(was), version(now)
+    label = lambda v, sha: f'{v} ({sha[:7]})' if v else sha[:7]
+    # Both commits must be here: against a missing one, every entry would look new.
+    known = all(git('cat-file', '-e', f'{c}^{{commit}}') is not None for c in (was, now))
+    # New by its lead, which stays put while the rest of an entry is edited; listed by its
+    # first sentence.
+    old = {lead for lead, _ in entries(was)} if known else set()
+    new = list(dict.fromkeys(line for lead, line in entries(now) if lead not in old)) if known else []
+    lines += ['### toolmenu changed', '', f'This week ran toolmenu {label(v2, now)}; last week {label(v1, was)}. '
+              + ('Its history isn\'t in this checkout, so what changed can\'t be listed; numbers that moved may be toolmenu\'s.' if not known else
+                 'New in its CHANGELOG since then, any of which can move the numbers below:' if new else
+                 'Its CHANGELOG has no new entry; check the commits between them if numbers moved.'), '']
+    lines += [f'- {e}' for e in new[:25]] + ([f'- … and {len(new) - 25} more'] if len(new) > 25 else []) + ([''] if new else [])
 moved = [(u, a[u]['mode'], b[u]['mode']) for u in b if u in a and a[u]['mode'] != b[u]['mode']]
 changed = [u for u in b if u in a and a[u]['menu_hash'] and b[u]['menu_hash'] and a[u]['menu_hash'] != b[u]['menu_hash']]
-lines.append(f'{len(b)} hosted servers this week, {len(a)} last week. {len(changed)} menus changed, {len(moved)} servers changed how they answer.')
+# The loose hash (build-http.py) leaves out numbers, dates and IDs in the text: a menu
+# rebuilt with today's date changes its hash every week but not its loose hash.
+has_loose = lambda u: a[u].get('menu_hash_loose') and b[u].get('menu_hash_loose')
+text_only = {u for u in changed if has_loose(u) and a[u]['menu_hash_loose'] == b[u]['menu_hash_loose']}
+beyond = f' ({len(changed) - len(text_only)} beyond numbers, dates and IDs)' if any(has_loose(u) for u in changed) else ''
+lines.append(f'{len(b)} hosted servers this week, {len(a)} last week. {len(changed)} menus changed{beyond}, {len(moved)} servers changed how they answer.')
 lines.append('')
 if moved:
     lines += ['### Up, down or behind a login', '', '| Server | Last week | This week |', '|---|---|---|']
@@ -53,10 +135,10 @@ if changed:
         what = []
         if added: what.append(f'added {", ".join(added[:8])}{" …" if len(added) > 8 else ""}')
         if removed: what.append(f'removed {", ".join(removed[:8])}{" …" if len(removed) > 8 else ""}')
-        if not what: what.append('same tools, definitions changed')
+        if not what: what.append('only numbers, dates or IDs in the text changed' if u in text_only else 'same tools, definitions changed')
         verdict = ''
-        old, new = os.path.join(PREV, 'http', 'menus', folder(u) + '.json'), os.path.join(CUR, 'http', 'menus', folder(u) + '.json')
-        if os.path.exists(old) and os.path.exists(new):
+        old, new = menu_file(PREV, u, a[u]['menu_hash']), menu_file(CUR, u, b[u]['menu_hash'])
+        if old and new:
             r = subprocess.run(['node', CLI, 'review', '--json', old, new], capture_output=True, text=True)
             try:
                 j = json.loads(r.stdout)
@@ -74,6 +156,28 @@ if new_f or gone_f:
     lines += [f'- new on {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in sorted(v)) for u, v in sorted(new_f.items())]
     lines += [f'- gone from {b[u]["name"]}: ' + ', '.join(f'`{r}` ({s})' for r, s in sorted(v)) for u, v in sorted(gone_f.items())]
     lines.append('')
+
+
+def wrong_listings(d):
+    """Hosted servers whose registry URL isn't where they serve (build-http.py: kind registry)."""
+    path, out = os.path.join(d, 'http', 'findings.jsonl'), {}
+    if os.path.exists(path):
+        for line in open(path):
+            if line.strip():
+                f = json.loads(line)
+                if f.get('kind') == 'registry':
+                    out[f['url']] = (f['name'], f.get('serves_at', ''))
+    return out
+
+
+wl, wl_before = wrong_listings(CUR), wrong_listings(PREV)
+if wl:
+    fresh = {u: v for u, v in wl.items() if u not in wl_before}
+    lines += ['### Registry entries with the wrong URL', '',
+              f'{len(wl)} hosted servers are listed at a URL their own metadata doesn\'t name, and pass discovery at the one it does: '
+              'the registry entry is what\'s wrong, so these aren\'t counted among the findings above. '
+              + (f'New this week: {len(fresh)}.' if fresh else 'None new this week.'), '']
+    lines += [f'- {n}: listed at `{u}`, serves at `{at}`' for u, (n, at) in sorted(fresh.items())] + ([''] if fresh else [])
 # stdio: each package rechecked this week against its last check in an earlier week.
 WEEKS = os.path.dirname(os.path.abspath(CUR))
 
@@ -88,6 +192,8 @@ def stdio_findings(d):
     out = collections.defaultdict(set)
     if os.path.exists(path):
         for line in open(path):
+            if not line.strip():
+                continue
             f = json.loads(line)
             if f['severity'] != 'info' and f['kind'] in ('spec', 'client'):
                 out[f['pkg']].add((f['rule'], f['severity']))
@@ -168,7 +274,7 @@ def own_servers(kind, title):
         old, new = os.path.join(PREV, kind, 'menus', i + '.json'), os.path.join(CUR, kind, 'menus', i + '.json')
         if menu_tools(old) is not None and menu_tools(new) is not None and menu_tools(old) != menu_tools(new):
             changed.append((i, old, new))
-    lines.extend([f'### {title}', '', f'{len(pb)} this week, {len(both)} also last week: {len(bumped)} new releases, {len(changed)} menus changed, {len(started)} started that didn\'t, {len(stopped)} stopped.', ''])
+    lines.extend([f'### {title}', '', f'{len(pb)} this week and {len(pa)} last week, {len(both)} in both: {len(bumped)} new releases, {len(changed)} menus changed, {len(started)} started that didn\'t, {len(stopped)} stopped.', ''])
     for i in sorted(bumped):
         lines.append(f'- new release: `{pa[i]["server"]}` → `{pb[i]["server"]}`')
     for i in sorted(started):
