@@ -4,12 +4,15 @@
  * a 2025 server that leaves server/discover unanswered. snapshot gathers what these
  * read (src/era.ts); they run only on what was gathered.
  */
-import { eraDifferences, unstable, UNKNOWN_METHOD, UNSUPPORTED_VERSION } from '../era.js';
+import { eraDifferences, unstable, UNKNOWN_METHOD, UNSUPPORTED_VERSION, versionList } from '../era.js';
 import { compareMenus } from '../compare.js';
 import type { RawAnswer } from '../raw.js';
 import { clip, count, names, type Rule } from './rule.js';
 
 /** What the official TypeScript SDK client (2.4) does by default: versionNegotiation is 'legacy'. */
+/** What a client meets when a request goes unanswered. */
+const UNANSWERED = 'JSON-RPC says a server MUST answer every request: a client gets nothing back and waits out its own timeout.';
+
 const SDK_DEFAULT = 'the official TypeScript SDK client (2.4) connects with initialize unless it is set to try 2026-07-28 first (versionNegotiation defaults to legacy)';
 
 export const eraCoverage: Rule = {
@@ -23,7 +26,7 @@ export const eraCoverage: Rule = {
     const how = [refused.code !== undefined ? String(refused.code) : '', refused.status !== undefined ? `HTTP ${refused.status}` : ''].filter(Boolean).join(', ');
     const said = refused.message ? `“${clip(refused.message, 160)}”` : 'an error';
     const named = refused.supported?.length
-      ? ` The error names ${names(refused.supported)}, so a client can say what to upgrade to.`
+      ? ` The error names ${versionList(refused.supported)}, so a client can say what to upgrade to.`
       : ' The error doesn\'t name the versions the server supports, which the spec says a server that refuses initialize SHOULD do (-32022 with data.supported), so a client can\'t say what to upgrade to.';
     return [
       {
@@ -47,7 +50,10 @@ export const eraVariance: Rule = {
     // Each era's own menu must hold still, or the difference is that rule's, not this one's.
     if (ctx.secondList && compareMenus(ctx.menu.tools, ctx.secondList).length) return [];
     if (unstable(legacy.tools, legacy.second)) return [];
-    if (ctx.probes?.some((p) => p.tools && unstable(ctx.menu.tools, p.tools))) return [];
+    // And across processes (stdio) or connections (HTTP): without a second one to compare
+    // (--processes 1), a menu that differs per process would read as differing per protocol.
+    if (!ctx.probes?.some((p) => p.tools)) return [];
+    if (ctx.probes.some((p) => p.tools && unstable(ctx.menu.tools, p.tools))) return [];
     const { differ } = eraDifferences(ctx.menu.tools, legacy.tools);
     const shown = differ.filter((d) => !ctx.isIgnored?.(d.tool));
     if (!shown.length) return [];
@@ -62,9 +68,14 @@ export const eraVariance: Rule = {
   },
 };
 
-/** An answer that says nothing about the server's version or method handling: no answer, or a refusal for access or load. */
-function inconclusive(a: RawAnswer | undefined): boolean {
+/**
+ * An answer that says nothing about the server's version or method handling: a refusal
+ * for access or load, or no answer over HTTP (the network's as often as the server's).
+ * Over stdio, with the control answered on the same process, no answer is the server's.
+ */
+function inconclusive(a: RawAnswer | undefined, transport: string | undefined): boolean {
   if (!a) return true;
+  if (transport === 'stdio' && a.none === 'timeout') return false;
   if (a.status !== undefined && [401, 403, 407, 408, 429, 502, 503, 504].includes(a.status)) return true;
   return a.none !== undefined && !(a.status !== undefined && a.status !== 200 && a.none === 'body');
 }
@@ -73,6 +84,7 @@ function said(a: RawAnswer): string {
   if (a.error) return `error ${typeof a.error.code === 'number' ? a.error.code : JSON.stringify(a.error.code)}${typeof a.error.message === 'string' && a.error.message ? ` (“${clip(a.error.message, 120)}”)` : ''}`;
   if (a.result !== undefined) return 'a result, as if nothing were wrong';
   if (a.status !== undefined) return `HTTP ${a.status} with no JSON-RPC answer in its body${a.headers?.['content-type'] ? ` (${clip(a.headers['content-type'], 40)})` : ''}`;
+  if (a.none === 'timeout') return 'no answer at all, while a tools/list on the same process was answered';
   return 'no JSON-RPC answer';
 }
 
@@ -83,7 +95,7 @@ export const versionError: Rule = {
   summary: 'A request in an unsupported version gets -32022 with data.supported',
   run(ctx) {
     const a = ctx.wireProbes?.control?.result !== undefined ? ctx.wireProbes.version : undefined;
-    if (!a || inconclusive(a)) return [];
+    if (!a || inconclusive(a, ctx.transport)) return [];
     const http = ctx.transport === 'http';
     const wrong: string[] = [];
     let then: string;
@@ -92,14 +104,16 @@ export const versionError: Rule = {
     const list = Array.isArray(supported) && supported.every((v) => typeof v === 'string') && supported.length ? (supported as string[]) : undefined;
     if (code !== -32022) {
       wrong.push(`it got ${said(a)}, not -32022 UnsupportedProtocolVersion`);
-      then = a.result !== undefined
+      then = a.none === 'timeout'
+        ? UNANSWERED
+        : a.result !== undefined
         ? 'A client on a version the server doesn\'t speak is answered anyway, in a format it may misread, and never told.'
         : 'A dual-era client that meets this answer at server/discover (the official TypeScript SDK client 2.4, versionNegotiation auto) takes the server for a 2025 one and falls back to initialize, without learning which versions it speaks.';
     } else if (!list) {
       wrong.push('its -32022 has no data.supported list');
       then = 'A dual-era client that meets this answer at server/discover (the official TypeScript SDK client 2.4, versionNegotiation auto) can\'t retry in a version both speak, so it falls back to initialize.';
     } else if (ctx.protocolVersion && !list.includes(ctx.protocolVersion)) {
-      wrong.push(`data.supported lists ${names(list)} but not ${ctx.protocolVersion}, which the server negotiated`);
+      wrong.push(`data.supported lists ${versionList(list)} but not ${ctx.protocolVersion}, which the server negotiated`);
       then = 'A client retries in a version data.supported names; one the server doesn\'t speak fails again, and the version it does speak is never tried.';
     } else then = '';
     if (http && a.status !== 400) {
@@ -123,7 +137,7 @@ export const unknownMethod: Rule = {
   summary: 'An unknown method gets -32601 (HTTP 404)',
   run(ctx) {
     const a = ctx.wireProbes?.control?.result !== undefined ? ctx.wireProbes.method : undefined;
-    if (!a || inconclusive(a)) return [];
+    if (!a || inconclusive(a, ctx.transport)) return [];
     const http = ctx.transport === 'http';
     const codeRight = a.error?.code === -32601;
     const statusRight = !http || a.status === 404;
@@ -131,6 +145,8 @@ export const unknownMethod: Rule = {
     const wrong = [...(codeRight ? [] : [`it got ${said(a)}, not -32601 Method not found`]), ...(statusRight ? [] : [`over HTTP the status was ${a.status}, not 404`])];
     const then = codeRight
       ? `The JSON-RPC error is right; the status isn't, and the transport says a server MUST answer an unknown method with 404 and -32601. A client that goes by the status first takes HTTP ${a.status} for something other than a missing method.`
+      : a.none === 'timeout'
+      ? UNANSWERED
       : `A client that sends a method the server lacks (a newer revision's, or an extension's) can't tell that apart from ${a.result !== undefined ? 'a method that worked' : 'another failure'}, so it can't fall back.`;
     return [
       {
@@ -151,7 +167,7 @@ export const discoverSilentRule: Rule = {
     const s = (ms: number) => `${Math.round(ms / 1000)} s`;
     return [
       {
-        message: `server/discover went unanswered: toolmenu waited ${s(silent.waitedMs)} (its --timeout) before falling back to initialize, and a second process answered initialize while server/discover stayed unanswered. JSON-RPC says a server MUST answer every request. A client that tries 2026-07-28 first (the official TypeScript SDK client 2.4 with versionNegotiation auto) waits out its probe timeout, 60 s unless set, before every start of this server.`,
+        message: `server/discover went unanswered: toolmenu waited for it until its --timeout (${s(silent.timeoutMs)}) ran out, then fell back to initialize, and a second process answered initialize while server/discover stayed unanswered. JSON-RPC says a server MUST answer every request. A client that tries 2026-07-28 first (the official TypeScript SDK client 2.4 with versionNegotiation auto) waits out its probe timeout, 60 s unless set, before every start of this server.`,
         fix: 'Answer server/discover, like any method the server doesn\'t know, with a JSON-RPC error (-32601 Method not found): clients read that as "use 2025" at once.',
       },
     ];

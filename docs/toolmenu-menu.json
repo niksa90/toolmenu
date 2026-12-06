@@ -2,12 +2,16 @@
   "toolmenu": 1,
   "server": {
     "name": "toolmenu",
-    "version": "0.29.0",
+    "version": "0.30.2",
     "protocolVersion": "2026-07-28",
     "era": "modern",
-    "extensions": {}
+    "extensions": {},
+    "eras": [
+      "2025-11-25",
+      "2026-07-28"
+    ]
   },
-  "capturedAt": "2026-11-21T06:48:20.724Z",
+  "capturedAt": "2026-12-06T15:02:21.232Z",
   "tools": [
     {
       "name": "snapshot_menu",

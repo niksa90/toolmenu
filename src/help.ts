@@ -33,7 +33,7 @@ const OPTIONS: Record<string, [string, string[]]> = {
   client: ['--client <name>', ['check the menu for a client, or several separated by commas (claude-api-search,codex),', 'from its own docs or source: claude-code (tools deferred,', 'its description cut and search), claude-api-search (Claude API tool search),', 'openai (Responses API tool_search), codex, antigravity (lazy tools), gemini-cli', '(renames), gemini-api, vscode (128 tools a request), copilot-cloud-agent and', 'copilot-code-review (tools only; review: read-only tools only)']],
   'no-auth': ['--no-auth', ["don't use a stored OAuth login (toolmenu auth login) for this server"]],
   timeout: ['--timeout <ms>', ['per-request timeout (default: 30000)']],
-  processes: ['--processes <n>', ['server processes (stdio) or connections (HTTP) to compare, the main', 'one included (default: 2). 1 opens no second one: for servers with one', 'session per client']],
+  processes: ['--processes <n>', ['server processes (stdio) or connections (HTTP) to compare, the main', 'one included (default: 2). 1 opens no second one: for servers with one', 'session per client. A 2026-07-28 server also gets a 2025 connection or', 'process, and a process for the protocol probes (stdio), unless --protocol']],
   release: ['--release <old>..<new>', ['the release versions (npm, git tag) to check the bump against,', "e.g. 1.4.0..1.5.0. Without it the bump isn't checked:", 'serverInfo.version is often not the release']],
   'server-version-is-release': ['--server-version-is-release', ['check the bump against serverInfo.version instead']],
   scenario: ['--scenario <path>', ['scenario.yml: the steps to run (list, call, wait_for)']],

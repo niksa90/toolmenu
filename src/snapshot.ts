@@ -168,7 +168,7 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
   const wait = connection.discoverWait;
   const silent =
     target.kind === 'stdio' && wait && wait.ms >= wait.timeoutMs * 0.95 && !eras.has('modern') && on('spec/discover-silent') && (await discoverSilent(seeded(target, MAIN_SEED), timeoutMs))
-      ? { waitedMs: wait.ms }
+      ? { waitedMs: wait.ms, timeoutMs: wait.timeoutMs }
       : undefined;
 
   // The other lists from a second process (stdio) or connection (HTTP), as tools get.

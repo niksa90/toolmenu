@@ -90,6 +90,8 @@ export function refusal(error: unknown): LegacyEra['refused'] | undefined {
     const data = e.data as { status?: unknown; text?: unknown } | undefined;
     if (typeof data?.status === 'number' && (e.constructor as { name?: string } | undefined)?.name === 'SdkHttpError') {
       const status = data.status;
+      // Access, load or a gateway, whatever the body says: not an answer about the version.
+      if (status === 401 || status === 403 || status === 407 || status === 408 || status === 429 || status >= 500) return undefined;
       const body = typeof data.text === 'string' ? data.text : '';
       const answer = anyError(body);
       if (answer && typeof answer.code === 'number') return { ...withSupported({ code: answer.code, message: String(answer.message ?? ''), data: answer.data }), status };
@@ -118,11 +120,15 @@ function withSupported(e: { code: number; message: string; data?: unknown }): No
   return { code: e.code, message: e.message, ...(supportedIn(e.data, e.message) ? { supported: supportedIn(e.data, e.message) } : {}) };
 }
 
-/** data.supported when it's a list of strings, else the dates the message names. */
-export function supportedIn(data: unknown, message: string): string[] | undefined {
+/**
+ * data.supported when it's a list of strings, else the dates the message names other
+ * than the version asked for ("Unsupported protocol version: 2025-11-25" names only
+ * the one it refuses).
+ */
+export function supportedIn(data: unknown, message: string, requested: string = LEGACY_VERSION): string[] | undefined {
   const listed = (data as { supported?: unknown } | undefined)?.supported;
   if (Array.isArray(listed) && listed.length && listed.every((v) => typeof v === 'string')) return listed as string[];
-  const dates = [...new Set(message.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [])];
+  const dates = [...new Set(message.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [])].filter((d) => d !== requested);
   return dates.length ? dates : undefined;
 }
 
@@ -272,7 +278,7 @@ const firstLine = (error: unknown) => {
  * tools only one lists), 2026 only, or unknown and why.
  */
 export function reachLine(modern: MenuTool[], legacy: LegacyEra): string {
-  if (legacy.refused) return `reachable by: 2026 clients only (initialize refused${legacy.refused.supported?.length ? `; names ${legacy.refused.supported.join(', ')}` : ''})`;
+  if (legacy.refused) return `reachable by: 2026 clients only (initialize refused${legacy.refused.supported?.length ? `; names ${versionList(legacy.refused.supported)}` : ''})`;
   if (!legacy.version) return `reachable by 2025 clients: unknown (${legacy.unknown ?? 'no answer'})`;
   if (!legacy.tools) return `reachable by: 2025 and 2026 clients (on ${legacy.version}, ${legacy.unknown ?? 'tools/list failed'})`;
   const { onlyModern, onlyLegacy } = eraDifferences(modern, legacy.tools);
@@ -282,4 +288,11 @@ export function reachLine(modern: MenuTool[], legacy: LegacyEra): string {
     onlyModern.length ? `only on 2026: ${list(onlyModern)}` : '',
     onlyLegacy.length ? `only on 2025: ${list(onlyLegacy)}` : '',
   ].filter(Boolean).join(' · ');
+}
+
+/** Versions a server named, for a message: each cut short, five at most. */
+export function versionList(versions: string[]): string {
+  const shown = versions.slice(0, 5).map((v) => (v.length > 40 ? `${v.slice(0, 39)}…` : v));
+  const rest = versions.length - shown.length;
+  return rest > 0 ? `${shown.join(', ')} and ${rest} more` : shown.length <= 1 ? shown.join('') : `${shown.slice(0, -1).join(', ')} and ${shown.at(-1)}`;
 }

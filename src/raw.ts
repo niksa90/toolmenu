@@ -5,6 +5,7 @@
  * message with the request's id, or why there was none.
  */
 import type { JSONRPCMessage } from '@modelcontextprotocol/client';
+import type { ChildProcess } from 'node:child_process';
 import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio';
 import { hasLogin, StoredOAuthProvider } from './auth.js';
 import { MODERN_VERSION, proxyEnvironment, type Target } from './connect.js';
@@ -58,17 +59,18 @@ export async function rawHttp(
   message: { id: string | number; method: string; [key: string]: unknown },
   options: { protocolVersion?: string; timeoutMs: number },
 ): Promise<RawAnswer> {
-  const headers: Record<string, string> = {
-    'content-type': 'application/json',
-    accept: 'application/json, text/event-stream',
-    ...(options.protocolVersion ? { 'mcp-protocol-version': options.protocolVersion } : {}),
-    'mcp-method': message.method,
-  };
-  // The user's headers last, as connect() passes them: theirs win, whatever their case.
+  const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
+  // The user's headers, as connect() passes them, but not over what the probe is about:
+  // its protocol version and method stay what the body says.
+  const own = new Set(['content-type', 'accept', 'mcp-protocol-version', 'mcp-method']);
   for (const [k, v] of Object.entries(target.headers ?? {})) {
-    for (const own of Object.keys(headers)) if (own.toLowerCase() === k.toLowerCase()) delete headers[own];
+    const lower = k.toLowerCase();
+    if (lower === 'mcp-protocol-version' || lower === 'mcp-method') continue;
+    if (own.has(lower)) delete headers[lower];
     headers[k] = v;
   }
+  if (options.protocolVersion) headers['mcp-protocol-version'] = options.protocolVersion;
+  headers['mcp-method'] = message.method;
   const ownAuth = Object.keys(target.headers ?? {}).some((h) => h.toLowerCase() === 'authorization');
   if (!target.noAuth && !ownAuth && hasLogin(target.url)) {
     const tokens = await new StoredOAuthProvider(target.url).tokens().catch(() => undefined);
@@ -187,7 +189,7 @@ export class RawProcess {
     });
     this.transport.onmessage = (message: JSONRPCMessage) => {
       const m = message as Record<string, unknown>;
-      if ('method' in m || m.id === undefined) return;
+      if ('method' in m || m.id === undefined || m.id === null) return;
       const settle = this.waiting.get(m.id as string | number);
       if (!settle) return;
       this.waiting.delete(m.id as string | number);
@@ -205,6 +207,25 @@ export class RawProcess {
   static async start(target: Extract<Target, { kind: 'stdio' }>): Promise<RawProcess> {
     const p = new RawProcess(target);
     await p.transport.start();
+    // The SDK transport drops a response whose id is null (or missing) before onmessage:
+    // read those off stdout here. Only errors: a result is never for a null id.
+    const stdout = (p.transport as unknown as { _process?: ChildProcess })._process?.stdout;
+    let partial = '';
+    stdout?.on('data', (chunk: Buffer) => {
+      const lines = (partial + chunk.toString()).split('\n');
+      partial = (lines.pop() ?? '').slice(-MAX_BODY);
+      for (const line of lines) {
+        let m: Record<string, unknown>;
+        try {
+          m = JSON.parse(line) as Record<string, unknown>;
+        } catch {
+          continue;
+        }
+        if (typeof m !== 'object' || m === null || 'method' in m || !('error' in m) || (m.id !== null && m.id !== undefined)) continue;
+        for (const settle of p.waiting.values()) settle({ error: m.error as RawError });
+        p.waiting.clear();
+      }
+    });
     return p;
   }
 

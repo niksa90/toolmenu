@@ -45,7 +45,7 @@ export interface RuleContext {
   /** snapshot, on a 2026-07-28 server: the version and unknown-method probes (spec/version-error, spec/unknown-method). */
   wireProbes?: import('../era.js').WireProbes;
   /** snapshot, on a 2025 stdio server: server/discover went unanswered while initialize was answered (spec/discover-silent). */
-  discoverSilent?: { waitedMs: number };
+  discoverSilent?: { waitedMs: number; timeoutMs: number };
   /** snapshot: the menu listed by a client that declares no elicitation support. */
   plain?: import('./capabilities.js').PlainMenu;
   /** --client: the client profile the menu is checked for (src/clients.ts). */
