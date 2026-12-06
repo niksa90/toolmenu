@@ -469,12 +469,12 @@ export async function main(given: string[]): Promise<number> {
   const client = checkFor[0];
   const offlineCheck = values['offline-check'] ?? config.offlineCheck;
   if (values['offline-check'] && target.kind !== 'stdio') throw new UsageError("--offline-check goes with a stdio server: an HTTP server's network isn't this machine's to cut.");
-  const { menu, findings, cost, notOffered, resourcesRead } = await snapshot(target, { readResources, maxReads, offlineCheck: offlineCheck && target.kind === 'stdio', routes, timeoutMs, processes, identities, client, ...(checkFor.length > 1 ? { clients: checkFor } : {}), lists, catalog: values.catalog ? (config.catalog ?? true) : undefined, rules: config.rules, ignore: config.ignore, descriptionLimit: config.descriptionLimit, fullDescriptions: config.fullDescriptions });
+  const { menu, findings, cost, notOffered, resourcesRead, reach } = await snapshot(target, { readResources, maxReads, offlineCheck: offlineCheck && target.kind === 'stdio', routes, timeoutMs, processes, identities, client, ...(checkFor.length > 1 ? { clients: checkFor } : {}), lists, catalog: values.catalog ? (config.catalog ?? true) : undefined, rules: config.rules, ignore: config.ignore, descriptionLimit: config.descriptionLimit, fullDescriptions: config.fullDescriptions });
 
   const outPath = values['no-write'] ? undefined : values.out ?? 'menu.json';
   if (outPath) await writeFile(outPath, JSON.stringify(menu, null, 2) + '\n');
 
-  await emit(formatSnapshot(menu, findings, format, outPath, cost, notOffered, resourcesRead), findings, 'snapshot', outPath, () => snapshotHtml(menu, findings, { transport: target.kind, cost, notOffered, outPath }));
+  await emit(formatSnapshot(menu, findings, format, outPath, cost, notOffered, resourcesRead, reach), findings, 'snapshot', outPath, () => snapshotHtml(menu, findings, { transport: target.kind, cost, notOffered, outPath, reach }));
   if (values.badge !== undefined) {
     await writeFile(values.badge, JSON.stringify(badge(menu, findings), null, 2) + '\n');
     // stderr: stdout stays the report (or the JSON/SARIF a script parses).

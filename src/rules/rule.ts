@@ -40,6 +40,12 @@ export interface RuleContext {
   laterModern?: boolean;
   /** The run was held to the 2025 handshake (--protocol legacy, or "protocol": "legacy" in the config), so server/discover wasn't tried (spec/discover). */
   pinned?: 'legacy';
+  /** snapshot, on a 2026-07-28 server: what a connection as a 2025 client got (spec/era-coverage, menu/era-variance). */
+  legacyEra?: import('../era.js').LegacyEra;
+  /** snapshot, on a 2026-07-28 server: the version and unknown-method probes (spec/version-error, spec/unknown-method). */
+  wireProbes?: import('../era.js').WireProbes;
+  /** snapshot, on a 2025 stdio server: server/discover went unanswered while initialize was answered (spec/discover-silent). */
+  discoverSilent?: { waitedMs: number; timeoutMs: number };
   /** snapshot: the menu listed by a client that declares no elicitation support. */
   plain?: import('./capabilities.js').PlainMenu;
   /** --client: the client profile the menu is checked for (src/clients.ts). */

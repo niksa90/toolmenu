@@ -31,6 +31,11 @@ server, or from the spec itself. If a rule can't point to one, it doesn't ship.
 | `write/no-dry-run` | info | Destructive tools with no dry-run parameter or preview tool, as one summary |
 | `spec/discover` | info | The server only speaks the 2025 protocol, so 2026-07-28 rules are skipped. Under `--protocol legacy` (or the config's `"protocol": "legacy"`), says the run was held to 2025 instead |
 | `spec/discover-refused` | warn | HTTP. `server/discover` got 401 or 403 while the 2025 handshake (`initialize`) served the menu with the same credentials, or none. A client that tries 2026-07-28 first stops there and treats the server as needing a login: the official TypeScript SDK client (2.4) with `versionNegotiation: auto` fails with "Version negotiation failed"; its default (legacy) never asks. toolmenu falls back to 2025 and checks that; `spec/discover` isn't said as well. Seen on Dreamwork 1.10.0 and 3 of 733 hosted servers that needed a login on 2026-11-09 (FINDINGS F22). Checked against the SDK client's behaviour in the tests |
+| `spec/era-coverage` | warn | 2026-07-28: the server refuses the 2025 handshake, so every client that connects with `initialize` fails (the official TypeScript SDK client does by default); also says when the error doesn't name the supported versions, which it SHOULD |
+| `menu/era-variance` | warn | 2026-07-28, on a server that answers both handshakes: a tool both protocols list is defined differently on each (title, description, schemas, annotations; a root `$schema` left out). Quiet when either protocol's menu doesn't hold still |
+| `spec/version-error` | error | 2026-07-28: `tools/list` in version `1900-01-01` is answered with something other than `-32022` with `data.supported` naming the negotiated version, or over HTTP not with 400. No answer at all says nothing |
+| `spec/unknown-method` | error | 2026-07-28: an unknown method is answered with something other than `-32601` (over HTTP, with 404). No answer at all says nothing |
+| `spec/discover-silent` | warn | stdio, a 2025 server: `server/discover` is never answered, so a client that tries 2026-07-28 first waits out its probe timeout before every start |
 | `spec/deprecated`, `spec/cache-hints` | info | 2026-07-28: the deprecated `logging` capability advertised; `ttlMs: 0`, or `cacheScope: "public"` on a server that took credentials |
 | `lists/variance` | warn | With `--lists`: `prompts/list`, `resources/list` or `resources/templates/list` differs between two calls, or from a second process or connection (2026-07-28: lists no longer vary per connection) |
 | `lists/schema` | error | With `--lists`: a list result that doesn't match the official schema (2026-07-28 requires `ttlMs` and `cacheScope` on each), or a declared list that fails to answer (warn; info for Method not found, or a setup failure such as missing credentials) |
@@ -43,6 +48,42 @@ server, or from the spec itself. If a rule can't point to one, it doesn't ship.
 | `menu/capability-dependent` | info | Tools a server lists only to a client that supports elicitation, or only to one that doesn't. `snapshot` lists as a client with elicitation, so the menu file holds those tools (github-mcp-server 1.14 lists `delete_repository` only to a client that can ask the user to confirm; before 0.22 a baseline missed it), and once more without |
 | `menu/network-dependent` | warn | With `--offline-check` (stdio): the menu listed once more with the network cut off (the proxy variables pointed at a closed port, loopback left alone) differs: inite-visibility serves 3 tools offline and 10 online, so a baseline made with the network doesn't match a machine without it. A server that doesn't start offline is info. A server that ignores the proxy variables still reaches the network where the machine has it directly; then nothing is reported, which isn't a pass |
 | `auth/invalid-accepted` | warn | HTTP with credentials: the menu listed once more with an invalid credential in the same scheme. A server that serves a menu to it, not 401, gives a client whose token expired no reason to log in again; the agent just has fewer tools (Atlassian Rovo served 4 tools to any `Authorization` header). `--processes 1` turns it off |
+
+### Which clients can reach the server
+
+On a server that negotiates 2026-07-28, `snapshot` checks it as the other kind of client
+meets it too. After the main connection has closed:
+
+- **A 2025 client.** One more connection (over stdio, one more process, on top of
+  `--processes`) that sends `initialize`, lists the tools twice and closes. The report
+  says which clients reach the server:
+
+  ```
+  toolmenu snapshot  era-fixture 1.0.0
+    protocol 2026-07-28 · 3 tools · ~113 tokens (estimate)
+    reachable by: 2025 and 2026 clients · only on 2026: trigger_event
+  ```
+
+  The menu file records the versions that answered in `server.eras`, e.g.
+  `["2025-11-25", "2026-07-28"]`. A tool only one protocol lists is no finding: it's
+  usually a feature only that protocol has. Only an error answer to `initialize` counts
+  as refused; a process that doesn't start, a timeout, a 401, 403, 407, 408, 429 or 5xx
+  leaves it unknown, said in the report line, unless the body is a `-32022` or lists the
+  supported versions.
+- **A version and a method the server doesn't know.** `tools/list` in version
+  `1900-01-01` (over HTTP the `MCP-Protocol-Version` header says the same) and a request
+  for `toolmenu/probe-unknown`. Over HTTP these are two requests; over stdio they go to
+  one more short-lived process. Neither calls a tool.
+
+On a 2025 stdio server whose `server/discover` took the whole `--timeout`, one more
+process sends `server/discover` and then `initialize`, to tell a server that never
+answers it (`spec/discover-silent`) from one that was slow to start.
+
+So a 2026-07-28 server costs one more connection or process for the era probe, and over
+stdio one more for the version and method probes. `--protocol legacy` or `modern` (or
+`"protocol"` in the config) holds the run to one protocol and turns all of them off;
+`"rules": { "spec/era-coverage": "off", "menu/era-variance": "off" }` turns off the 2025
+connection alone, and each of `spec/version-error` and `spec/unknown-method` its own probe.
 
 The full list, `diff` and `session` rules included, is [docs/RULES.md](RULES.md).
 
