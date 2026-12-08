@@ -1210,8 +1210,8 @@ test('session/stale-cache and session/unannounced never both fire for one step; 
   assert.match(plain.ours[0].message, /SHOULD send it\.$/, 'no TTL cost at ttlMs: 0');
 });
 
-test('listen.ts: an expired ttlMs is quiet; wrong ids and a retried listen are read against the last listen sent', async () => {
-  const { listenFilter, refusedFinding, span, staleCacheFinding, streamBreaches, streamFinding } = await import('../dist/listen.js');
+test('listen.ts: no ttlMs is quiet; wrong ids and a retried listen are read against the last listen sent; the run\'s failures are info', async () => {
+  const { honoredFilter, listenFilter, refusedFinding, span, staleCacheFinding, streamBreaches, streamFinding } = await import('../dist/listen.js');
   assert.equal(staleCacheFinding(2, 0, []), undefined, 'ttlMs: 0');
   assert.equal(staleCacheFinding(2, undefined, []), undefined, 'no hint');
   assert.match(staleCacheFinding(2, 90_000, ['a', 'b']).message, /ttlMs: 90000 \(1\.5 min\).*The tools it added \(a, b\) stay invisible there\.$/);
@@ -1236,19 +1236,25 @@ test('listen.ts: an expired ttlMs is quiet; wrong ids and a retried listen are r
   assert.deepEqual(streamBreaches(wire([{ id: 'listen:0', at: 1 }], [{ method: LC }, { method: ACK, subscriptionId: 'listen:0' }]), filter, () => 0), []);
   const ackWrong = streamBreaches(wire([{ id: 'listen:0', at: 0 }], [{ method: ACK, subscriptionId: 'other' }, { method: LC, subscriptionId: 'listen:0' }]), filter, () => 0);
   assert.deepEqual(ackWrong.map((b) => b.kind), ['ack-wrong-id']);
-  // A late acknowledgement of the listen given up on isn't this stream's.
+  // A late acknowledgement of the listen given up on isn't this stream's; a notification naming it is a wrong id.
   const late = wire([{ id: 'listen:0', at: 0 }, { id: 'listen:1', at: 0 }], [{ method: ACK, subscriptionId: 'listen:1' }, { method: ACK, subscriptionId: 'listen:0' }, { method: LC, subscriptionId: 'listen:0' }]);
-  assert.deepEqual(streamBreaches(late, filter, () => 0), []);
+  assert.deepEqual(streamBreaches(late, filter, () => 0).map((b) => b.kind), ['wrong-id']);
   // Two wrong ids are two lines, each with its id.
   const two = streamBreaches(wire([{ id: 'listen:0', at: 0 }], [{ method: ACK, subscriptionId: 'listen:0' }, { method: LC, subscriptionId: 7 }, { method: LC, subscriptionId: 8 }]), filter, () => 1);
   assert.deepEqual(streamFinding(two, filter, 'listen:0').detail.map((l) => /subscription (\d)/.exec(l)[1]), ['7', '8']);
-  // A listen that didn't open has no stream: only messages naming its id count.
+  // A listen that didn't open has no stream: only messages naming its id count, each before the acknowledgement, whatever its type.
   const shut = wire([{ id: 'listen:0', at: 0 }], [{ method: LC }, { method: 'notifications/prompts/list_changed', subscriptionId: 'listen:0' }, { method: LC, subscriptionId: 'listen:0' }]);
-  assert.deepEqual(streamBreaches(shut, filter, () => 0, false).map((b) => b.kind), ['before-ack']);
-  // The run's failures aren't the server's refusal.
-  assert.equal(refusedFinding({ opened: false, error: Object.assign(new Error('Unauthorized'), { status: 401 }) }, filter, [], 1000), undefined);
-  assert.equal(refusedFinding({ opened: false, error: Object.assign(new Error('fetch failed'), {}) }, filter, [], 1000), undefined);
-  assert.equal(refusedFinding({ opened: false, error: new Error('429 Too Many Requests') }, filter, [], 1000), undefined);
+  assert.deepEqual(streamBreaches(shut, filter, () => 0, false).map((b) => b.kind), ['before-ack', 'before-ack']);
+  // The acknowledgement's filter, as the SDK client reads it.
+  assert.deepEqual(honoredFilter(undefined), {});
+  assert.deepEqual(honoredFilter({ toolsListChanged: true, resourceSubscriptions: 'all' }), {});
+  assert.deepEqual(honoredFilter({ toolsListChanged: 'yes' }), {});
+  assert.deepEqual(honoredFilter({ toolsListChanged: true, resourceSubscriptions: ['a'] }), { toolsListChanged: true, resourceSubscriptions: ['a'] });
+  // The run's failures aren't the server's refusal: info, saying what wasn't checked. A server that exited says nothing here.
+  const info = (error) => { const f = refusedFinding({ opened: false, error }, filter, [], 1000); return f && [f.severity, f.message]; };
+  assert.deepEqual(info(Object.assign(new Error('Forbidden'), { status: 403 })), ['info', "toolmenu's subscriptions/listen failed on the credentials (HTTP 403), so whether the server delivers its list_changed notifications wasn't checked. Nor was session/unannounced, which needs the stream."]);
+  assert.match(info(new Error('fetch failed'))[1], /failed on the network/);
+  assert.match(info(new Error('429 Too Many Requests'))[1], /failed on a rate limit/);
   assert.equal(refusedFinding({ opened: false, error: new Error('Connection closed') }, filter, [], 1000), undefined);
   assert.equal(refusedFinding({ opened: true }, filter, [], 1000), undefined, 'an acknowledgement without notifications is the schema\'s business');
   assert.equal(refusedFinding({ opened: false, error: new Error('nope') }, filter, ackWrong, 1000), undefined, 'the stream finding says it');

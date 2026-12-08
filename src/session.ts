@@ -15,7 +15,7 @@ import { autoNextStep, neededValues, writeSign, type AutoSummary } from './auto.
 import { LOOKUP_VERBS, singular, VERBS, verbOf, words, WRITE_VERBS } from './words.js';
 import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
-import { listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
+import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
 export type Step =
   | { kind: 'list' }
@@ -256,12 +256,12 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       try {
         // Left open until conn.close(), which ends it.
         await patiently(() => conn.client.listen(filter, { timeout: timeoutMs }), { waits, error: tooMany });
-        // What the acknowledgement said, off the wire. One without a `notifications` object
-        // honors nothing, as the SDK client reads it.
+        // What the acknowledgement said, off the wire, read as the SDK client reads it.
         const id = conn.wire.listens.at(-1)?.id;
         const ack = conn.wire.notes.find((n) => n.method === 'notifications/subscriptions/acknowledged' && n.subscriptionId === id);
-        listened = { opened: true, ...(ack ? { honored: ack.honored ?? {} } : {}) };
-        listening = declared && (ack ? ack.honored?.toolsListChanged === true : true);
+        const honored = ack ? honoredFilter(ack.honored) : undefined;
+        listened = { opened: true, ...(honored ? { honored } : {}) };
+        listening = declared && (honored ? honored.toolsListChanged === true : true);
       } catch (error) {
         listened = { opened: false, error };
         listening = false;

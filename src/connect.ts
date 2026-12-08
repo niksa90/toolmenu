@@ -79,8 +79,8 @@ export interface WireNotification {
   method: string;
   /** `_meta`'s `io.modelcontextprotocol/subscriptionId`, as sent (any JSON value). */
   subscriptionId?: unknown;
-  /** An acknowledgement's `notifications`: the filter the server agreed to honor. */
-  honored?: Record<string, unknown>;
+  /** An acknowledgement's `notifications`, as sent: the filter the server agreed to honor. */
+  honored?: unknown;
 }
 
 /** Every response the server sent, matched to the request method, as it came off the wire. */
@@ -118,7 +118,7 @@ export class WireLog {
         this.notes.push({
           method: message.method,
           ...(sub !== undefined ? { subscriptionId: sub } : {}),
-          ...(message.method === 'notifications/subscriptions/acknowledged' && filter && typeof filter === 'object' ? { honored: filter as Record<string, unknown> } : {}),
+          ...(message.method === 'notifications/subscriptions/acknowledged' && filter !== undefined ? { honored: filter } : {}),
         });
       }
       if (!('method' in message) && 'id' in message && message.id !== undefined) {

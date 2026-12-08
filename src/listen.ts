@@ -27,8 +27,20 @@ export function listenFilter(capabilities: Record<string, unknown>): ListenFilte
   };
 }
 
-/** What became of the listen: opened, or failed. `honored`: the acknowledgement's `notifications`, when it had one. */
+/** What became of the listen: opened, or failed. `honored`: what the acknowledgement honors (honoredFilter). */
 export type ListenOutcome = { opened: true; honored?: Record<string, unknown> } | { opened: false; error: unknown };
+
+/**
+ * What an acknowledgement's `notifications` honors, read as the official SDK client reads it:
+ * a filter that isn't an object, or whose known fields have the wrong type, honors nothing.
+ */
+export function honoredFilter(notifications: unknown): Record<string, unknown> {
+  if (!notifications || typeof notifications !== 'object' || Array.isArray(notifications)) return {};
+  const f = notifications as Record<string, unknown>;
+  const flag = (k: string) => f[k] === undefined || typeof f[k] === 'boolean';
+  const uris = f.resourceSubscriptions === undefined || (Array.isArray(f.resourceSubscriptions) && f.resourceSubscriptions.every((u) => typeof u === 'string'));
+  return flag('toolsListChanged') && flag('promptsListChanged') && flag('resourcesListChanged') && uris ? f : {};
+}
 
 /** 3600000 → "1 h"; the units a ttlMs is usually written in. */
 export function span(ms: number): string {
@@ -51,7 +63,8 @@ export function streamBreaches(wire: WireLog, filter: ListenFilter, stepAt: (pos
   // The last one sent: a listen refused for being too many is sent again, with a new id.
   const listen = wire.listens.at(-1);
   if (!listen) return [];
-  // A late answer to a listen given up on (refused, then sent again) isn't this stream's.
+  // A late acknowledgement of a listen given up on (refused, then sent again) isn't this
+  // stream's. Any other message naming that id is a wrong id: that listen never opened.
   const earlier = new Set(wire.listens.slice(0, -1).map((l) => l.id));
   const out: Breach[] = [];
   let acked = false;
@@ -59,8 +72,8 @@ export function streamBreaches(wire: WireLog, filter: ListenFilter, stepAt: (pos
     if (position < listen.at) return;
     const step = stepAt(position);
     const has = Object.hasOwn(note, 'subscriptionId');
-    if (has && earlier.has(note.subscriptionId as string | number)) return;
     if (note.method === ACK) {
+      if (has && earlier.has(note.subscriptionId as string | number)) return;
       if (!has) out.push({ kind: 'ack-no-id', method: ACK, step });
       else if (note.subscriptionId !== listen.id) out.push({ kind: 'ack-wrong-id', method: ACK, step, id: note.subscriptionId });
       else acked = true;
@@ -68,10 +81,11 @@ export function streamBreaches(wire: WireLog, filter: ListenFilter, stepAt: (pos
     }
     const field = STREAM_TYPES[note.method];
     if (!field) return;
-    if (field === 'resourceSubscriptions' || !filter[field]) out.push({ kind: 'not-asked', method: note.method, step });
+    // The first message carrying the listen's id MUST be the acknowledgement, whatever its type.
+    if (has && note.subscriptionId === listen.id && !acked) out.push({ kind: 'before-ack', method: note.method, step });
+    else if (field === 'resourceSubscriptions' || !filter[field]) out.push({ kind: 'not-asked', method: note.method, step });
     else if (!has) out.push({ kind: 'no-id', method: note.method, step });
     else if (note.subscriptionId !== listen.id) out.push({ kind: 'wrong-id', method: note.method, step, id: note.subscriptionId });
-    else if (!acked) out.push({ kind: 'before-ack', method: note.method, step });
   });
   const own = opened ? out : out.filter((b) => b.kind === 'before-ack' || b.kind === 'ack-no-id' || b.kind === 'ack-wrong-id');
   // An acknowledgement the client can't match leaves every later notification "before" it: one cause, said once.
@@ -130,7 +144,8 @@ export function streamFinding(breaches: Breach[], filter: ListenFilter, listenId
  * A listen that didn't give the client its notifications: refused, never acknowledged,
  * or acknowledged without a type the server declares. Undefined when it opened with
  * everything asked for, when the stream's own breaches explain the failure
- * (session/listen-stream says it), or when the failure is the run's (a rate limit, the network).
+ * (session/listen-stream says it), or when the server exited. Info when the failure is the
+ * run's (a rate limit, the network, credentials): what wasn't checked.
  */
 export function refusedFinding(outcome: ListenOutcome, filter: ListenFilter, breaches: Breach[], timeoutMs: number): Raw | undefined {
   const declared = (Object.keys(filter) as (keyof ListenFilter)[]).map((k) => `${CAPABILITY[k]}.listChanged`);
@@ -153,11 +168,24 @@ export function refusedFinding(outcome: ListenOutcome, filter: ListenFilter, bre
     };
   }
   if (breaches.some((b) => b.kind === 'before-ack' || b.kind === 'ack-no-id' || b.kind === 'ack-wrong-id')) return undefined;
-  // The run's, not the server's answer: a rate limit, the network, credentials, a server that
-  // exited. Each leaves the tools/list after it failing too, which says so.
-  const status = httpStatus(outcome.error);
-  if (tooMany(outcome.error) || connectionLost(outcome.error) || status === 401 || status === 403 || /^(?:MCP error -?\d+: )?Connection closed$/.test(outcome.error instanceof Error ? outcome.error.message : String(outcome.error))) return undefined;
   const why = serverWords(outcome.error, 200);
+  // A server that exited: the run fails at the next request, and says why.
+  if (/^(?:MCP error -?\d+: )?Connection closed$/.test(outcome.error instanceof Error ? outcome.error.message : String(outcome.error))) return undefined;
+  // The run's, not the server's refusal: a rate limit that outlasted the waits, the network,
+  // credentials (a 403 may ask for a scope the listen needs). The later requests can still
+  // work, so it's said, at info: what wasn't checked.
+  const status = httpStatus(outcome.error);
+  const runs = tooMany(outcome.error) ? 'a rate limit' : connectionLost(outcome.error) ? 'the network' : status === 401 || status === 403 ? `the credentials (HTTP ${status})` : undefined;
+  if (runs) {
+    return {
+      rule: 'session/listen-refused',
+      severity: 'info',
+      step: 0,
+      message: `toolmenu's subscriptions/listen failed on ${runs}, so whether the server delivers its list_changed notifications wasn't checked.${tools ? " Nor was session/unannounced, which needs the stream." : ''}`,
+      detail: [`subscriptions/listen: ${why}`],
+      fix: status === 401 || status === 403 ? 'Rerun with credentials that may open subscriptions/listen (a 403 may name the scope it needs).' : 'Rerun when the limit or the network allows.',
+    };
+  }
   const timedOut = /ack timed out/.test(why);
   return {
     rule: 'session/listen-refused',
