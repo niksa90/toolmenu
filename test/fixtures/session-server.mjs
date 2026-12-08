@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod';
-import { closeSync, openSync, rmSync } from 'node:fs';
+import { closeSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
 
 const text = (t) => ({ content: [{ type: 'text', text: t }] });
 const ro = { readOnlyHint: true };
@@ -59,13 +59,34 @@ export function build(shared) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // LOCKFILE: hold an exclusive lock, like a server on a SQLite file, so a second
-  // process can't start while this one runs.
+  // process can't start while this one runs. The file holds the owner's pid, and a lock
+  // whose owner is gone is taken over: on Windows a stopped process runs no exit handler,
+  // so the process the SDK client starts and stops first would leave its lock behind.
   if (process.env.LOCKFILE) {
+    const take = () => {
+      const fd = openSync(process.env.LOCKFILE, 'wx');
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+    };
+    const alive = (pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch (error) {
+        return error.code === 'EPERM';
+      }
+    };
     try {
-      closeSync(openSync(process.env.LOCKFILE, 'wx'));
+      take();
     } catch {
-      process.stderr.write('database is locked\n');
-      process.exit(1);
+      const owner = Number(readFileSync(process.env.LOCKFILE, 'utf8'));
+      if (owner && !alive(owner)) {
+        rmSync(process.env.LOCKFILE, { force: true });
+        take();
+      } else {
+        process.stderr.write('database is locked\n');
+        process.exit(1);
+      }
     }
     process.on('exit', () => rmSync(process.env.LOCKFILE, { force: true }));
     for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => process.exit(0));
