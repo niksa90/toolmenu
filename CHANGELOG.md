@@ -8,7 +8,8 @@
   `subscriptions/listen` for every list the server declares `listChanged` for (tools only,
   until now) and reads the stream off the wire: `session/listen-refused` (warn) when the
   listen fails, isn't acknowledged within `--timeout`, or is acknowledged without a
-  declared type, so no client gets list_changed; `session/listen-stream` (error) when the
+  declared type, so no client gets list_changed (info when it failed on the run's
+  account: a rate limit, the network, a 401 or 403, saying what wasn't checked); `session/listen-stream` (error) when the
   stream breaks a MUST (a notification before the acknowledgement, a missing or wrong
   `io.modelcontextprotocol/subscriptionId`, a type not asked for). `session/stale-cache`
   (warn) when the menu changes after a `tools/list` that gave a positive `ttlMs` and the server doesn't declare `tools.listChanged`; with it declared,

@@ -10,8 +10,11 @@ with `--network none` (read-only calls only, no credentials).
   2026-07-28 (from `bench/corpus/registry-2026-11.tsv`).
   - First run: toolmenu `80cce5d`, with main (`f24efd9`, 0.32.0) on the same installs
     (`BEFORE=`). No server's findings differed between the two.
-  - Second run, the rows here: toolmenu `5cfca4d`, rebuilt to `ae98645` while it ran; the
-    two differ only for a listen that fails, which no server's did. Each server's declared
+  - Second run, the rows here: toolmenu `5cfca4d`, rebuilt to `ae98645` while it ran, so
+    the rows come from both builds. The two differ in how a failed listen is reported, how
+    an acknowledgement's filter is validated, and the order of the before-acknowledgement
+    check; every server here acknowledged everything asked with a valid filter, and no
+    stream broke a MUST, so neither build's rows would differ. Each server's declared
     capabilities were read with one more connection before the session.
 - **The reference server** `@modelcontextprotocol/server-everything` 2.4.1, through
   `bench/everything.scenario.yml` and `--auto`, `--network none`: listening, no finding of
@@ -21,8 +24,10 @@ with `--network none` (read-only calls only, no credentials).
 
 - `servers.tsv`: one row per server. `listChanged` names the lists the server declares it
   for (`none`: it declares it for none; empty: the connection for capabilities failed);
-  `listening` is the session's (true when the listen for tools opened, or nothing asked
-  for it); `changes` counts the steps where the menu changed; then each rule's count.
+  `listening` is the session's: true when the listen for tools opened and honors
+  toolsListChanged, false otherwise (on 2026-07-28 a server that declares no
+  `listChanged` gets no listen, so `false`); `changes` counts the steps where the menu
+  changed; then each rule's count.
   `no session`: the session didn't list tools (5 servers need the network to start, 1
   timed out on `tools/list`).
 - `reference-2.4.1-scenario.json`, `reference-2.4.1-auto.json`: the reference server's sessions.

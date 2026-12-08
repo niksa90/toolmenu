@@ -1256,6 +1256,10 @@ test('listen.ts: no ttlMs is quiet; wrong ids and a retried listen are read agai
   assert.match(info(new Error('fetch failed'))[1], /failed on the network/);
   assert.match(info(new Error('429 Too Many Requests'))[1], /failed on a rate limit/);
   assert.equal(refusedFinding({ opened: false, error: new Error('Connection closed') }, filter, [], 1000), undefined);
-  assert.equal(refusedFinding({ opened: true }, filter, [], 1000), undefined, 'an acknowledgement without notifications is the schema\'s business');
+  assert.equal(refusedFinding({ opened: true }, filter, [], 1000), undefined, 'no acknowledgement on the wire to read');
+  // The server's own JSON-RPC error naming a status is its refusal, at warn.
+  assert.equal(refusedFinding({ opened: false, error: Object.assign(new Error('MCP error -32603: upstream refused (HTTP 403)'), { code: -32603 }) }, filter, [], 1000).severity, 'warn');
+  // Any message carrying the listen's id before the acknowledgement, whatever its type.
+  assert.deepEqual(streamBreaches(wire([{ id: 'listen:0', at: 0 }], [{ method: 'notifications/message', subscriptionId: 'listen:0' }, { method: ACK, subscriptionId: 'listen:0' }]), filter, () => 0).map((b) => b.kind), ['before-ack']);
   assert.equal(refusedFinding({ opened: false, error: new Error('nope') }, filter, ackWrong, 1000), undefined, 'the stream finding says it');
 });

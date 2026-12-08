@@ -79,11 +79,14 @@ export function streamBreaches(wire: WireLog, filter: ListenFilter, stepAt: (pos
       else acked = true;
       return;
     }
+    // The first message carrying the listen's id MUST be the acknowledgement, whatever its type.
+    if (has && note.subscriptionId === listen.id && !acked) {
+      out.push({ kind: 'before-ack', method: note.method, step });
+      return;
+    }
     const field = STREAM_TYPES[note.method];
     if (!field) return;
-    // The first message carrying the listen's id MUST be the acknowledgement, whatever its type.
-    if (has && note.subscriptionId === listen.id && !acked) out.push({ kind: 'before-ack', method: note.method, step });
-    else if (field === 'resourceSubscriptions' || !filter[field]) out.push({ kind: 'not-asked', method: note.method, step });
+    if (field === 'resourceSubscriptions' || !filter[field]) out.push({ kind: 'not-asked', method: note.method, step });
     else if (!has) out.push({ kind: 'no-id', method: note.method, step });
     else if (note.subscriptionId !== listen.id) out.push({ kind: 'wrong-id', method: note.method, step, id: note.subscriptionId });
   });
@@ -174,7 +177,10 @@ export function refusedFinding(outcome: ListenOutcome, filter: ListenFilter, bre
   // The run's, not the server's refusal: a rate limit that outlasted the waits, the network,
   // credentials (a 403 may ask for a scope the listen needs). The later requests can still
   // work, so it's said, at info: what wasn't checked.
-  const status = httpStatus(outcome.error);
+  // A JSON-RPC error (a numeric code, no HTTP status) is the server's own answer, whatever
+  // status its words name: "upstream refused (HTTP 403)" is a refusal, not toolmenu's credentials.
+  const sent = typeof (outcome.error as { code?: unknown } | null)?.code === 'number' && (outcome.error as { status?: unknown }).status === undefined;
+  const status = sent ? undefined : httpStatus(outcome.error);
   const runs = tooMany(outcome.error) ? 'a rate limit' : connectionLost(outcome.error) ? 'the network' : status === 401 || status === 403 ? `the credentials (HTTP ${status})` : undefined;
   if (runs) {
     return {
