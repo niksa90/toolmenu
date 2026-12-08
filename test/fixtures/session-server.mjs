@@ -5,6 +5,7 @@
 // Serves 2026-07-28 via serveStdio, or only the 2025 protocol when LEGACY=1.
 // build(shared) keeps the unlock state in `shared` instead of the instance, so
 // every connection (and every stateless HTTP request) sees it: a global change.
+import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod';
@@ -56,7 +57,7 @@ export function build(shared) {
   return server;
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // LOCKFILE: hold an exclusive lock, like a server on a SQLite file, so a second
   // process can't start while this one runs.
   if (process.env.LOCKFILE) {

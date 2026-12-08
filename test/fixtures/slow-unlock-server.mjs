@@ -5,6 +5,7 @@
 // client cancel the request), not after a fixed delay: a delay has to sit between
 // the client's timeout and the time the server takes to start, and on a busy
 // machine starting can take longer than any delay short enough for a test.
+import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
@@ -31,4 +32,4 @@ export function build() {
   return server;
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) serveStdio(build);
+if (process.argv[1] === fileURLToPath(import.meta.url)) serveStdio(build);
