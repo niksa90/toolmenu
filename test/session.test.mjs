@@ -1117,3 +1117,122 @@ test('session, http: a tool that answers "fetch failed" as its own error is stil
     await server.close();
   }
 });
+
+// 2026-07-28's listen stream and cache hints (session/listen-refused, session/listen-stream,
+// session/stale-cache), against test/fixtures/listen-server.mjs. One process: the rules
+// are about the main connection, and a second would add scope findings.
+async function listenRun(mode, ttl = 0, timeout = 5000) {
+  const dir = tempDir();
+  const scenario = join(dir, 'unlock.yml');
+  writeFileSync(scenario, 'steps:\n  - call: unlock\n');
+  const r = await run(['session', '--scenario', scenario, '--json', '--processes', '1', '--timeout', String(timeout), '--env', `LISTEN=${mode}`, '--env', `TTL_MS=${ttl}`, '--', process.execPath, join(FIXTURES, 'listen-server.mjs')], { cwd: dir });
+  const json = JSON.parse(r.stdout);
+  const ours = json.findings.filter((f) => /^session\/(listen-refused|listen-stream|stale-cache|unannounced)$/.test(f.rule));
+  return { json, ours, rules: ours.map((f) => `${f.step}:${f.rule}`) };
+}
+
+test('session, listen: a stream that keeps its MUSTs, with list_changed on it, is quiet at any ttlMs', async () => {
+  for (const ttl of [0, 3_600_000]) {
+    const { json, rules } = await listenRun('ok', ttl);
+    assert.deepEqual(rules, [], `ttlMs ${ttl}`);
+    assert.equal(json.listening, true);
+    assert.equal(json.steps[0].listChanged, 1);
+  }
+});
+
+test('session/listen-refused: listChanged declared and the listen answered with an error, or never acknowledged', async () => {
+  const { json, ours } = await listenRun('refuse');
+  assert.deepEqual(ours.map((f) => [f.rule, f.severity, f.step]), [['session/listen-refused', 'warn', 0]]);
+  assert.equal(json.listening, false);
+  assert.equal(ours[0].message, "The server declares tools.listChanged but subscriptions/listen failed: no client gets its list_changed notifications, since on 2026-07-28 they only arrive on a listen stream (the Client Best Practices page tells hosts to open one). session/unannounced, which needs the stream, wasn't checked.");
+  assert.match(ours[0].detail[0], /^subscriptions\/listen: .*Method not found/);
+  assert.match(ours[0].fix, /^Answer subscriptions\/listen with notifications\/subscriptions\/acknowledged/);
+
+  const silent = await listenRun('silent', 0, 2000);
+  assert.deepEqual(silent.rules, ['0:session/listen-refused']);
+  assert.match(silent.ours[0].message, /^The server declares tools\.listChanged but didn't acknowledge subscriptions\/listen within 2 s \(--timeout\): no client gets/);
+});
+
+test('session/listen-refused: acknowledged without a type the server declares listChanged for', async () => {
+  const { json, ours } = await listenRun('drops', 3_600_000);
+  assert.deepEqual(ours.map((f) => [f.rule, f.severity, f.step]), [['session/listen-refused', 'warn', 0]]);
+  assert.equal(json.listening, false, 'nothing to listen for: session/unannounced is not run');
+  assert.match(ours[0].message, /^The server declares tools\.listChanged but acknowledged subscriptions\/listen without toolsListChanged: it agreed not to send that notification/);
+  assert.deepEqual(ours[0].detail, ['asked for: toolsListChanged; honored: {}']);
+});
+
+test('session/listen-stream: each MUST the stream breaks, said once, with its step', async () => {
+  const early = await listenRun('early');
+  assert.deepEqual(early.ours.map((f) => [f.rule, f.severity, f.step]), [['session/listen-stream', 'error', 0]]);
+  assert.equal(early.ours[0].message, "The subscriptions/listen stream broke a MUST: notifications/tools/list_changed arrived on the stream before notifications/subscriptions/acknowledged (before the first step): the acknowledgement MUST be the first message carrying the subscription's id.");
+  assert.match(early.ours[0].fix, /^On each listen stream, send notifications\/subscriptions\/acknowledged first/);
+
+  // Never acknowledged, and the notification came anyway: the stream's breach, not a refusal.
+  const never = await listenRun('never', 0, 2000);
+  assert.deepEqual(never.rules, ['1:session/listen-stream']);
+  assert.match(never.ours[0].message, /list_changed arrived on the stream before notifications\/subscriptions\/acknowledged \(step 1\)/);
+
+  const noId = await listenRun('no-id');
+  assert.deepEqual(noId.rules, ['1:session/listen-stream']);
+  assert.match(noId.ours[0].message, /notifications\/tools\/list_changed arrived without io\.modelcontextprotocol\/subscriptionId in _meta \(step 1\): every notification on a listen stream MUST carry it/);
+
+  // An acknowledgement the client can't match: one cause, not also "before the acknowledgement".
+  const ackNoId = await listenRun('ack-no-id', 0, 2000);
+  assert.deepEqual(ackNoId.rules, ['0:session/listen-stream']);
+  assert.match(ackNoId.ours[0].message, /^The subscriptions\/listen stream broke a MUST: the acknowledgement had no io\.modelcontextprotocol\/subscriptionId \(before the first step\).*official TypeScript SDK client \(2\.4\) matches it by that id/);
+  assert.equal(ackNoId.ours[0].detail, undefined);
+
+  // resources/updated wasn't asked for; the unlock's list_changed is missing too, a cause of its own.
+  const extra = await listenRun('extra');
+  assert.deepEqual(extra.rules, ['1:session/listen-stream', '1:session/unannounced']);
+  assert.match(extra.ours[0].message, /notifications\/resources\/updated arrived although the listen asked only for toolsListChanged \(step 1\): servers MUST NOT send/);
+});
+
+test('session/stale-cache and session/unannounced never both fire for one step; ttlMs: 0 stays quiet', async () => {
+  const stale = await listenRun('undeclared', 3_600_000);
+  assert.deepEqual(stale.ours.map((f) => [f.rule, f.severity, f.step]), [['session/stale-cache', 'warn', 1]]);
+  assert.equal(stale.ours[0].message, "The menu changed at step 1, while the tools/list before it was still fresh by its ttlMs: 3600000 (1 h), and the server doesn't declare tools.listChanged, so no client can learn of the change early: one that honors the hint, as the caching page says clients SHOULD, keeps the old menu for up to 1 h. The tool it added (get_secret) stays invisible there.");
+  assert.match(stale.ours[0].fix, /^Declare tools\.listChanged and send notifications\/tools\/list_changed/);
+  assert.deepEqual((await listenRun('undeclared', 0)).rules, [], 'ttlMs: 0');
+
+  const unannounced = await listenRun('unannounced', 3_600_000);
+  assert.deepEqual(unannounced.rules, ['1:session/unannounced']);
+  assert.match(unannounced.ours[0].message, /SHOULD send it\. A client that honors the cache hints keeps the old list for up to 1 h, the ttlMs of the tools\/list before the change\.$/);
+  const plain = await listenRun('unannounced', 0);
+  assert.deepEqual(plain.rules, ['1:session/unannounced']);
+  assert.match(plain.ours[0].message, /SHOULD send it\.$/, 'no TTL cost at ttlMs: 0');
+});
+
+test('listen.ts: an expired ttlMs is quiet; wrong ids and a retried listen are read against the last listen sent', async () => {
+  const { listenFilter, refusedFinding, span, staleCacheFinding, streamBreaches, streamFinding } = await import('../dist/listen.js');
+  assert.equal(staleCacheFinding(2, 1000, 1000, []), undefined, 'ran out');
+  assert.equal(staleCacheFinding(2, undefined, 0, []), undefined, 'no hint');
+  assert.match(staleCacheFinding(2, 90_000, 10, ['a', 'b']).message, /ttlMs: 90000 \(1\.5 min\).*The tools it added \(a, b\) stay invisible there\.$/);
+  assert.deepEqual([span(500), span(2000), span(3_600_000), span(5_400_000)], ['500 ms', '2 s', '1 h', '1.5 h']);
+  assert.deepEqual(listenFilter({ tools: { listChanged: true }, prompts: {}, resources: { listChanged: true } }), { toolsListChanged: true, resourcesListChanged: true });
+
+  const SUB = 'io.modelcontextprotocol/subscriptionId';
+  const ACK = 'notifications/subscriptions/acknowledged';
+  const LC = 'notifications/tools/list_changed';
+  const wire = (listens, notes) => ({ listens, notes });
+  const filter = { toolsListChanged: true };
+  // The first listen was refused (a 429) and sent again: only the second one's stream counts.
+  const retried = wire([{ id: 'listen:0', at: 0 }, { id: 'listen:1', at: 0 }], [{ method: ACK, subscriptionId: 'listen:1', honored: filter }, { method: LC, subscriptionId: 'listen:1' }]);
+  assert.deepEqual(streamBreaches(retried, filter, () => 0), []);
+  const wrong = wire([{ id: 'listen:0', at: 0 }], [{ method: ACK, subscriptionId: 'listen:0' }, { method: LC, subscriptionId: 7 }, { method: 'notifications/prompts/list_changed', subscriptionId: 'listen:0' }]);
+  const breaches = streamBreaches(wrong, filter, (p) => p);
+  assert.deepEqual(breaches.map((b) => b.kind), ['wrong-id', 'not-asked']);
+  const f = streamFinding(breaches, filter, 'listen:0');
+  assert.match(f.message, /^The subscriptions\/listen stream broke 2 MUSTs: notifications\/tools\/list_changed named subscription 7, not the listen's "listen:0" \(step 1\).*And 1 more, in the detail\.$/);
+  assert.equal(f.detail.length, 2);
+  // Notifications before the listen was sent are not the stream's.
+  assert.deepEqual(streamBreaches(wire([{ id: 'listen:0', at: 1 }], [{ method: LC }, { method: ACK, subscriptionId: 'listen:0' }]), filter, () => 0), []);
+  const ackWrong = streamBreaches(wire([{ id: 'listen:0', at: 0 }], [{ method: ACK, subscriptionId: 'other' }, { method: LC, subscriptionId: 'listen:0' }]), filter, () => 0);
+  assert.deepEqual(ackWrong.map((b) => b.kind), ['ack-wrong-id']);
+  // The run's failures aren't the server's refusal.
+  assert.equal(refusedFinding({ opened: false, error: Object.assign(new Error('fetch failed'), {}) }, filter, [], 1000), undefined);
+  assert.equal(refusedFinding({ opened: false, error: new Error('429 Too Many Requests') }, filter, [], 1000), undefined);
+  assert.equal(refusedFinding({ opened: false, error: new Error('Connection closed') }, filter, [], 1000), undefined);
+  assert.equal(refusedFinding({ opened: true }, filter, [], 1000), undefined, 'an acknowledgement without notifications is the schema\'s business');
+  assert.equal(refusedFinding({ opened: false, error: new Error('nope') }, filter, ackWrong, 1000), undefined, 'the stream finding says it');
+});

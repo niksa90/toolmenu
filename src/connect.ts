@@ -74,10 +74,28 @@ export interface WireResponse {
 }
 
 /** Every response the server sent, matched to the request method, as it came off the wire. */
+export const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';
+
+export interface WireNotification {
+  method: string;
+  /** `_meta`'s `io.modelcontextprotocol/subscriptionId`, as sent (any JSON value). */
+  subscriptionId?: unknown;
+  /** An acknowledgement's `notifications`: the filter the server agreed to honor. */
+  honored?: Record<string, unknown>;
+}
+
 export class WireLog {
   readonly responses: WireResponse[] = [];
   /** Methods of notifications the server sent, in order. */
   readonly notifications: string[] = [];
+  /**
+   * The same notifications, in the same order, with the subscription they name
+   * (`io.modelcontextprotocol/subscriptionId` in `_meta`; undefined when absent). Read
+   * before the SDK client sees them: it consumes a listen's acknowledgement.
+   */
+  readonly notes: WireNotification[] = [];
+  /** `subscriptions/listen` requests sent, in order: their JSON-RPC id, and where `notes` stood then. */
+  readonly listens: { id: string | number; at: number }[] = [];
   private pending = new Map<string | number, { method: string; uri?: string }>();
 
   tap(transport: Transport): void {
@@ -86,6 +104,7 @@ export class WireLog {
       if ('method' in message && 'id' in message && message.id !== undefined) {
         const uri = (message.params as { uri?: unknown } | undefined)?.uri;
         this.pending.set(message.id, { method: message.method, ...(typeof uri === 'string' ? { uri } : {}) });
+        if (message.method === 'subscriptions/listen') this.listens.push({ id: message.id, at: this.notes.length });
       }
       return send(message, options);
     };
@@ -93,6 +112,14 @@ export class WireLog {
     transport.onmessage = (message, extra) => {
       if ('method' in message && !('id' in message && message.id !== undefined)) {
         this.notifications.push(message.method);
+        const meta = (message.params as { _meta?: unknown } | undefined)?._meta;
+        const sub = meta && typeof meta === 'object' ? (meta as Record<string, unknown>)[SUBSCRIPTION_ID] : undefined;
+        const filter = (message.params as { notifications?: unknown } | undefined)?.notifications;
+        this.notes.push({
+          method: message.method,
+          ...(sub !== undefined ? { subscriptionId: sub } : {}),
+          ...(message.method === 'notifications/subscriptions/acknowledged' && filter && typeof filter === 'object' ? { honored: filter as Record<string, unknown> } : {}),
+        });
       }
       if (!('method' in message) && 'id' in message && message.id !== undefined) {
         const sent = this.pending.get(message.id);
