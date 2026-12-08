@@ -2,7 +2,7 @@
 // agreed to, what arrived on it, and the MUSTs it broke (session/listen-refused,
 // session/listen-stream). Also the cache hint a menu change outlived (session/stale-cache).
 import type { WireLog, WireNotification } from './connect.js';
-import { connectionLost, serverWords, tooMany } from './failures.js';
+import { connectionLost, httpStatus, serverWords, tooMany } from './failures.js';
 import type { Raw } from './session.js';
 
 export type ListenFilter = { toolsListChanged?: true; promptsListChanged?: true; resourcesListChanged?: true };
@@ -44,17 +44,22 @@ type Breach = { kind: 'before-ack' | 'no-id' | 'wrong-id' | 'not-asked' | 'ack-n
 /**
  * Every notification since the listen was sent, checked against the stream's MUSTs.
  * `stepAt(position)`: the step a notification at that position in `wire.notes` arrived during (0: before the first).
+ * `opened`: whether the listen opened. When it didn't, there's no stream to break a MUST of,
+ * only messages that name the listen's own id: an acknowledgement, or a notification before one.
  */
-export function streamBreaches(wire: WireLog, filter: ListenFilter, stepAt: (position: number) => number): Breach[] {
+export function streamBreaches(wire: WireLog, filter: ListenFilter, stepAt: (position: number) => number, opened = true): Breach[] {
   // The last one sent: a listen refused for being too many is sent again, with a new id.
   const listen = wire.listens.at(-1);
   if (!listen) return [];
+  // A late answer to a listen given up on (refused, then sent again) isn't this stream's.
+  const earlier = new Set(wire.listens.slice(0, -1).map((l) => l.id));
   const out: Breach[] = [];
   let acked = false;
   wire.notes.forEach((note: WireNotification, position) => {
     if (position < listen.at) return;
     const step = stepAt(position);
     const has = Object.hasOwn(note, 'subscriptionId');
+    if (has && earlier.has(note.subscriptionId as string | number)) return;
     if (note.method === ACK) {
       if (!has) out.push({ kind: 'ack-no-id', method: ACK, step });
       else if (note.subscriptionId !== listen.id) out.push({ kind: 'ack-wrong-id', method: ACK, step, id: note.subscriptionId });
@@ -68,8 +73,9 @@ export function streamBreaches(wire: WireLog, filter: ListenFilter, stepAt: (pos
     else if (note.subscriptionId !== listen.id) out.push({ kind: 'wrong-id', method: note.method, step, id: note.subscriptionId });
     else if (!acked) out.push({ kind: 'before-ack', method: note.method, step });
   });
+  const own = opened ? out : out.filter((b) => b.kind === 'before-ack' || b.kind === 'ack-no-id' || b.kind === 'ack-wrong-id');
   // An acknowledgement the client can't match leaves every later notification "before" it: one cause, said once.
-  return out.some((b) => b.kind === 'ack-no-id' || b.kind === 'ack-wrong-id') ? out.filter((b) => b.kind !== 'before-ack') : out;
+  return own.some((b) => b.kind === 'ack-no-id' || b.kind === 'ack-wrong-id') ? own.filter((b) => b.kind !== 'before-ack') : own;
 }
 
 const when = (steps: number[]) => {
@@ -98,12 +104,15 @@ function said(b: Breach[], filter: ListenFilter, listenId: unknown): string {
   }
 }
 
-/** One finding for the stream's broken MUSTs, each kind said once with the steps it happened at. */
-export function streamFinding(breaches: Breach[], filter: ListenFilter, listenId: unknown): Raw | undefined {
+/**
+ * One finding for the stream's broken MUSTs, each kind said once with the steps it happened at.
+ * `opened`: whether the listen opened; when it didn't, the message says session/unannounced wasn't checked.
+ */
+export function streamFinding(breaches: Breach[], filter: ListenFilter, listenId: unknown, opened = true): Raw | undefined {
   if (!breaches.length) return undefined;
   const groups = new Map<string, Breach[]>();
   for (const b of breaches) {
-    const key = `${b.kind}\0${b.method}`;
+    const key = `${b.kind}\0${b.method}\0${JSON.stringify(b.id) ?? ''}`;
     groups.set(key, [...(groups.get(key) ?? []), b]);
   }
   const lines = [...groups.values()].map((g) => said(g, filter, listenId));
@@ -111,7 +120,7 @@ export function streamFinding(breaches: Breach[], filter: ListenFilter, listenId
     rule: 'session/listen-stream',
     severity: 'error',
     step: breaches[0].step,
-    message: `The subscriptions/listen stream broke ${lines.length === 1 ? 'a MUST' : `${lines.length} MUSTs`}: ${lines[0]}.${lines.length > 1 ? ` And ${lines.length - 1} more, in the detail.` : ''}`,
+    message: `The subscriptions/listen stream broke ${lines.length === 1 ? 'a MUST' : `${lines.length} MUSTs`}: ${lines[0]}.${lines.length > 1 ? ` And ${lines.length - 1} more, in the detail.` : ''}${!opened && filter.toolsListChanged ? " The listen didn't open, so session/unannounced, which needs it, wasn't checked." : ''}`,
     ...(lines.length > 1 ? { detail: lines } : {}),
     fix: "On each listen stream, send notifications/subscriptions/acknowledged first; put the listen request's id in io.modelcontextprotocol/subscriptionId on it and on every notification after it; send only the types the listen asked for.",
   };
@@ -144,8 +153,10 @@ export function refusedFinding(outcome: ListenOutcome, filter: ListenFilter, bre
     };
   }
   if (breaches.some((b) => b.kind === 'before-ack' || b.kind === 'ack-no-id' || b.kind === 'ack-wrong-id')) return undefined;
-  // The run's, not the server's answer: a rate limit, the network, a server that exited (its own finding).
-  if (tooMany(outcome.error) || connectionLost(outcome.error) || /^(?:MCP error -?\d+: )?Connection closed$/.test(outcome.error instanceof Error ? outcome.error.message : String(outcome.error))) return undefined;
+  // The run's, not the server's answer: a rate limit, the network, credentials, a server that
+  // exited. Each leaves the tools/list after it failing too, which says so.
+  const status = httpStatus(outcome.error);
+  if (tooMany(outcome.error) || connectionLost(outcome.error) || status === 401 || status === 403 || /^(?:MCP error -?\d+: )?Connection closed$/.test(outcome.error instanceof Error ? outcome.error.message : String(outcome.error))) return undefined;
   const why = serverWords(outcome.error, 200);
   const timedOut = /ack timed out/.test(why);
   return {
@@ -159,24 +170,26 @@ export function refusedFinding(outcome: ListenOutcome, filter: ListenFilter, bre
 }
 
 /**
- * session/stale-cache: the menu changed at a step, the tools/list before it gave a
- * ttlMs that hadn't run out, and the server declares no tools.listChanged, so no client
- * learns of the change before the hint runs out. `ttlMs: 0` stays quiet.
+ * session/stale-cache: the menu changed at a step, the tools/list before it gave a positive
+ * ttlMs, and the server declares no tools.listChanged, so no client learns of the change
+ * before the hint runs out. `ttlMs: 0` stays quiet. How long the step took doesn't count: a
+ * client that listed just before the call holds a list that is still fresh, and the same
+ * server gives the same finding on every run.
  */
-export function staleCacheFinding(step: number, ttlMs: number | undefined, elapsedMs: number, added: string[]): Raw | undefined {
-  if (!ttlMs || ttlMs <= 0 || elapsedMs >= ttlMs) return undefined;
+export function staleCacheFinding(step: number, ttlMs: number | undefined, added: string[]): Raw | undefined {
+  if (!ttlMs || ttlMs <= 0) return undefined;
   const unseen = added.length ? ` The tool${added.length === 1 ? '' : 's'} it added (${added.slice(0, 5).join(', ')}${added.length > 5 ? ', …' : ''}) stay${added.length === 1 ? 's' : ''} invisible there.` : '';
   return {
     rule: 'session/stale-cache',
     severity: 'warn',
     step,
-    message: `The menu changed at step ${step}, while the tools/list before it was still fresh by its ttlMs: ${ttlMs} (${span(ttlMs)}), and the server doesn't declare tools.listChanged, so no client can learn of the change early: one that honors the hint, as the caching page says clients SHOULD, keeps the old menu for up to ${span(ttlMs)}.${unseen}`,
+    message: `The menu changed at step ${step}, and the tools/list before it said ttlMs: ${ttlMs} (${span(ttlMs)}), and the server doesn't declare tools.listChanged, so no client can learn of the change early: one that honors the hint, as the caching page says clients SHOULD, keeps the old menu for up to ${span(ttlMs)}.${unseen}`,
     fix: 'Declare tools.listChanged and send notifications/tools/list_changed on listen streams when the menu changes; or give tools/list a ttlMs no longer than the menu stays the same (0 if it can change at any call).',
   };
 }
 
 /** session/unannounced's added sentence: what the TTL costs on top of the missing notification. */
-export function ttlCost(ttlMs: number | undefined, elapsedMs: number): string {
-  if (!ttlMs || ttlMs <= 0 || elapsedMs >= ttlMs) return '';
+export function ttlCost(ttlMs: number | undefined): string {
+  if (!ttlMs || ttlMs <= 0) return '';
   return ` A client that honors the cache hints keeps the old list for up to ${span(ttlMs)}, the ttlMs of the tools/list before the change.`;
 }

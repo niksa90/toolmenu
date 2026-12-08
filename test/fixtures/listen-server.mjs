@@ -3,6 +3,8 @@
 // LISTEN picks the case:
 //   ok: declares tools.listChanged, acknowledges the listen, sends list_changed on it (quiet)
 //   refuse: declares tools.listChanged, answers subscriptions/listen with -32601
+//   refuse-noid: the same, and an unstamped list_changed at the unlock (no stream: no stream finding)
+//   ack-bare: an acknowledgement without notifications (honors nothing, as the SDK client reads it)
 //   silent: declares tools.listChanged, never answers subscriptions/listen
 //   early: list_changed on the stream before the acknowledgement
 //   never: no acknowledgement at all; list_changed on the stream at the unlock
@@ -52,17 +54,18 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   if (method === 'subscriptions/listen') {
     listenId = id;
     const asked = msg.params?.notifications ?? {};
-    if (mode === 'refuse') return error(-32601, 'Method not found: subscriptions/listen');
+    if (mode === 'refuse' || mode === 'refuse-noid') return error(-32601, 'Method not found: subscriptions/listen');
     if (mode === 'silent' || mode === 'never') return;
     if (mode === 'early') note('notifications/tools/list_changed');
     const honored = mode === 'drops' ? {} : { ...(asked.toolsListChanged ? { toolsListChanged: true } : {}) };
+    if (mode === 'ack-bare') return note('notifications/subscriptions/acknowledged');
     if (mode === 'ack-no-id') return send({ method: 'notifications/subscriptions/acknowledged', params: { notifications: honored } });
     return note('notifications/subscriptions/acknowledged', { notifications: honored });
   }
   if (method === 'tools/call') {
     if (msg.params?.name === 'unlock' && !unlocked) {
       unlocked = true;
-      if (mode === 'no-id') send({ method: 'notifications/tools/list_changed', params: {} });
+      if (mode === 'no-id' || mode === 'refuse-noid') send({ method: 'notifications/tools/list_changed', params: {} });
       else if (mode === 'extra') note('notifications/resources/updated', { uri: 'note://1' });
       else if (!['unannounced', 'undeclared', 'refuse', 'silent', 'drops'].includes(mode)) note('notifications/tools/list_changed');
     }

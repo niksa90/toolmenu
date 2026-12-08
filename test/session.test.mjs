@@ -1148,6 +1148,9 @@ test('session/listen-refused: listChanged declared and the listen answered with 
   assert.match(ours[0].detail[0], /^subscriptions\/listen: .*Method not found/);
   assert.match(ours[0].fix, /^Answer subscriptions\/listen with notifications\/subscriptions\/acknowledged/);
 
+  // No stream, so an unstamped list_changed afterwards breaks no stream MUST: one cause, one finding.
+  assert.deepEqual((await listenRun('refuse-noid')).rules, ['0:session/listen-refused']);
+
   const silent = await listenRun('silent', 0, 2000);
   assert.deepEqual(silent.rules, ['0:session/listen-refused']);
   assert.match(silent.ours[0].message, /^The server declares tools\.listChanged but didn't acknowledge subscriptions\/listen within 2 s \(--timeout\): no client gets/);
@@ -1159,6 +1162,10 @@ test('session/listen-refused: acknowledged without a type the server declares li
   assert.equal(json.listening, false, 'nothing to listen for: session/unannounced is not run');
   assert.match(ours[0].message, /^The server declares tools\.listChanged but acknowledged subscriptions\/listen without toolsListChanged: it agreed not to send that notification/);
   assert.deepEqual(ours[0].detail, ['asked for: toolsListChanged; honored: {}']);
+  // An acknowledgement without `notifications` honors nothing, as the SDK client reads it.
+  const bare = await listenRun('ack-bare');
+  assert.deepEqual(bare.rules, ['0:session/listen-refused']);
+  assert.equal(bare.json.listening, false);
 });
 
 test('session/listen-stream: each MUST the stream breaks, said once, with its step', async () => {
@@ -1179,7 +1186,7 @@ test('session/listen-stream: each MUST the stream breaks, said once, with its st
   // An acknowledgement the client can't match: one cause, not also "before the acknowledgement".
   const ackNoId = await listenRun('ack-no-id', 0, 2000);
   assert.deepEqual(ackNoId.rules, ['0:session/listen-stream']);
-  assert.match(ackNoId.ours[0].message, /^The subscriptions\/listen stream broke a MUST: the acknowledgement had no io\.modelcontextprotocol\/subscriptionId \(before the first step\).*official TypeScript SDK client \(2\.4\) matches it by that id/);
+  assert.match(ackNoId.ours[0].message, /^The subscriptions\/listen stream broke a MUST: the acknowledgement had no io\.modelcontextprotocol\/subscriptionId \(before the first step\).*official TypeScript SDK client \(2\.4\) matches it by that id.*The listen didn't open, so session\/unannounced, which needs it, wasn't checked\.$/);
   assert.equal(ackNoId.ours[0].detail, undefined);
 
   // resources/updated wasn't asked for; the unlock's list_changed is missing too, a cause of its own.
@@ -1191,7 +1198,7 @@ test('session/listen-stream: each MUST the stream breaks, said once, with its st
 test('session/stale-cache and session/unannounced never both fire for one step; ttlMs: 0 stays quiet', async () => {
   const stale = await listenRun('undeclared', 3_600_000);
   assert.deepEqual(stale.ours.map((f) => [f.rule, f.severity, f.step]), [['session/stale-cache', 'warn', 1]]);
-  assert.equal(stale.ours[0].message, "The menu changed at step 1, while the tools/list before it was still fresh by its ttlMs: 3600000 (1 h), and the server doesn't declare tools.listChanged, so no client can learn of the change early: one that honors the hint, as the caching page says clients SHOULD, keeps the old menu for up to 1 h. The tool it added (get_secret) stays invisible there.");
+  assert.equal(stale.ours[0].message, "The menu changed at step 1, and the tools/list before it said ttlMs: 3600000 (1 h), and the server doesn't declare tools.listChanged, so no client can learn of the change early: one that honors the hint, as the caching page says clients SHOULD, keeps the old menu for up to 1 h. The tool it added (get_secret) stays invisible there.");
   assert.match(stale.ours[0].fix, /^Declare tools\.listChanged and send notifications\/tools\/list_changed/);
   assert.deepEqual((await listenRun('undeclared', 0)).rules, [], 'ttlMs: 0');
 
@@ -1205,9 +1212,9 @@ test('session/stale-cache and session/unannounced never both fire for one step; 
 
 test('listen.ts: an expired ttlMs is quiet; wrong ids and a retried listen are read against the last listen sent', async () => {
   const { listenFilter, refusedFinding, span, staleCacheFinding, streamBreaches, streamFinding } = await import('../dist/listen.js');
-  assert.equal(staleCacheFinding(2, 1000, 1000, []), undefined, 'ran out');
-  assert.equal(staleCacheFinding(2, undefined, 0, []), undefined, 'no hint');
-  assert.match(staleCacheFinding(2, 90_000, 10, ['a', 'b']).message, /ttlMs: 90000 \(1\.5 min\).*The tools it added \(a, b\) stay invisible there\.$/);
+  assert.equal(staleCacheFinding(2, 0, []), undefined, 'ttlMs: 0');
+  assert.equal(staleCacheFinding(2, undefined, []), undefined, 'no hint');
+  assert.match(staleCacheFinding(2, 90_000, ['a', 'b']).message, /ttlMs: 90000 \(1\.5 min\).*The tools it added \(a, b\) stay invisible there\.$/);
   assert.deepEqual([span(500), span(2000), span(3_600_000), span(5_400_000)], ['500 ms', '2 s', '1 h', '1.5 h']);
   assert.deepEqual(listenFilter({ tools: { listChanged: true }, prompts: {}, resources: { listChanged: true } }), { toolsListChanged: true, resourcesListChanged: true });
 
@@ -1229,7 +1236,17 @@ test('listen.ts: an expired ttlMs is quiet; wrong ids and a retried listen are r
   assert.deepEqual(streamBreaches(wire([{ id: 'listen:0', at: 1 }], [{ method: LC }, { method: ACK, subscriptionId: 'listen:0' }]), filter, () => 0), []);
   const ackWrong = streamBreaches(wire([{ id: 'listen:0', at: 0 }], [{ method: ACK, subscriptionId: 'other' }, { method: LC, subscriptionId: 'listen:0' }]), filter, () => 0);
   assert.deepEqual(ackWrong.map((b) => b.kind), ['ack-wrong-id']);
+  // A late acknowledgement of the listen given up on isn't this stream's.
+  const late = wire([{ id: 'listen:0', at: 0 }, { id: 'listen:1', at: 0 }], [{ method: ACK, subscriptionId: 'listen:1' }, { method: ACK, subscriptionId: 'listen:0' }, { method: LC, subscriptionId: 'listen:0' }]);
+  assert.deepEqual(streamBreaches(late, filter, () => 0), []);
+  // Two wrong ids are two lines, each with its id.
+  const two = streamBreaches(wire([{ id: 'listen:0', at: 0 }], [{ method: ACK, subscriptionId: 'listen:0' }, { method: LC, subscriptionId: 7 }, { method: LC, subscriptionId: 8 }]), filter, () => 1);
+  assert.deepEqual(streamFinding(two, filter, 'listen:0').detail.map((l) => /subscription (\d)/.exec(l)[1]), ['7', '8']);
+  // A listen that didn't open has no stream: only messages naming its id count.
+  const shut = wire([{ id: 'listen:0', at: 0 }], [{ method: LC }, { method: 'notifications/prompts/list_changed', subscriptionId: 'listen:0' }, { method: LC, subscriptionId: 'listen:0' }]);
+  assert.deepEqual(streamBreaches(shut, filter, () => 0, false).map((b) => b.kind), ['before-ack']);
   // The run's failures aren't the server's refusal.
+  assert.equal(refusedFinding({ opened: false, error: Object.assign(new Error('Unauthorized'), { status: 401 }) }, filter, [], 1000), undefined);
   assert.equal(refusedFinding({ opened: false, error: Object.assign(new Error('fetch failed'), {}) }, filter, [], 1000), undefined);
   assert.equal(refusedFinding({ opened: false, error: new Error('429 Too Many Requests') }, filter, [], 1000), undefined);
   assert.equal(refusedFinding({ opened: false, error: new Error('Connection closed') }, filter, [], 1000), undefined);

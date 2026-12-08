@@ -254,12 +254,14 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
     let listened: ListenOutcome | undefined;
     if (Object.keys(filter).length) {
       try {
-        const sub = await patiently(() => conn.client.listen(filter, { timeout: timeoutMs }), { waits, error: tooMany });
-        // What the acknowledgement said, off the wire: the SDK reads a malformed one as honoring nothing.
+        // Left open until conn.close(), which ends it.
+        await patiently(() => conn.client.listen(filter, { timeout: timeoutMs }), { waits, error: tooMany });
+        // What the acknowledgement said, off the wire. One without a `notifications` object
+        // honors nothing, as the SDK client reads it.
         const id = conn.wire.listens.at(-1)?.id;
         const ack = conn.wire.notes.find((n) => n.method === 'notifications/subscriptions/acknowledged' && n.subscriptionId === id);
-        listened = { opened: true, ...(ack?.honored ? { honored: ack.honored } : {}) };
-        listening = declared && (ack?.honored ? ack.honored.toolsListChanged === true : true);
+        listened = { opened: true, ...(ack ? { honored: ack.honored ?? {} } : {}) };
+        listening = declared && (ack ? ack.honored?.toolsListChanged === true : true);
       } catch (error) {
         listened = { opened: false, error };
         listening = false;
@@ -300,9 +302,9 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       });
     };
     let current = await listPatiently();
-    // When the menu clients would cache was last listed, and the hints it came with
-    // (session/stale-cache, and session/unannounced's cost). Each tools/list refreshes it.
-    let lastList = { at: Date.now(), ttlMs: current.listMeta?.ttlMs };
+    // The cache hints of the last tools/list, which clients cache (session/stale-cache, and
+    // session/unannounced's cost). Each tools/list refreshes them.
+    let lastList = { ttlMs: current.listMeta?.ttlMs };
     // Map keeps first-insertion order; set() on a known name updates it in place.
     const seen = new Map<string, MenuTool>();
     const see = (menu: Menu) => menu.tools.forEach((t) => seen.set(t.name, t));
@@ -662,9 +664,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
         done();
         continue;
       }
-      const listedAt = Date.now();
       const before = lastList;
-      lastList = { at: listedAt, ttlMs: next.listMeta?.ttlMs };
+      lastList = { ttlMs: next.listMeta?.ttlMs };
       const changes = compareMenus(current.tools, next.tools);
       stepChanges = changes;
       stepBefore = current.tools;
@@ -698,18 +699,17 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
 
           // One finding per cause: with listChanged declared, a missing notification is
           // session/unannounced (with the TTL's cost); without it, session/stale-cache.
-          const elapsed = listedAt - before.at;
           if (declared && listening && conn.wire.notificationsSince(mark, LIST_CHANGED) === 0) {
             raw.push({
               rule: 'session/unannounced',
               severity: 'warn',
               step: index,
-              message: `The menu changed without a notifications/tools/list_changed, although the server declared listChanged. Clients that cache the list won't know to fetch it again; the spec says servers SHOULD send it.${modern ? ttlCost(before.ttlMs, elapsed) : ''}`,
+              message: `The menu changed without a notifications/tools/list_changed, although the server declared listChanged. Clients that cache the list won't know to fetch it again; the spec says servers SHOULD send it.${modern ? ttlCost(before.ttlMs) : ''}`,
               fix: 'Send notifications/tools/list_changed whenever the tool list changes.',
             });
           } else if (modern && !declared && conn.wire.notificationsSince(mark, LIST_CHANGED) === 0) {
             const added = changes.filter((c) => c.kind === 'added').map((c) => c.tool);
-            const stale = staleCacheFinding(index, before.ttlMs, elapsed, added);
+            const stale = staleCacheFinding(index, before.ttlMs, added);
             if (stale) raw.push(stale);
           }
 
@@ -744,8 +744,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
     }
 
     if (listened) {
-      const breaches = streamBreaches(conn.wire, filter, stepAt);
-      const broken = streamFinding(breaches, filter, conn.wire.listens.at(-1)?.id);
+      const breaches = streamBreaches(conn.wire, filter, stepAt, listened.opened);
+      const broken = streamFinding(breaches, filter, conn.wire.listens.at(-1)?.id, listened.opened);
       if (broken) raw.push(broken);
       const refused = refusedFinding(listened, filter, breaches, timeoutMs);
       if (refused) raw.push(refused);

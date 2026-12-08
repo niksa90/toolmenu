@@ -11,8 +11,7 @@
   declared type, so no client gets list_changed; `session/listen-stream` (error) when the
   stream breaks a MUST (a notification before the acknowledgement, a missing or wrong
   `io.modelcontextprotocol/subscriptionId`, a type not asked for). `session/stale-cache`
-  (warn) when the menu changes while the last `tools/list` was still fresh by its `ttlMs`
-  and the server doesn't declare `tools.listChanged`; with it declared,
+  (warn) when the menu changes after a `tools/list` that gave a positive `ttlMs` and the server doesn't declare `tools.listChanged`; with it declared,
   `session/unannounced` now says how long that `ttlMs` keeps the old list.
   [docs/session.md](docs/session.md).
 

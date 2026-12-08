@@ -73,7 +73,6 @@ export interface WireResponse {
   uri?: string;
 }
 
-/** Every response the server sent, matched to the request method, as it came off the wire. */
 export const SUBSCRIPTION_ID = 'io.modelcontextprotocol/subscriptionId';
 
 export interface WireNotification {
@@ -84,6 +83,7 @@ export interface WireNotification {
   honored?: Record<string, unknown>;
 }
 
+/** Every response the server sent, matched to the request method, as it came off the wire. */
 export class WireLog {
   readonly responses: WireResponse[] = [];
   /** Methods of notifications the server sent, in order. */
