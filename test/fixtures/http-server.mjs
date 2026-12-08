@@ -1,4 +1,5 @@
 // The forms server over Streamable HTTP, on a random local port.
+import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { build } from './forms.mjs';
@@ -57,7 +58,7 @@ export async function start({ factory = build, limit = Infinity, resetAfterMs, j
   };
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const s = await start();
   console.log(s.url);
 }
