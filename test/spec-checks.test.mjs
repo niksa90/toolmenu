@@ -206,7 +206,7 @@ test('--lists walks pages as the SDK client does: a page that gives back its cur
   for (const [kase, count] of [['pages-repeat', 1], ['pages-echo', 2], ['pages-iterator', 4]]) {
     const r = await snap(kase, 'lists/schema', ['--lists', 'resources', '--read-resources']);
     assert.equal(r.out.resources, count, kase);
-    assert.ok(!r.out.findings.some((f) => /still had a cursor to follow|cut at the page limit|more pages than it read/.test([f.message, ...(f.detail ?? [])].join(' '))), `${kase}: read whole, nothing said about a cut`);
+    assert.ok(!r.out.findings.some((f) => /still had a cursor to follow|at the page limit/.test([f.message, ...(f.detail ?? [])].join(' '))), `${kase}: read whole, nothing said about a cut`);
   }
   // "" is a cursor to follow.
   assert.equal((await snap('pages-empty-cursor', 'lists/schema', ['--lists', 'resources'])).out.resources, 2);
@@ -235,4 +235,15 @@ test('session/header-mismatch: an annotation the SDK client finds invalid is nam
 test('secretParam: a crypto token\'s public values aren\'t secrets', async () => {
   const { secretParam } = await import('../dist/words.js');
   for (const name of ['token_address', 'tokenSymbol', 'token_mint', 'token_balance']) assert.equal(secretParam(name), undefined, name);
+});
+
+test('--lists: the SDK client\'s page limit exactly: 64 pages that end are read whole; a 65th is the SDK client failing the list', async () => {
+  const at64 = await snap('pages-64', 'lists/schema', ['--lists', 'resources']);
+  assert.equal(at64.out.resources, 64);
+  assert.ok(!at64.ours.some((f) => /still had a cursor/.test(f.message)));
+  const at65 = await snap('pages-65', 'lists/schema', ['--lists', 'resources']);
+  assert.equal(at65.out.resources, 64);
+  const cut = at65.ours.filter((f) => /still had a cursor/.test(f.message));
+  assert.deepEqual(cut.map((f) => f.severity), ['error']);
+  assert.equal(cut[0].fix, 'If the list is that long, send fewer, larger pages; if it loops (a cursor that leads back to an earlier page), end it by leaving nextCursor out of the last page.');
 });

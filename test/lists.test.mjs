@@ -109,8 +109,8 @@ test('--lists: usage errors and the config key', async () => {
 test('a list with a cursor left after the SDK client\'s 64 pages is an error: that client fails it; the checks cover those pages', async () => {
   const [f] = await findings(['--lists', 'resources', '--env', 'PAGED=1', '--processes', '1']);
   assert.equal(f.severity, 'error');
-  assert.match(f.message, /^resources\/list still had a cursor to follow after 64 pages \(64 items so far\)\. The official TypeScript SDK client \(2\.4\) walks at most 64 pages by default and then fails the whole list \(ListPaginationExceeded\), so a client built on it gets no resources\./);
-  assert.match(f.fix, /^End the list: leave nextCursor out of the last page, and put more items on each page\./);
+  assert.match(f.message, /^resources\/list still had a cursor to follow after 64 pages \(64 items so far\)\. The official TypeScript SDK client \(2\.4\), loading the whole list as it does when asked for it without a cursor, walks at most 64 pages by default and then fails the list \(ListPaginationExceeded\), so a client built on it gets no resources\./);
+  assert.match(f.fix, /^If the list is that long, send fewer, larger pages; if it loops/);
 });
 
 test('--format markdown names the other lists too', async () => {

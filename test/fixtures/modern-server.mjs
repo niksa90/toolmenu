@@ -24,6 +24,7 @@
 //   pages-cycle: cursors a and b lead to each other, every page new (the SDK client fails it)
 //   pages-empty-cursor: the first page's nextCursor is "", which leads to a second page
 //   pages-error-mid: resources/list in two pages, the second answered with an error
+//   pages-64, pages-65: resources/list in that many one-item pages, then the end
 //   header-invalid: (HTTP) find_notes's x-mcp-header sits on a number parameter, which the SDK
 //     client finds invalid, so it sends no header; the server refuses the call for the missing one
 //   legacy-32020: (HTTP) a 2025 server that answers find_notes with -32020, a code of its own
@@ -116,6 +117,12 @@ export function handle(kase, msg, headers = {}) {
       const at = msg.params?.cursor === 'a' ? 'b' : 'a';
       cycled++;
       return result({ resources: [{ uri: `note://cycle${cycled}`, name: `cycle ${cycled}` }], ttlMs: 0, cacheScope: 'private', nextCursor: at });
+    }
+    // pages-64, pages-65: that many one-item pages, then the end: the SDK client's limit is 64.
+    const many = /^pages-(\d+)$/.exec(kase);
+    if (many) {
+      const at = Number(msg.params?.cursor ?? 0);
+      return result({ resources: [{ uri: `note://p${at}`, name: `page ${at}` }], ttlMs: 0, cacheScope: 'private', ...(at + 1 < Number(many[1]) ? { nextCursor: String(at + 1) } : {}) });
     }
     // "" is a cursor to follow, as the SDK client follows it.
     if (kase === 'pages-empty-cursor') return result({ resources: [msg.params?.cursor === '' ? RESOURCES[1] : RESOURCES[0]], ttlMs: 0, cacheScope: 'private', ...(msg.params?.cursor === '' ? {} : { nextCursor: '' }) });
