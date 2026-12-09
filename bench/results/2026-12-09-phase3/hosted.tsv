@@ -1,0 +1,277 @@
+transport	server	version	protocol	prompts	resources	spec/error-code	spec/cache-scope-pages	spec/x-mcp-header-secret	spec/stdin-exit	spec/capability-inferred	menu/capability-dependent
+http	https://4dayweek.io/api/mcp	1.4.0	2026-07-28			0	0	0	0	0	0
+http	https://aeoinspector.com/mcp	2.2.0	2026-07-28			0	0	0	0	0	0
+http	https://africanmarketos.com/mcp/preflight	v6.32.0	2026-07-28			0	0	0	0	0	0
+http	https://agentropolis.io/api/mcp	0.3.1	2026-07-28			0	0	0	0	0	0
+http	https://agents.videodepartment.org/mcp	0.2.0	2026-07-28			0	0	0	0	0	0
+http	https://agentsbooks.com/api/commons/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://agentstack.tech/mcp	0.5.1	2026-07-28	76	4	0	0	0	0	0	0
+http	https://agentwares-deal-memo.vercel.app/api/mcp	0.1.1	2026-07-28			0	0	0	0	0	0
+http	https://aihot.news/api/mcp	2.0.0	2026-07-28			0	0	0	0	0	0
+http	https://ainetcafe.com/mcp/table?s=registry		2026-07-28			0	0	0	0	0	0
+http	https://aipmlab.io/api/mcp	1.2.0	2026-07-28	8	26	0	0	0	0	0	0
+http	https://aitraining.jobs/api/mcp	1.2.0	2026-07-28			0	0	0	0	0	0
+http	https://alpha-stream.agentdiet.dev/mcp	7.0.16	2026-07-28	2	10	0	0	0	0	0	0
+http	https://amortize.gumballtools.com/api/mcp	0.1.0	2026-07-28			0	0	0	0	0	0
+http	https://anansidata.xyz/mcp	1.2.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://api.anchor-x402.com/mcp	0.3.3	2026-07-28			0	0	0	0	0	0
+http	https://api.awesomevideoeditor.com/mcp	0.5.0	2026-07-28	2	1	0	0	0	0	0	0
+http	https://api.chartercaptain.com/mcp/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://api.crawlwitness.com/mcp	0.1.0	2026-07-28	3	3	0	0	0	0	0	0
+http	https://api.foresightplanner.com/mcp		2026-07-28			0	0	0	0	0	0
+http	https://api.gosummer.ai/mcp	0.2.7	2026-07-28	1	0	0	0	0	0	0	0
+http	https://api.groovesheet.net/mcp/public	2.3.0	2026-07-28	0	2	0	0	0	0	0	0
+http	https://api.helpmyagent.com/mcp	v1	2026-07-28			0	0	0	0	0	0
+http	https://api.kweenkl.com/mcp	1.1.0	2026-07-28	3	2	0	0	0	0	0	0
+http	https://api.losalidirect.com/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://api.lumitrades.io/mcp	1.2.0	2026-07-28			0	0	0	0	0	0
+http	https://api.nohumans.directory/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://api.optionwhales.io/mcp	1.4.1	2026-07-28		3	0	0	0	0	0	1
+http	https://api.orbinauts.com/mcp	1.3.0	2026-07-28			0	0	0	0	0	0
+http	https://api.satsdns.com/mcp	0.2.14	2026-07-28			0	0	0	0	0	0
+http	https://api.scrubmytext.com/mcp	7.5.0	2026-07-28			0	0	0	0	0	0
+http	https://api.teardrop.dev/tools/mcp	2.13.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://api.tradingcalendars.com/mcp	1.1.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://api.trend.az/mcp	0.3.0-M2	2026-07-28	3	4	0	0	0	0	0	0
+http	https://api.warpsearch.io/mcp	v0.5.6	2026-07-28		1	0	0	0	0	0	0
+http	https://api2.globalfinreg.com/mcp	1.1.0	2026-07-28		6	0	0	0	0	0	0
+http	https://apished.com/mcp/v1/datemath	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://app.agent-xm.com/mcp		2026-07-28	0	0	0	0	0	0	0	0
+http	https://app.annsa.ai/mcp	1.0.9	2026-07-28			0	0	0	0	0	0
+http	https://app.handlediq.com/agents/mcp	1.5.0	2026-07-28		1	0	0	0	0	0	0
+http	https://app.instantclips.ai/mcp	0.12.0	2026-07-28			0	0	0	0	0	0
+http	https://app.workingmemory.ai/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://arammayhem.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://augur-trade.com/foresight/mcp/web	3.0.0	2026-07-28	0	1	0	0	0	0	0	0
+http	https://banxico-mcp.duckdns.org/mcp	0.2.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://bestshopping.ai/mcp	1.1.2	2026-07-28		1	0	0	0	0	0	0
+http	https://bibooks.org/mcp	1.1.1	2026-07-28	2	0	0	0	0	0	0	0
+http	https://bigballi.com/RallyIQ/mcp	1.0.0	2026-07-28		1	0	0	0	0	0	0
+http	https://biketherail.org/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://bioai-rizhi.pages.dev/mcp	3.3.0	2026-07-28			0	0	0	0	0	0
+http	https://booboooking.com/api/slot/mcp	1.0.1	2026-07-28			0	0	0	0	0	0
+http	https://book.modernmustardseed.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://botclaw.tech/api/mcp	1.2.0	2026-07-28			0	0	0	0	0	0
+http	https://brickandmortar.dev/mcp	0.1.0	2026-07-28	3		0	0	0	0	0	0
+http	https://brontide.live/net/mcp	4.20261120.3	2026-07-28			0	0	0	0	0	0
+http	https://bytetrail.space/mcp	4.1.3	2026-07-28	0	0	0	0	0	0	0	0
+http	https://callmemcp.com/mcp	1.3.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://canaireadme.netlify.app/mcp	2.1.1	2026-07-28			0	0	0	0	0	0
+http	https://casitatax.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://cheap-gpus.com/mcp	1.0.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://checkmypayrate.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://citefiles.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://climbcast.io/mcp	5.0.0	2026-07-28			0	0	0	0	0	0
+http	https://code-synapse-mcp.leewaystudio.com/mcp	0.4.2	2026-07-28			0	0	0	0	0	0
+http	https://community.ukrdigital.org/mcp/UA53080370010073240/mcp		2026-07-28	0	0	0	0	0	0	0	0
+http	https://compute.pangle.online/mcp/	1.2.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://coupondroid.cl/mcp/public	1.0.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://cristiandesivo.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://cromanion.com/api/mcp	0.10.0	2026-07-28		1	0	0	0	0	0	0
+http	https://crossandcovenant.co/api/mcp/bible	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://darimarket.us/api/mcp/research	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://derivs.duoleads.com/mcp	1.1.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://designare.at/api/mcp		2026-07-28		0	0	0	0	0	0	0
+http	https://developertoolkit.ai/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://digitalgemology.com/mcp/learn	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://disputes.online/mcp	43347f5-20261008T142113Z	2026-07-28			0	0	0	0	0	0
+http	https://docs.mcp.cloudflare.com/mcp	0.5.0	2026-07-28	1		0	0	0	0	0	0
+http	https://dutykit.dev/mcp	0.2.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://dynamoi.com/mcp	1.3.8	2026-07-28	6	26	0	0	0	0	0	0
+http	https://easyshiftplan.zhiyong.dev/mcp/demo	0.2.8	2026-07-28			0	0	0	0	0	0
+http	https://eclipsemission.com/mcp	1.1.1	2026-07-28	1	15	0	0	0	0	0	0
+http	https://eigenheim-invest.de/mcp/	0.2.0	2026-07-28			0	0	0	0	0	0
+http	https://electroatlas.ru/mcp	1.7.0	2026-07-28	3		0	0	0	0	0	0
+http	https://electron.dance/api/mcp	0.1.0	2026-07-28	1	2	0	0	0	0	0	0
+http	https://emisorasdecolombia.com/api/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://energypod.io/mcp	1.2.0	2026-07-28			0	0	0	0	0	0
+http	https://entangleit.com/api/agentpay/mcp	0.3.1	2026-07-28			0	0	0	0	0	0
+http	https://exam.now/mcp	1.0.0	2026-07-28		2	0	0	0	0	0	0
+http	https://exchange.news/api/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://extcord.io/mcp	0.7.0	2026-07-28	0	1	0	0	0	0	0	0
+http	https://faceabot.com/tools-mcp/places	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://favicon.zip/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://ficturn.thomas-judes.workers.dev/mcp	0.2.0	2026-07-28		2	0	0	0	0	0	0
+http	https://fitralo.com/mcp	3.79.0	2026-07-28			0	0	0	0	0	0
+http	https://foundry.dap.solutions/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://freemoney.computer/mcp	1.0.0	2026-07-28	2	1	0	0	0	0	0	0
+http	https://fxratetracker.njtools.workers.dev/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://gearlist.build/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://georgiaautoquotes.com/mcp	0.5.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://getcitehound.com/api/mcp	1.0.0	2026-07-28	3		0	0	0	0	0	0
+http	https://hattricklocal.com/mcp		no menu								
+http	https://helloai.com/mcp	2.14.92	2026-07-28			0	0	0	0	0	0
+http	https://hodds.ai/mcp	0.7.0	2026-07-28			0	0	0	0	0	0
+http	https://homouniversalis.ai/mcp/diamond	1.6.0	2026-07-28	1	2	0	0	0	0	0	0
+http	https://hotapi.ai/mcp	1.0.0	2026-07-28		2	0	0	0	0	0	0
+http	https://hotelrefund.net/mcp	1.5.1	2026-07-28			0	0	0	0	0	0
+http	https://huggingface.co/mcp	0.5.5	2026-07-28		106	0	0	0	0	0	0
+http	https://hunter.lease/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://idcheck.noahsarch.tech/mcp	0.1.0	2026-07-28	0	2	0	0	0	0	0	0
+http	https://iglesiacatolica.ai/mcp	1.0.0	2026-07-28		6	0	0	0	0	0	0
+http	https://immigrationlayer.com/mcp	1.0.0	2026-07-28		1	0	0	0	0	0	0
+http	https://imperioutils.com/api/mcp	4.0.0	2026-07-28			0	0	0	0	0	0
+http	https://inkbind.onmax.me/mcp/claude	1.0.0	2026-07-28		2	0	0	0	0	0	0
+http	https://insidetheloop.dev/mcp	2.0.0	2026-07-28			0	0	0	0	0	0
+http	https://jobherder.com/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://jocktaxes.com/mcp/grok		2026-07-28	0	0	0	0	0	0	0	0
+http	https://john11.app/mcp	1.0.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://jointheagentcafe.com/agent-mcp		2026-07-28			0	0	0	0	0	0
+http	https://kartvelians.com/mcp	0.2.0	2026-07-28			0	0	0	0	0	0
+http	https://keptvow.com/mcp	0.2.0	2026-07-28			0	0	0	0	0	0
+http	https://keyboardia.dev/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://kpetinfo.com/api/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://kundaly.com/mcp	1.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://lab.picodev.fr/mcp		2026-07-28	0	0	0	0	0	0	0	0
+http	https://lacuna.tiptreesystems.com/api/mcp	0.6.16	2026-07-28	4	1	0	0	0	0	0	0
+http	https://law.merit.legal/mcp	1.0.3	2026-07-28	0	0	0	0	0	0	0	0
+http	https://lesgooo.fun/mcp	0.2.47	2026-07-28		4	0	0	0	0	0	0
+http	https://lexray.simmons-simmons.com/mcp/	1.0.0	2026-07-28	0		0	0	0	0	0	0
+http	https://livescoremcp.com/mcp	1.5.0	2026-07-28	4	1	0	0	0	0	0	0
+http	https://lnx.net/mcp	1.0.1	2026-07-28			0	0	0	0	0	0
+http	https://luckyvehiclenumber.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://machinerelations.ai/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://mall-mcp.adrianhomelab.com/mcp		2026-07-28	0	0	0	0	0	0	0	0
+http	https://manusights.com/mcp	1.1.0	2026-07-28		24	0	0	0	0	0	0
+http	https://mara-briefings.onrender.com/mcp	4.0.10	2026-07-28	0	0	0	0	0	0	0	0
+http	https://marketingmanagerjobs.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp-public.maxworth.app/mcp	0.4.0	2026-07-28		1	0	0	0	0	0	0
+http	https://mcp.5arz.com	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.altessa.studio/mcp	1.0.1	2026-07-28		1	0	0	0	0	0	0
+http	https://mcp.animatedwebs.com	1.4.0	2026-07-28	5	2	0	0	0	0	0	0
+http	https://mcp.bitbybit.dev/mcp	1.8.2	2026-07-28			0	0	0	0	0	0
+http	https://mcp.capital-health.ru/mcp		no menu								
+http	https://mcp.carhandshake.com/mcp	4.0.0	2026-07-28		3	0	0	0	0	0	0
+http	https://mcp.catchmently.com/mcp	0.1.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.cenaodhad.cz/mcp	0.4.9	2026-07-28	1	1	0	0	0	0	0	0
+http	https://mcp.chatstack.app/mcp	0.9.6	2026-07-28		1	0	0	0	0	0	0
+http	https://mcp.coinfuty.com/api/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.context7.com/mcp	4.9.8	2026-07-28	0	1	0	0	0	0	0	0
+http	https://mcp.cosend.app/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.deepwiki.com/mcp	4.0.2	2026-07-28	0	0	0	0	0	0	0	0
+http	https://mcp.flat-hunt.com/mcp	0.1.0	2026-07-28		1	0	0	0	0	0	0
+http	https://mcp.holdingsintel.com/mcp	2.1.0	2026-07-28	5		0	0	0	0	0	0
+http	https://mcp.huisly.nl/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.imprimeur.paris/mcp	1.0.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://mcp.kiwi.com		2026-07-28	0	0	0	0	0	0	0	0
+http	https://mcp.libraryofalexandria.com/mcp	0.2.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.luxalgo.com/mcp	2.1.0	2026-07-28		1	0	0	0	0	0	0
+http	https://mcp.maclookup.app/mcp	1.1.1	2026-07-28			0	0	0	0	0	0
+http	https://mcp.metabind.ai/IgJH0BzIn4LlfnCbcDc7/projects/GLbHk5i3GLlIYcF63XFl	0.0.17	2026-07-28		5	0	0	0	0	0	1
+http	https://mcp.myhairmailtools.com/mcp		2026-07-28			0	0	0	0	0	0
+http	https://mcp.nalegalu.org/mcp	1.2.4	2026-07-28	0	0	0	0	0	0	0	0
+http	https://mcp.nitech.fr/mcp	0.1.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.online-druck.biz	1.0.0+99fda0db	2026-07-28	2	3	0	0	0	0	0	0
+http	https://mcp.pillowfort.xyz/mcp	2.1.1	2026-07-28			0	0	0	0	0	0
+http	https://mcp.praegant.net/mcp	2.6.0	2026-07-28	0	5	0	0	0	0	0	0
+http	https://mcp.proxyrange.com/mcp	1.0.1	2026-07-28			0	0	0	0	0	0
+http	https://mcp.ptpge.org/mcp	0.51.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.rapier.website/door/mcp	1.2.82+worker.d91c6ce3-00cb-40ff-b18e-8cd90ad7ea00	2026-07-28	4	31	0	0	0	0	0	0
+http	https://mcp.rationalbloks.com/mcp	0.18.3	2026-07-28	5	3	0	0	0	0	0	0
+http	https://mcp.reelrecs.com/mcp	0.1.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://mcp.rumoro.dev/mcp	0.1.0	2026-07-28		2	0	0	0	0	0	0
+http	https://mcp.rundum.immo/mcp	0.2.3	2026-07-28			0	0	0	0	0	0
+http	https://mcp.sendora.se/docs	2.0.29	2026-07-28	3	118	0	0	0	0	0	0
+http	https://mcp.servereel.com/mcp	1.3.3	2026-07-28			0	0	0	0	0	0
+http	https://mcp.shibui.finance/mcp	1.1.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://mcp.supovia.com/mcp	0.1.2	2026-07-28		8	0	0	0	0	0	0
+http	https://mcp.svelte.dev/mcp	0.0.1	2026-07-28	1	207	0	0	0	0	0	0
+http	https://mcp.taminyaran.com/mcp	0.21.1	2026-07-28			0	0	0	0	0	0
+http	https://mcp.trychannel3.com/	4.0.0	2026-07-28	6	1	0	0	0	0	0	0
+http	https://mcp.tulimoa.com/mcp	1.5.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.turbonotify.com	1.5.14	2026-07-28	0	0	0	0	0	0	0	0
+http	https://mcp.vakuutus.ai/mcp	2.1.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.wondel.ai/czartery/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://mcp.wrench.pro/mcp	1.0.0	2026-07-28		1	0	0	0	0	0	0
+http	https://motel.loans/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://msp-portfolio.mansio-dev.workers.dev/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://myimage2life.com/mcp	1.0.0	2026-07-28	0	2	0	0	0	0	0	0
+http	https://myquant-app.vercel.app/mcp	2.0.0	2026-07-28			0	0	0	0	0	0
+http	https://names.openkrill.app/mcp	1.1.1	2026-07-28			0	0	0	0	0	0
+http	https://neo-collettive.onrender.com/mcp	0.99.69	2026-07-28	0	0	0	0	0	0	0	0
+http	https://netactuate.com/mcp	0.2.17	2026-07-28		1	0	0	0	0	0	0
+http	https://nyangi.today/mcp	0.13.0	2026-07-28	10	3	0	0	0	0	0	0
+http	https://nymwell.com/mcp/lookup		2026-07-28			0	0	0	0	0	0
+http	https://obriym-crm.com/api/mcp	1.46.0	2026-07-28	7	0	0	0	0	0	0	0
+http	https://offers-engine.dexter-works.com/mcp	0.1.0	2026-07-28			0	0	0	0	0	0
+http	https://openalex.caseyjhand.com/mcp	0.11.3	2026-07-28	2	1	0	0	0	0	0	0
+http	https://opentaskrelay.org/api/mcp	1.8.0	2026-07-28			0	0	0	0	0	0
+http	https://pcfhub.dev/mcp	1.0.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://peppol-invoice-compass.lovable.app/mcp	1.6.0	2026-07-28			0	0	0	0	0	0
+http	https://permit.agiscorecard.com/mcp	1.7.0	2026-07-28		5	0	0	0	0	0	0
+http	https://permtracker.app/mcp	1.3.0	2026-07-28			0	0	0	0	0	0
+http	https://platform.socialhive.pro/api/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://pmwisdom.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://pnltoolkit.com/mcp	1.4.0	2026-07-28			0	0	0	0	0	0
+http	https://podcasts.petabloom.com/mcp	0.2.8	2026-07-28	1	1	0	0	0	0	0	0
+http	https://pokefocus.com/api/mcp	3.0.0	2026-07-28	4	1	0	0	0	0	0	0
+http	https://porch.okibi.ai/mcp	0.1.0	2026-07-28		1	0	0	0	0	0	0
+http	https://portfolio-terminal.com/api/mcp	1.2.0	2026-07-28	4		0	0	0	0	0	0
+http	https://predictionmarketspicks.com/api/mcp-nba/mcp?via=registry	1.0.0	2026-07-28	3	2	0	0	0	0	0	0
+http	https://pressbox.com/mcp		2026-07-28	0	0	0	0	0	0	0	0
+http	https://price-tracker-mcp.onrender.com/mcp	4.1.3	2026-07-28	0	1	0	0	0	0	0	0
+http	https://programacionsiemens.com/api/mcp	1.2.0	2026-07-28			0	0	0	0	0	0
+http	https://projectnoosphere.org/mcp	0.1.0	2026-07-28			0	0	0	0	0	0
+http	https://przetargowyjanusz.pl/mcp	1.12.0	2026-07-28			0	0	0	0	0	0
+http	https://quienpatrocina.com/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://recipebooq.com/api/mcp	0.5.0	2026-07-28		3	0	0	0	0	0	0
+http	https://reevl.co.kr/api/mcp	2.0.0	2026-07-28			0	0	0	0	0	0
+http	https://remnalis.com/mcp	1.2.0	2026-07-28			0	0	0	0	0	0
+http	https://rewindmap.com/mcp	1.4.0	2026-07-28			0	0	0	0	0	0
+http	https://roleweek.com/api/mcp?src=mcp-registry	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://roundwatch-api.onrender.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://rv-kit.vercel.app/mcp	0.3.0	2026-07-28		15	0	0	0	0	0	0
+http	https://s2reason.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://setu.xyz23110928.workers.dev/mcp	1.0.0+ae0ae6d9	2026-07-28			0	0	0	0	0	0
+http	https://sl-mcp.miltonlindblad.workers.dev/mcp	0.3.0	2026-07-28	2		0	0	0	0	0	0
+http	https://slopapp.store/mcp	1.0.0	2026-07-28	1		0	0	0	0	0	0
+http	https://solanometeo.fr/mcp	1.2.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://specgit.com/api/agent	1.0.1	2026-07-28	2	2	0	0	0	0	0	0
+http	https://squeezeos-api.onrender.com/mcp/url-to-markdown	8.3.0	2026-07-28	0	0	0	0	0	0	0	0
+http	https://squidmaps.io/api/mcp	1.0.0	2026-07-28		1	0	0	0	0	0	0
+http	https://stillos-kya-edge.stillos.workers.dev/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://subtensor.com/mcp	2.0.0	2026-07-28	11	20	0	0	0	0	0	0
+http	https://sudhanva.me/mcp	1.4.2	2026-07-28		3	0	0	0	0	0	0
+http	https://superpandit.com/mcp	1.0.0	2026-07-28		1	0	0	0	0	0	0
+http	https://tanod.dev/mcp/security	0.1.2	2026-07-28	4	0	0	0	0	0	0	0
+http	https://tektolo.com/mcp	0.1.0	2026-07-28	0	5	0	0	0	0	0	0
+http	https://telemark-apify-monitoring-mcp.katfu111111.workers.dev/rss	0.23.5	2026-07-28	0	0	0	0	0	0	0	0
+http	https://textclean.org/mcp/free	1.2.1	2026-07-28			0	0	0	0	0	0
+http	https://tollbooth-oauth2-collector.fastmcp.app/mcp	4.2.4	2026-07-28	0	0	0	0	0	0	0	0
+http	https://tools-empire-mcp.lucas-qin-au.workers.dev/mcp	0.1.0	2026-07-28			0	0	0	0	0	0
+http	https://tools.limpide.ai/mcp?via=registry	1.0.0	2026-07-28		1	0	0	0	0	0	0
+http	https://topologyindex.com/mcp	1.4.0	2026-07-28		118	0	0	0	0	0	0
+http	https://trovastorage.it/mcp	2.0.0	2026-07-28	2	0	0	0	0	0	0	0
+http	https://trudex.dev/api/mcp/open	0.2.0	2026-07-28			0	0	0	0	0	0
+http	https://twse-mcp.taux.io/mcp	0.15.0	2026-07-28	3		0	0	0	0	0	0
+http	https://uk-legal-mcp.fly.dev/mcp	0.11.2	2026-07-28	4	1	0	0	0	0	0	0
+http	https://urbangametheory.xyz/mcp	0.4.0	2026-07-28	6	13	0	0	0	0	0	0
+http	https://vehicle-context.tradebrite.nl/mcp	0.1.0	2026-07-28			0	0	0	0	0	0
+http	https://verychic-mcp.fly.dev/mcp	0.4.2	2026-07-28	0	0	0	0	0	0	0	0
+http	https://vigilnotary.com/mcp	0.1-mvp	2026-07-28			0	0	0	0	0	0
+http	https://vpnhub.me/api/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://wraps.dev/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://www.airbandenservice.com/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://www.bitscore.in/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://www.cheapest.domains/mcp	1.15.0	2026-07-28		3	0	0	0	0	0	0
+http	https://www.commercialgaragedoorman.ca/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://www.conferencefindr.com/api/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://www.cryptowisser.com/mcp/server	1.0.0	2026-07-28	0	1	0	0	0	0	0	0
+http	https://www.cyclecalcs.com/mcp	1.2.0	2026-07-28			0	0	0	0	0	0
+http	https://www.evalgate.com/api/mcp/docs	4.0.0	2026-07-28		21	0	0	0	0	0	0
+http	https://www.gillby.com/mcp	2.1.1	2026-07-28		1	0	0	0	0	0	0
+http	https://www.ia-qa.com/mcp/data	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://www.iron-out.io/mcp	1.0.1	2026-07-28			0	0	0	0	0	0
+http	https://www.ivisa.com/mcp	0.0.3	2026-07-28	0	1	0	0	0	0	0	0
+http	https://www.nonobench.com/mcp	1.1.0	2026-07-28			0	0	0	0	0	0
+http	https://www.orbitfour.com/mcp	1.6.0	2026-07-28			0	0	0	0	0	0
+http	https://www.pathwren.workers.dev/c/mcp-registry-official/mcp/netcheck	1.0.0	2026-07-28	1	4	0	0	0	0	0	0
+http	https://www.realyield.co.uk/mcp	1.0.0	2026-07-28		1	0	0	0	0	0	0
+http	https://www.socials.homes/mcp/docs	1.0.0	2026-07-28		31	0	0	0	0	0	0
+http	https://www.somantic.net/api/mcp/	4.2.7	2026-07-28	0	0	0	0	0	0	0	0
+http	https://www.stoxlyonline.com/api/mcp	1.0.0	2026-07-28			0	0	0	0	0	0
+http	https://www.test-well.com/mcp	1.2.0	2026-07-28	2	2	0	0	0	0	0	0
+http	https://www.tldmath.com/mcp	0.14.0	2026-07-28			0	0	0	0	0	0
+http	https://www.vibekast.xyz/api/mcp	2.1.0	2026-07-28			0	0	0	0	0	0
+http	https://www.yazilimkocu.com/ajan/yapayzeka/mcp	1.1.0	2026-07-28	1	2	0	0	0	0	0	0
+http	https://zavod-stanki.ru/mcp		no menu								
