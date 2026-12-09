@@ -18,9 +18,23 @@ Phase 3 of the 0.31 plan (`docs/plans/0.31-2026-12-gaps.md`): `spec/error-code`,
   walks pages and `session/header-mismatch`, which over stdio doesn't run. `9071b21` read the
   lists through the SDK client's own walk; the final walk reads the same pages unless a list
   ends on an echoed page or one the SDK client rejects, which these data can't show.
+- **The reference server** `@modelcontextprotocol/server-everything` 2.4.1, with
+  `--network none`, toolmenu `d995afd` and main (`6149d42`): over stdio, `snapshot --lists
+  prompts,resources --read-resources`, `session` with `bench/everything.scenario.yml` and
+  `session --auto`; over Streamable HTTP (its `streamableHttp` mode, in the same container),
+  `snapshot --lists prompts,resources`, the scenario, and three `get-header-params` calls
+  (`eu-west-1`, `Zürich`, ` padded `: the last two Base64-wrapped by the SDK client). No
+  finding from the six rules, and the same findings on both builds, every run
+  (`reference-2.4.1-*.json`; `h…` are the HTTP runs). The calls that failed got `-32021`, a
+  code the spec defines. Every `get-header-params` call was answered: the server decodes the
+  wrapped values, so `session/header-mismatch` stays quiet. On toolmenu's call path the first
+  call goes out without its `Mcp-Param-Region` header (toolmenu lists tools past the SDK
+  client's cache); the server refuses it with `-32020`, and the SDK client lists the tools
+  again and resends it with `=?base64?WsO8cmljaA==?=`, which is answered (plan §13).
 
 ## Files
 
+- `reference-2.4.1-*.json`: the reference server's runs on this branch, as above.
 - `hosted.tsv`, `stdio.tsv`: one row per server: the negotiated protocol, the prompts and
   resources listed, and each rule's count. `no menu`: snapshot didn't list tools this time
   (a login now, a server gone; over stdio, a server that needs the network to start).
