@@ -6,23 +6,23 @@ Phase 3 of the 0.31 plan (`docs/plans/0.31-2026-12-gaps.md`): `spec/error-code`,
 `bench/scripts/batch-phase3.sh`, from worktrees, so the build didn't change during a run.
 
 - **Hosted:** the 276 servers of `bench/results/2026-12-06-era/servers.tsv` that negotiated
-  2026-07-28, `snapshot --lists prompts,resources --no-auth` from here, toolmenu `5537f51`.
-  No tool calls; the only requests beyond listing are phase 1's probes and, on a server
-  whose menu depends on capabilities, `spec/capability-inferred`'s two raw listings. A first
-  run with `9071b21` (before the `--lists` fixes) gave the same findings on 271 of 272
-  servers; the other's resources list grew from 25 to 26 between the runs, same findings.
+  2026-07-28, `snapshot --lists prompts,resources --no-auth` from here, toolmenu `60f20df`
+  (the page walk as merged). No tool calls; the only requests beyond listing are phase 1's
+  probes and, on a server whose menu depends on capabilities, `spec/capability-inferred`'s
+  two raw listings.
 - **stdio:** the 55 servers of `bench/results/2026-12-08-listen/servers.tsv`, installed in
   `node:22-bookworm` containers with the network, then `snapshot --lists prompts,resources`
   and `session --auto` in containers with `--network none`, toolmenu `9071b21` and main
-  (`6149d42`, the same installs). The review's fixes after `9071b21` change only paging and
-  `session/header-mismatch`'s wording, neither of which these servers reached.
+  (`6149d42`, the same installs). The review's fixes after `9071b21` change how `--lists`
+  walks pages and `session/header-mismatch`, which over stdio doesn't run; `9071b21` read the
+  lists through the SDK client's own walk, which the final walk copies.
 
 ## Files
 
 - `hosted.tsv`, `stdio.tsv`: one row per server: the negotiated protocol, the prompts and
   resources listed, and each rule's count. `no menu`: snapshot didn't list tools this time
   (a login now, a server gone; over stdio, a server that needs the network to start).
-  `stdio.tsv` adds the session's `session/header-mismatch` and `spec/error-code` counts, and
+  `spec/stdin-exit` is `n/a` over HTTP. `stdio.tsv` adds the session's `session/header-mismatch` and `spec/error-code` counts, and
   whether this build and main gave the same kinds of finding.
 
 ## Counts
@@ -30,7 +30,7 @@ Phase 3 of the 0.31 plan (`docs/plans/0.31-2026-12-gaps.md`): `spec/error-code`,
 | | hosted | stdio |
 |---|---|---|
 | servers | 276 | 55 |
-| listed tools this time | 273 | 50 (49 sessions) |
+| listed tools this time | 275 | 50 (49 sessions) |
 | `spec/error-code` | 0 | 0 (snapshot and session) |
 | `spec/cache-scope-pages` | 0 | 0 |
 | `spec/x-mcp-header-secret` | 0 | 0 |
@@ -46,8 +46,8 @@ calls, with no database to reach, race between two timeouts.
 
 - No server here broke any of the six rules, so each rests on its fixtures
   (`test/fixtures/modern-server.mjs`, `header-server.mjs`) for the cases that fire. The
-  bench shows they stay quiet on 323 real servers, and that every stdio server here exits
-  when its stdin closes.
+  bench shows they stay quiet on 325 real servers, and that each of the 50 stdio servers
+  that started exits when its stdin closes.
 - `session/header-mismatch` needs tool calls over HTTP; hosted servers get a few read-only
   calls at most, and none were made here.
 - `spec/capability-inferred` ran on two hosted servers only, the two whose menus depend on
