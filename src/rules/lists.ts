@@ -92,7 +92,7 @@ export const listSchema: Rule = {
           severity: 'info',
           message:
             r.first.repeated !== undefined
-              ? `${info.method} gave the cursor ${JSON.stringify(r.first.repeated)} again after ${r.first.pages.length} page${r.first.pages.length === 1 ? '' : 's'}, so its pagination never ends; toolmenu stopped there (${count(r.first.items.length, 'item')}), and the checks and the menu file cover those only.`
+              ? `${info.method} gave the cursor ${JSON.stringify(r.first.repeated.length > 80 ? `${r.first.repeated.slice(0, 79)}…` : r.first.repeated)} again after ${r.first.pages.length} page${r.first.pages.length === 1 ? '' : 's'}, so its pagination never ends; toolmenu stopped there (${count(r.first.items.length, 'item')}), and the checks and the menu file cover those only.`
               : `${info.method} has more than ${r.first.pages.length} pages; toolmenu read the first ${r.first.pages.length} (${count(r.first.items.length, 'item')}), so the checks and the menu file cover those only.`,
           fix:
             r.first.repeated !== undefined

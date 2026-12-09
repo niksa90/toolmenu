@@ -18,6 +18,7 @@
 //   pages-invalid: resources/list in two pages, the first with a resource lacking uri (the
 //     SDK client rejects that page; both are still read)
 //   pages-repeat: resources/list gives the same cursor on every page (never ends)
+//   pages-echo: resources/list's second page echoes its own cursor, with a new resource
 //   header-invalid: (HTTP) find_notes's x-mcp-header sits on a number parameter, which the SDK
 //     client finds invalid, so it sends no header; the server refuses the call for the missing one
 //   legacy-32020: (HTTP) a 2025 server that answers find_notes with -32020, a code of its own
@@ -99,6 +100,8 @@ export function handle(kase, msg, headers = {}) {
   }
   if (method === 'resources/list') {
     if (kase === 'pages-repeat') return result({ resources: [RESOURCES[0]], ttlMs: 0, cacheScope: 'private', nextCursor: 'again' });
+    // The last page echoes its own cursor: its items are new, so they're kept.
+    if (kase === 'pages-echo') return result({ resources: [msg.params?.cursor ? RESOURCES[1] : RESOURCES[0]], ttlMs: 0, cacheScope: 'private', nextCursor: 'c1' });
     const p = page(RESOURCES, scopes.resources, msg.params?.cursor);
     const items = kase === 'pages-invalid' && !msg.params?.cursor ? p.items.map(({ uri, ...rest }) => rest) : p.items;
     return result({ resources: items, ttlMs: 0, ...p.extra });

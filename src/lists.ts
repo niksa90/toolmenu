@@ -62,9 +62,12 @@ export async function readList(connection: Connection, kind: ListKind, timeoutMs
       return { kind, items: [], pages, listMeta: {}, error: message.split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
     }
     const next = typeof page.nextCursor === 'string' && page.nextCursor ? page.nextCursor : undefined;
-    // A cursor already followed: the list doesn't end. The page that repeats isn't kept.
+    // A cursor already followed: the list doesn't end. As the SDK client walks it, a page is a
+    // repeat only when it gives back its own cursor with the previous page's items; one with
+    // new items is kept (a last page that echoes its cursor), and the walk stops there.
     if (next !== undefined && seen.has(next)) {
-      if (next !== cursor) pages.push(page);
+      const items = (p: Record<string, unknown> | undefined) => JSON.stringify(p?.[info.key]);
+      if (!(next === cursor && items(page) === items(pages.at(-1)))) pages.push(page);
       truncated = true;
       repeated = next;
       break;

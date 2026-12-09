@@ -224,3 +224,11 @@ test('secretParam: a crypto token\'s public values aren\'t secrets', async () =>
   const { secretParam } = await import('../dist/words.js');
   for (const name of ['token_address', 'tokenSymbol', 'token_mint', 'token_balance']) assert.equal(secretParam(name), undefined, name);
 });
+
+test('--lists: a last page that echoes its own cursor keeps its new items, as the SDK client does; --read-resources reads them all', async () => {
+  const echo = await snap('pages-echo', 'lists/schema', ['--lists', 'resources', '--read-resources']);
+  assert.equal(echo.out.resources, 2);
+  assert.ok(echo.out.findings.some((f) => /gave the cursor "c1" again after 2 pages/.test(f.message)));
+  // The list was read whole: nothing says resources past a page limit went unlisted.
+  assert.ok(!echo.out.findings.some((f) => /cut at the page limit|more pages than it read/.test([f.message, ...(f.detail ?? [])].join(' '))));
+});

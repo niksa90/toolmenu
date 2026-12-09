@@ -129,7 +129,8 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
         appUris: (appResources ?? []).map((r) => r.uri),
         second: resources.second && !resources.second.error ? resources.second.items : undefined,
         protocolVersion: connection.protocolVersion,
-        truncated: resources.first.truncated,
+        // Cut at the page cap, so resources past it were never listed; a list that loops was read whole.
+        truncated: resources.first.truncated && resources.first.repeated === undefined,
       });
     }
     if (options.catalog) {
