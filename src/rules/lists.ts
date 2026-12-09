@@ -90,8 +90,14 @@ export const listSchema: Rule = {
         // Not a defect: said so that no one reads the checks as covering the whole list.
         findings.push({
           severity: 'info',
-          message: `${info.method} has more than ${r.first.pages.length} pages; toolmenu read the first ${r.first.pages.length} (${r.first.items.length} items), so the checks and the menu file cover those only.`,
-          fix: 'Nothing to change for this; a client that loads the whole list up front pays for every page.',
+          message:
+            r.first.repeated !== undefined
+              ? `${info.method} gave the cursor ${JSON.stringify(r.first.repeated)} again after ${r.first.pages.length} page${r.first.pages.length === 1 ? '' : 's'}, so its pagination never ends; toolmenu stopped there (${count(r.first.items.length, 'item')}), and the checks and the menu file cover those only.`
+              : `${info.method} has more than ${r.first.pages.length} pages; toolmenu read the first ${r.first.pages.length} (${count(r.first.items.length, 'item')}), so the checks and the menu file cover those only.`,
+          fix:
+            r.first.repeated !== undefined
+              ? 'End the list: leave nextCursor out of the last page. A client that walks it stops at its own page limit or loops.'
+              : 'Nothing to change for this; a client that loads the whole list up front pays for every page.',
         });
       }
       const validate = resultValidator(ctx.protocolVersion, RESULT[r.kind]);

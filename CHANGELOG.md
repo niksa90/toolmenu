@@ -37,8 +37,9 @@
 
 - **`--lists` reads every page.** The SDK client walks a list's pages itself, and toolmenu
   kept only the last one: a paginated prompts or resources list showed its last page's
-  items, and a list that never ends cost up to 64 requests per page read. One call per
-  list now, every page it fetched.
+  items, and a list that never ends cost up to 64 requests per page read. Each page is now
+  one request, read as it came; a list that gives a cursor it already gave is said to
+  never end.
 
 ## 0.32.0
 

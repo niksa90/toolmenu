@@ -139,7 +139,8 @@ export function secretParam(name: string, format?: unknown): string | undefined 
   if (format === 'email' || format === 'idn-email') return 'an email address (format: email)';
   const w = words(name);
   const last = w.at(-1);
-  if (last && ['name', 'names', 'id', 'ids', 'arn', 'path', 'ref', 'count', 'limit', 'budget', 'usage', 'type', 'url'].includes(last)) return undefined;
+  // Names, ids and counts of a secret, and a crypto token's public values (token_address).
+  if (last && ['name', 'names', 'id', 'ids', 'arn', 'path', 'ref', 'count', 'limit', 'budget', 'usage', 'type', 'url', 'address', 'symbol', 'mint', 'decimals', 'supply', 'price', 'balance', 'contract'].includes(last)) return undefined;
   for (const [i, word] of w.entries()) {
     if (['password', 'passwd', 'passphrase'].includes(word)) return 'a password';
     if (word === 'secret' || word === 'secrets') return 'a secret';

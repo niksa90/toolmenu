@@ -15,6 +15,12 @@
 //   caps-honest: delete_note is listed only to a request that declares elicitation (quiet)
 //   caps-remember: the same, but once a request declared elicitation, every later request on
 //     the process gets delete_note too (spec/capability-inferred)
+//   pages-invalid: resources/list in two pages, the first with a resource lacking uri (the
+//     SDK client rejects that page; both are still read)
+//   pages-repeat: resources/list gives the same cursor on every page (never ends)
+//   header-invalid: (HTTP) find_notes's x-mcp-header sits on a number parameter, which the SDK
+//     client finds invalid, so it sends no header; the server refuses the call for the missing one
+//   legacy-32020: (HTTP) a 2025 server that answers find_notes with -32020, a code of its own
 //   stay: (stdio) keeps a timer running and ignores stdin closing (spec/stdin-exit)
 // start({ kase }) serves it over Streamable HTTP, one JSON answer per POST.
 import { createInterface } from 'node:readline';
@@ -39,6 +45,7 @@ const PAGE_SCOPES = {
   'pages-scope': { tools: ['private', 'public'] },
   'pages-same': { tools: ['private', 'private'] },
   'resources-scope': { resources: ['public', 'private'] },
+  'pages-invalid': { resources: ['private', 'private'] },
 };
 
 /** One page of `items`: the page at `cursor`, with that page's cacheScope. */
@@ -62,6 +69,14 @@ export function handle(kase, msg, headers = {}) {
   if (id === undefined) return undefined;
   const result = (r) => ({ jsonrpc: '2.0', id, result: { resultType: 'complete', ...r } });
   const error = (code, message, data) => ({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
+  if (kase === 'legacy-32020') {
+    // 2025 only: server/discover is an unknown method, and find_notes fails with -32020.
+    const plain = (r) => ({ jsonrpc: '2.0', id, result: r });
+    if (method === 'initialize') return plain({ protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'modern-legacy-32020', version: '1.0.0' } });
+    if (method === 'tools/list') return plain({ tools: [...TOOLS, FIND_NOTES] });
+    if (method === 'tools/call') return error(-32020, 'Quota bucket exhausted');
+    return { ...error(-32601, 'Method not found'), status: 404 };
+  }
   if (method === 'initialize') return error(-32022, 'Unsupported protocol version', { supported: [MODERN] });
   if (msg.params?._meta?.['io.modelcontextprotocol/protocolVersion'] !== MODERN) return error(-32022, 'Unsupported protocol version', { supported: [MODERN] });
   const scopes = PAGE_SCOPES[kase] ?? {};
@@ -78,12 +93,15 @@ export function handle(kase, msg, headers = {}) {
     const declares = !!msg.params?._meta?.['io.modelcontextprotocol/clientCapabilities']?.elicitation;
     if (declares) sawElicitation = true;
     const confirm = (kase === 'caps-honest' && declares) || (kase === 'caps-remember' && (declares || sawElicitation));
-    const p = page([...TOOLS, ...(kase.startsWith('header-') ? [FIND_NOTES] : []), ...(confirm ? [DELETE_NOTE] : [])], scopes.tools, msg.params?.cursor);
+    const find = kase === 'header-invalid' ? { ...FIND_NOTES, inputSchema: obj({ title: { type: 'number', 'x-mcp-header': 'Title' } }) } : FIND_NOTES;
+    const p = page([...TOOLS, ...(kase.startsWith('header-') ? [find] : []), ...(confirm ? [DELETE_NOTE] : [])], scopes.tools, msg.params?.cursor);
     return result({ tools: p.items, ttlMs: 0, ...p.extra });
   }
   if (method === 'resources/list') {
+    if (kase === 'pages-repeat') return result({ resources: [RESOURCES[0]], ttlMs: 0, cacheScope: 'private', nextCursor: 'again' });
     const p = page(RESOURCES, scopes.resources, msg.params?.cursor);
-    return result({ resources: p.items, ttlMs: 0, ...p.extra });
+    const items = kase === 'pages-invalid' && !msg.params?.cursor ? p.items.map(({ uri, ...rest }) => rest) : p.items;
+    return result({ resources: items, ttlMs: 0, ...p.extra });
   }
   if (method === 'prompts/list') return kase === 'codes' ? error(-32050, 'Prompts are offline') : result({ prompts: [], ttlMs: 0, cacheScope: 'private' });
   if (method === 'resources/read') {

@@ -193,8 +193,6 @@ export async function patiently<T>(
 export function classifyFailure(text: string, options: { code?: number; hadArguments?: boolean } = {}): FailureClass {
   // 2026-07-28's MissingRequiredClientCapabilityError, by its code.
   if (options.code === -32021 || CLIENT.test(text)) return 'client';
-  // 2026-07-28's HeaderMismatch: the server's header check refused what the client sent.
-  if (options.code === -32020) return 'header-mismatch';
   if (ENVIRONMENT.test(text)) return 'environment';
   if (PAYMENT.test(text)) return 'payment';
   if (AUTH.test(text) || SIGN_IN.test(text)) return 'auth';

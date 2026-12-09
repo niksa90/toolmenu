@@ -181,9 +181,11 @@ export function headerShapes(tool: MenuTool, args: Record<string, unknown>): { p
         : typeof v === 'boolean'
           ? `a boolean, sent as "${v}"`
           : typeof v === 'number'
-            ? Number.isInteger(v)
-              ? `an integer, sent as "${v}": the server should compare it as a number`
-              : `a number, sent as "${v}"`
+            ? !Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))
+              ? 'not sent: the number is outside the range a header can carry'
+              : Number.isInteger(v)
+                ? `an integer, sent as "${v}": the server should compare it as a number`
+                : `a number, sent as "${v}"`
             : typeof v === 'string'
               ? stringShape(v)
               : 'not a primitive, so not sent';

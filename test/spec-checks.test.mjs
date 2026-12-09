@@ -191,3 +191,36 @@ test('spec/capability-inferred: says nothing when the raw listing doesn\'t repro
   assert.deepEqual(capabilityInferred.run(ctx({ error: 'timeout' })), []);
   assert.deepEqual(capabilityInferred.run({ ...ctx({ declared: [t('a'), t('b')], bare: [t('a'), t('b')] }), plain: undefined }), []);
 });
+
+// --- after review round 1 -------------------------------------------------------------
+
+test('--lists: a page the SDK client rejects is still read and the walk goes on; a list that repeats its cursor is said so', async () => {
+  const invalid = await snap('pages-invalid', 'lists/schema', ['--lists', 'resources']);
+  assert.equal(invalid.out.resources, 2, 'both pages read');
+  assert.ok(invalid.ours.length >= 1);
+  assert.ok(!invalid.ours.some((f) => /failed/.test(f.message)), 'a schema finding, not a failed list');
+  const repeat = await snap('pages-repeat', 'lists/schema', ['--lists', 'resources']);
+  assert.equal(repeat.out.resources, 1, 'the repeated page once');
+  const said = repeat.out.findings.filter((f) => /gave the cursor/.test(f.message));
+  assert.equal(said.length, 1);
+  assert.equal(said[0].message, 'resources/list gave the cursor "again" again after 1 page, so its pagination never ends; toolmenu stopped there (1 item), and the checks and the menu file cover those only.');
+  assert.match(said[0].fix, /^End the list: leave nextCursor out of the last page\./);
+});
+
+test('session/header-mismatch: an annotation the SDK client finds invalid is named as the cause; a 2025 server\'s -32020 is its own code', async () => {
+  const invalid = (await headerRun('header-invalid', [1.5])).findings.filter((f) => f.rule === 'session/header-mismatch');
+  assert.equal(invalid.length, 1);
+  assert.match(invalid[0].message, /^find_notes was refused with -32020 HeaderMismatch \(“Header mismatch: Mcp-Param-Title”\)\. Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid \(title: the parameter is a number/);
+  assert.match(invalid[0].fix, /^Fix find_notes's x-mcp-header annotation/);
+  const legacy = (await headerRun('legacy-32020', ['notes'])).findings;
+  assert.ok(!legacy.some((f) => f.rule === 'session/header-mismatch'), '2025: no headers to mismatch');
+  assert.ok(legacy.some((f) => f.rule === 'session/step-failed'));
+  const { headerShapes } = await import('../dist/rules/headers.js');
+  const big = headerShapes({ name: 't', inputSchema: { type: 'object', properties: { n: { type: 'integer', 'x-mcp-header': 'N' } } } }, { n: 2 ** 60 });
+  assert.match(big[0].shape, /^not sent: the number is outside the range a header can carry$/);
+});
+
+test('secretParam: a crypto token\'s public values aren\'t secrets', async () => {
+  const { secretParam } = await import('../dist/words.js');
+  for (const name of ['token_address', 'tokenSymbol', 'token_mint', 'token_balance']) assert.equal(secretParam(name), undefined, name);
+});

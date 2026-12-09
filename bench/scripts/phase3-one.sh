@@ -29,6 +29,6 @@ sess() { timeout 900 node "$1" session --auto --json --timeout 30000 -- env $env
 snap /toolmenu/dist/cli.js snapshot; a=$?
 sess /toolmenu/dist/cli.js session; s=$?
 b=-
-if [ -n "${BEFORE:-}" ]; then snap "$BEFORE" snapshot-before; sess "$BEFORE" session-before; b=$?; fi
-echo "ok $id snapshot=$a session=$s before=$b" >> /out/status.txt
+if [ -n "${BEFORE:-}" ]; then snap "$BEFORE" snapshot-before; bs=$?; sess "$BEFORE" session-before; b="$bs/$?"; fi
+echo "ok $id snapshot=$a session=$s before(snapshot/session)=$b" >> /out/status.txt
 rm -rf pkg bin.txt

@@ -28,8 +28,10 @@ export interface ListRead {
   /** Raw result pages, as received (spec/schema checks them). */
   pages: Record<string, unknown>[];
   listMeta: { ttlMs?: number; cacheScope?: string };
-  /** Stopped at MAX_PAGES. */
+  /** Stopped at MAX_PAGES, or at a cursor already followed. */
   truncated?: boolean;
+  /** The cursor a page gave that an earlier page had already given: the list never ends. */
+  repeated?: string;
   /** Why it couldn't be read. */
   error?: string;
   /** The JSON-RPC error code it failed with, when there was one (-32601: method not found). */
@@ -39,30 +41,39 @@ export interface ListRead {
 /** Read one list, page by page, as the server sends it. */
 export async function readList(connection: Connection, kind: ListKind, timeoutMs?: number): Promise<ListRead> {
   const info = LIST_INFO[kind];
-  // The SDK client walks every page itself (up to its own cap, 64), so one call reads the
-  // whole list; each page is taken off the wire as the server sent it.
-  const mark = connection.wire.responses.length;
-  let failed: unknown;
-  await quietExclusions(() => {
-    const c = connection.client as unknown as Record<string, (p: unknown, o: unknown) => Promise<unknown>>;
-    const fn = kind === 'prompts' ? 'listPrompts' : kind === 'resources' ? 'listResources' : 'listResourceTemplates';
-    return c[fn].call(connection.client, undefined, { timeout: timeoutMs, cacheMode: 'bypass' });
-  }).catch((e) => (failed = e));
-  const answers = connection.wire.since(mark, info.method);
-  const all = answers.flatMap((a) => (a.result ? [a.result as Record<string, unknown>] : []));
-  // A list that didn't end by the SDK's cap is read up to toolmenu's. A page answered with
-  // an error, or a walk that stopped short, is the list failing; a whole list the SDK client
-  // rejected (a result off schema) is still read from the wire, and lists/schema says why.
-  const endless = failed !== undefined && /ListPaginationExceeded|exceeded listMaxPages/.test(String((failed as { code?: unknown }).code ?? '') + ' ' + (failed instanceof Error ? failed.message : String(failed)));
-  const lastCursor = (p: Record<string, unknown> | undefined) => (typeof p?.nextCursor === 'string' && p.nextCursor ? p.nextCursor : undefined);
-  const pages = all.slice(0, MAX_PAGES);
-  const truncated = all.length > MAX_PAGES || endless || (pages.length === MAX_PAGES && lastCursor(pages.at(-1)) !== undefined);
-  const short = failed !== undefined && !endless && lastCursor(all.at(-1)) !== undefined;
-  if (short || answers.some((a) => a.error) || !pages.length) {
-    const error = failed ?? answers.find((a) => a.error)?.error ?? new Error(`no ${info.method} result`);
-    const code = (error as { code?: unknown } | null)?.code;
-    const message = error instanceof Error ? error.message : typeof (error as { message?: unknown }).message === 'string' ? (error as { message: string }).message : String(error);
-    return { kind, items: [], pages, listMeta: {}, error: message.split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
+  const pages: Record<string, unknown>[] = [];
+  const seen = new Set<string>();
+  let cursor: string | undefined;
+  let truncated = false;
+  let repeated: string | undefined;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const mark = connection.wire.responses.length;
+    let failed: unknown;
+    // One page per request: the SDK client's list methods walk every page themselves (up to
+    // 64) when given no cursor, and stop at the first page their schema rejects. The page
+    // is read off the wire as the server sent it; lists/schema checks it.
+    await quietExclusions(() => connection.client.request({ method: info.method, ...(cursor ? { params: { cursor } } : {}) } as never, { timeout: timeoutMs })).catch((e) => (failed = e));
+    const answer = connection.wire.since(mark, info.method).at(-1);
+    const page = answer?.result as Record<string, unknown> | undefined;
+    if (!page) {
+      const error = failed ?? answer?.error ?? new Error(`no ${info.method} result`);
+      const code = (error as { code?: unknown } | null)?.code;
+      const message = error instanceof Error ? error.message : typeof (error as { message?: unknown }).message === 'string' ? (error as { message: string }).message : String(error);
+      return { kind, items: [], pages, listMeta: {}, error: message.split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
+    }
+    const next = typeof page.nextCursor === 'string' && page.nextCursor ? page.nextCursor : undefined;
+    // A cursor already followed: the list doesn't end. The page that repeats isn't kept.
+    if (next !== undefined && seen.has(next)) {
+      if (next !== cursor) pages.push(page);
+      truncated = true;
+      repeated = next;
+      break;
+    }
+    pages.push(page);
+    if (next === undefined) break;
+    seen.add(next);
+    cursor = next;
+    if (i === MAX_PAGES - 1) truncated = true;
   }
   const first = pages[0] ?? {};
   return {
@@ -74,6 +85,7 @@ export async function readList(connection: Connection, kind: ListKind, timeoutMs
       ...(typeof first.cacheScope === 'string' ? { cacheScope: first.cacheScope } : {}),
     },
     ...(truncated ? { truncated: true } : {}),
+    ...(repeated !== undefined ? { repeated } : {}),
   };
 }
 

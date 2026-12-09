@@ -6,6 +6,7 @@ import addFormatsImport from 'ajv-formats';
 import { kept, names, type Rule, type RuleFinding } from './rule.js';
 import { HIDDEN_SOURCE } from '../sanitize.js';
 import { codeFinding, type SeenCode } from '../error-codes.js';
+import { LIST_INFO } from '../lists.js';
 
 // ajv-formats ships CommonJS; under NodeNext its default import is the module object.
 const addFormats = ((addFormatsImport as unknown as { default?: unknown }).default ?? addFormatsImport) as (ajv: Ajv | Ajv2020) => void;
@@ -358,7 +359,7 @@ export const errorCode: Rule = {
   run(ctx) {
     const seen: SeenCode[] = [];
     for (const r of ctx.lists?.read ?? []) {
-      for (const read of [r.first, r.second, r.probe]) if (typeof read?.code === 'number') seen.push({ code: read.code, where: LIST_METHOD_ALL[r.kind] });
+      for (const read of [r.first, r.second, r.probe]) if (typeof read?.code === 'number') seen.push({ code: read.code, where: LIST_INFO[r.kind].method });
     }
     for (const r of ctx.resourceReads?.reads ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
     for (const r of ctx.appResources ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
@@ -366,8 +367,6 @@ export const errorCode: Rule = {
     return f ? [{ message: f.message, ...(f.detail ? { detail: f.detail } : {}), fix: f.fix }] : [];
   },
 };
-
-const LIST_METHOD_ALL: Record<string, string> = { prompts: 'prompts/list', resources: 'resources/list', resourceTemplates: 'resources/templates/list' };
 
 /**
  * 2026-07-28 caching: servers MUST apply the same cacheScope to all pages of a list. A page
@@ -381,7 +380,7 @@ export const cacheScopePages: Rule = {
   run(ctx) {
     const lists: { method: string; pages: Record<string, unknown>[] }[] = [
       { method: 'tools/list', pages: ctx.pages },
-      ...(ctx.lists?.read ?? []).filter((r) => !r.first.error).map((r) => ({ method: LIST_METHOD[r.kind], pages: r.first.pages })),
+      ...(ctx.lists?.read ?? []).filter((r) => !r.first.error).map((r) => ({ method: LIST_INFO[r.kind].method, pages: r.first.pages })),
     ];
     const findings: RuleFinding[] = [];
     for (const { method, pages } of lists) {
@@ -398,8 +397,6 @@ export const cacheScopePages: Rule = {
     return findings;
   },
 };
-
-const LIST_METHOD: Record<string, string> = { prompts: 'prompts/list', resources: 'resources/list', resourceTemplates: 'resources/templates/list' };
 
 // _meta key rules, which extension identifiers follow "with a mandatory prefix"
 // (2026-07-28 ServerCapabilities.extensions; MetaObject): labels that start with a

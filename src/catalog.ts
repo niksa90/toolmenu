@@ -371,7 +371,7 @@ const FAILED_AS: Record<RouterFailure, { what: [string, string]; fix: string }> 
   },
   'header-mismatch': {
     what: ['refused the listing call with -32020 HeaderMismatch', 'refused the listing call with -32020 HeaderMismatch'],
-    fix: "The server's header check refused a call the official SDK client built, so its headers and body agree: fix the check (decode =?base64?…?= values, compare integers as numbers), then rerun.",
+    fix: "Check the server's header comparison against the spec (decode =?base64?…?= values, compare integers as numbers), then rerun.",
   },
   unreadable: {
     what: ['answered, but not with a command list toolmenu could read', 'answered, but not with a command list toolmenu could read'],

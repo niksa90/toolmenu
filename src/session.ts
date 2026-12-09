@@ -16,7 +16,7 @@ import { LOOKUP_VERBS, singular, VERBS, verbOf, words, WRITE_VERBS } from './wor
 import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
 import { codeFinding, type SeenCode } from './error-codes.js';
-import { headerShapes } from './rules/headers.js';
+import { headerFaults, headerShapes } from './rules/headers.js';
 import { declaredExtensions } from './rules/spec.js';
 import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
@@ -591,7 +591,7 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
             if (needed.length) record.note = `${record.note} (needs the client to support ${needed.join(', ')})`;
           }
           const probeFailure = step.probe ? classifyFailure(record.note, { code: typeof code === 'number' ? code : undefined, hadArguments: true }) : undefined;
-          if (code === -32020 && target.kind === 'http') {
+          if (code === -32020 && target.kind === 'http' && modern) {
             // HeaderMismatch to a call the official SDK client built, headers and body from the
             // same arguments: the server's header check is wrong (session/header-mismatch).
             record.failure = 'header-mismatch';
@@ -825,6 +825,21 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
 function mismatchFindings(mismatches: { step: number; tool: string; args: Record<string, unknown>; message: string; steps: number[] }[], seen: Map<string, MenuTool>): Raw[] {
   return mismatches.map((m) => {
     const tool = seen.get(m.tool);
+    // An annotation the SDK client finds invalid (spec/x-mcp-header): it sends no Mcp-Param-*
+    // header at all, and a server that checks them refuses the call for the missing one.
+    const faults = tool ? headerFaults(tool) : [];
+    if (faults.length) {
+      return {
+        rule: 'session/header-mismatch',
+        severity: 'error',
+        step: m.step,
+        ...(m.steps.length > 1 ? { steps: m.steps } : {}),
+        tool: m.tool,
+        message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”). Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid (${faults.map((f) => `${f.path}: ${f.problem}`).slice(0, 2).join('; ')}), so it sent no Mcp-Param-* header for the call, and the server refused it for the missing one. Every client built on that SDK fails this call.`,
+        detail: faults.map((f) => `${f.path}: ${f.problem}`),
+        fix: `Fix ${m.tool}'s x-mcp-header annotation (snapshot's spec/x-mcp-header says how): on a string, integer or boolean parameter reached through "properties" alone, with a header name of letters, digits and - _ . only.`,
+      };
+    }
     const shapes = tool ? headerShapes(tool, m.args) : [];
     const sent = shapes.length ? ` It sent ${shapes.map((h) => `Mcp-Param-${h.header} for ${h.path}, ${h.shape}`).join('; ')}.` : ' The tool declares no x-mcp-header parameter, so the refusal is about the standard headers (Mcp-Method, Mcp-Name, MCP-Protocol-Version).';
     return {
