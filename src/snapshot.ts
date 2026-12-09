@@ -17,6 +17,7 @@ import { isCredentialHeader } from './explain.js';
 import { httpStatus } from './failures.js';
 import { clientCost, profileOf, type ClientCost } from './clients.js';
 import { MENU_RULES, runRules, type RuleSettings } from './rules/index.js';
+import { capabilityMemory } from './statelessness.js';
 import { catalogFindings, readCatalog, type CatalogOptions } from './catalog.js';
 import type { Routes } from './routes.js';
 import { SEVERITY_RANK, type Finding, type Menu } from './types.js';
@@ -212,6 +213,13 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
     }
   }
 
+  // The menu depends on capabilities: does the server take them from each request, or keep
+  // an earlier one's? Two raw listings on one process or client (src/statelessness.ts).
+  const memory =
+    connection.era === 'modern' && plain?.tools && listingsDiffer(menu.tools, plain.tools) && on('spec/capability-inferred')
+      ? await capabilityMemory(seeded(target, MAIN_SEED), timeoutMs, connection.protocolVersion)
+      : undefined;
+
   // --offline-check: one more process with the network cut off (rules/network.ts).
   // Not run when the rule is off: it's a whole server start.
   const offline = options.offlineCheck && target.kind === 'stdio' && options.rules?.['menu/network-dependent'] !== 'off' ? (isContainerWrapper(target) ? { wrapper: true } : await offlineProbe(target, options.timeoutMs ?? 30_000)) : undefined;
@@ -267,6 +275,7 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
       ...(target.protocol === 'legacy' ? { pinned: 'legacy' as const } : {}),
       ...(reads.length || undeclared.length ? { lists: { read: reads, undeclared } } : {}),
       ...(connection.stdinClose?.() ? { stdinClose: connection.stdinClose()! } : {}),
+      ...(memory ? { capabilityMemory: memory } : {}),
   };
   const findings = forClients(runRules(MENU_RULES, ruleContext, options), ruleContext, options);
   // What --catalog called and what it got, under the same settings as the rules

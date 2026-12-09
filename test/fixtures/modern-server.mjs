@@ -12,6 +12,9 @@
 //     call without the header, as it must, but compares it undecoded, so a Base64-wrapped
 //     value gets -32020 (session/header-mismatch)
 //   header-ok: (HTTP) the same tool, decoded as the spec says (quiet)
+//   caps-honest: delete_note is listed only to a request that declares elicitation (quiet)
+//   caps-remember: the same, but once a request declared elicitation, every later request on
+//     the process gets delete_note too (spec/capability-inferred)
 //   stay: (stdio) keeps a timer running and ignores stdin closing (spec/stdin-exit)
 // start({ kase }) serves it over Streamable HTTP, one JSON answer per POST.
 import { createInterface } from 'node:readline';
@@ -50,6 +53,10 @@ function page(items, scopes, cursor) {
 /** A header value as the spec has the server read it: =?base64?…?= decoded. */
 const decoded = (v) => (typeof v === 'string' && v.startsWith('=?base64?') && v.endsWith('?=') ? Buffer.from(v.slice(9, -2), 'base64').toString('utf8') : v);
 
+// caps-remember: whether any request on this process declared elicitation.
+let sawElicitation = false;
+const DELETE_NOTE = { name: 'delete_note', description: 'Delete a note, after the user confirms.', inputSchema: obj({ note_id: { type: 'string' } }), annotations: { destructiveHint: true } };
+
 export function handle(kase, msg, headers = {}) {
   const { id, method } = msg;
   if (id === undefined) return undefined;
@@ -68,7 +75,10 @@ export function handle(kase, msg, headers = {}) {
     return result({ supportedVersions: [MODERN], capabilities, ttlMs: 0, cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: `modern-${kase}`, version: '1.0.0' } } });
   }
   if (method === 'tools/list') {
-    const p = page(kase.startsWith('header-') ? [...TOOLS, FIND_NOTES] : TOOLS, scopes.tools, msg.params?.cursor);
+    const declares = !!msg.params?._meta?.['io.modelcontextprotocol/clientCapabilities']?.elicitation;
+    if (declares) sawElicitation = true;
+    const confirm = (kase === 'caps-honest' && declares) || (kase === 'caps-remember' && (declares || sawElicitation));
+    const p = page([...TOOLS, ...(kase.startsWith('header-') ? [FIND_NOTES] : []), ...(confirm ? [DELETE_NOTE] : [])], scopes.tools, msg.params?.cursor);
     return result({ tools: p.items, ttlMs: 0, ...p.extra });
   }
   if (method === 'resources/list') {

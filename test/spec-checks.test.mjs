@@ -166,3 +166,28 @@ test('spec/stdin-exit: only on 2026-07-28, only when the close was measured; thr
   assert.match(wrapped[0].message, /through a container \(docker run …\), so the wait may be the container's\.$/);
   assert.equal(stdinExit.since, '2026-07-28');
 });
+
+// --- 3f: no capabilities remembered across requests -----------------------------------
+
+test('spec/capability-inferred: a request declaring none gets the menu of an earlier one that declared more; per-request capabilities stay quiet', async () => {
+  const kept = await run(['snapshot', '--json', '--no-write', '--timeout', '5000', '--env', 'CASE=caps-remember', '--', process.execPath, MODERN]);
+  const ours = JSON.parse(kept.stdout).findings.filter((f) => f.rule === 'spec/capability-inferred');
+  assert.deepEqual(ours.map((f) => f.severity), ['error']);
+  assert.equal(ours[0].message, "On one server process, tools/list declaring elicitation and MCP Apps got the full menu, and then tools/list declaring no capabilities got the same menu, although a fresh process that declares none gets 2 tools. The server kept the first request's capabilities: 2026-07-28 servers MUST NOT rely on prior requests to establish context, since each request carries its own. A client without those capabilities is shown delete_note, which the server lists only to clients that declare them.");
+  assert.match(ours[0].fix, /^Read the client's capabilities from each request's _meta \(io\.modelcontextprotocol\/clientCapabilities\)/);
+  const honest = await run(['snapshot', '--json', '--no-write', '--timeout', '5000', '--env', 'CASE=caps-honest', '--', process.execPath, MODERN]);
+  const findings = JSON.parse(honest.stdout).findings;
+  assert.ok(findings.some((f) => f.rule === 'menu/capability-dependent'));
+  assert.ok(!findings.some((f) => f.rule === 'spec/capability-inferred'));
+});
+
+test('spec/capability-inferred: says nothing when the raw listing doesn\'t reproduce the main menu, or a listing failed', async () => {
+  const { capabilityInferred } = await import('../dist/rules/capabilities.js');
+  const t = (name) => ({ name, description: name, inputSchema: { type: 'object' }, tokens: 1 });
+  const ctx = (memory) => ({ menu: { tools: [t('a'), t('b')] }, plain: { tools: [t('a')] }, pages: [], capabilities: {}, usedAuth: false, transport: 'stdio', capabilityMemory: memory });
+  assert.equal(capabilityInferred.run(ctx({ declared: [t('a'), t('b')], bare: [t('b'), t('a')] })).length, 1, 'order doesn\'t matter');
+  assert.deepEqual(capabilityInferred.run(ctx({ declared: [t('a'), t('b')], bare: [t('a')] })), [], 'per request');
+  assert.deepEqual(capabilityInferred.run(ctx({ declared: [t('a'), t('c')], bare: [t('a'), t('c')] })), [], 'the raw listing isn\'t the main menu');
+  assert.deepEqual(capabilityInferred.run(ctx({ error: 'timeout' })), []);
+  assert.deepEqual(capabilityInferred.run({ ...ctx({ declared: [t('a'), t('b')], bare: [t('a'), t('b')] }), plain: undefined }), []);
+});

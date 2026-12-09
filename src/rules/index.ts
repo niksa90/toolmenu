@@ -7,7 +7,7 @@ import { authoredIds } from './ids.js';
 import { clientFeatures, clientLimit, clientName } from './clients.js';
 import { invalidCredential } from './auth.js';
 import { networkDependent } from './network.js';
-import { capabilityDependent } from './capabilities.js';
+import { capabilityDependent, capabilityInferred } from './capabilities.js';
 import { listSchema, listVariance, resourceReadSchema, resourceUnread, resourceUnreadable } from './lists.js';
 import { handleLifetime } from './handles.js';
 import { authVariance, cacheScopePublic } from './identities.js';
@@ -72,6 +72,7 @@ export const MENU_RULES: Rule[] = [
   invalidCredential,
   networkDependent,
   capabilityDependent,
+  capabilityInferred,
   listVariance,
   listSchema,
   resourceUnreadable,
