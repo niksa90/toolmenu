@@ -17,7 +17,7 @@ import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
 import { codeFinding, type SeenCode } from './error-codes.js';
 import { headerFaults, headerShapes } from './rules/headers.js';
-import { declaredExtensions } from './rules/spec.js';
+import { declaredExtensionIds } from './rules/spec.js';
 import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
 export type Step =
@@ -233,11 +233,11 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
   const unflagged: { step: number; tool: string; said: string }[] = [];
   // Successful results that break the tool's own outputSchema (session/output-schema).
   const outputs: { step: number; tool: string; problem: string; formatOnly: boolean }[] = [];
-  // --auto's calls with a made-up handle that got a protocol error back (session/handle-error).
   // HeaderMismatch (-32020) answers to calls over HTTP, by tool (session/header-mismatch).
   const mismatches: { step: number; tool: string; args: Record<string, unknown>; message: string; steps: number[] }[] = [];
   // Every JSON-RPC error code a call got, for 2026-07-28's error-code policy (spec/error-code).
   const codes: SeenCode[] = [];
+  // --auto's calls with a made-up handle that got a protocol error back (session/handle-error).
   const handleErrors: { step: number; tool: string; probe: import('./rules/handles.js').HandleProbe; value: unknown; message: string; code: number }[] = [];
   // The main process runs with a pinned hash seed, and so does every scope probe:
   // a probe with a different seed would count ordering variance as a change.
@@ -468,6 +468,9 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
         const real = step.probe?.fromCreated ? created.get(step.probe.kind) : undefined;
         const args = real && step.probe ? { ...step.args, [step.probe.param]: real.value } : step.args;
         if (real) record.label = stepLabel({ ...step, args });
+        // Where the wire stood before the call: spec/error-code reads the code the server sent,
+        // not the SDK's reading of it (-32002 with data.uri comes back as -32602).
+        const callMark = conn.wire.responses.length;
         if (record.status === 'ok') try {
           // Sent again after a refusal only when that repeats nothing: the transport's
           // 429 means the server never ran it; a tool that says it was rate-limited,
@@ -583,8 +586,10 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
             break;
           }
           const code = (error as { code?: unknown }).code;
-          // The server's JSON-RPC error code (the SDK's own errors carry string codes): spec/error-code.
-          if (typeof code === 'number') codes.push({ code, where: `tools/call ${step.tool}`, step: index, tool: step.tool });
+          // The server's JSON-RPC error code, as sent (the SDK's own errors carry string codes): spec/error-code.
+          const wired = conn.wire.since(callMark, 'tools/call').filter((r) => r.error).at(-1)?.error?.code;
+          const serverCode = typeof wired === 'number' ? wired : code;
+          if (typeof serverCode === 'number') codes.push({ code: serverCode, where: `tools/call ${step.tool}`, step: index, tool: step.tool });
           // 2026-07-28's MissingRequiredClientCapabilityError says what it needed.
           if (code === -32021) {
             const needed = Object.keys(((error as { data?: { requiredCapabilities?: object } }).data?.requiredCapabilities ?? {}) as object);
@@ -767,7 +772,7 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       if (refused) raw.push(refused);
     }
     raw.push(...mismatchFindings(mismatches, seen));
-    const badCodes = codeFinding(codes, era, declaredExtensions(conn.capabilities));
+    const badCodes = codeFinding(codes, era, declaredExtensionIds(conn.capabilities));
     if (badCodes) raw.push({ rule: 'spec/error-code', severity: 'error', step: badCodes.step ?? 0, message: badCodes.message, ...(badCodes.detail ? { detail: badCodes.detail } : {}), fix: badCodes.fix });
     raw.push(...failureFindings(sameError([...failures.values()]), options.auto));
     raw.push(...inputFindings(inputs, answer));

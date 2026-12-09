@@ -20,7 +20,8 @@ if [ "$kind" = http ]; then
     echo "$? $1 $2" >> "$OUT/status.txt"
   }
   export -f one
-  tr '\t' ' ' < "$list" | xargs -P 8 -L 1 bash -c 'one "$0" "$1"'
+  # One field per line, so a name with spaces or quotes stays one argument.
+  awk -F'\t' '{ print $1; print $2 }' "$list" | xargs -d '\n' -n 2 -P 8 bash -c 'one "$@"' _
   exit
 fi
 ca=()

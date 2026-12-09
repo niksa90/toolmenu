@@ -77,8 +77,18 @@ test('spec/error-code (session): a call\'s code, at its step; an undeclared exte
   const codes = (await callNote('codes')).filter((f) => f.rule === 'spec/error-code');
   assert.deepEqual(codes.map((f) => [f.severity, f.step]), [['error', 1]]);
   assert.match(codes[0].message, /^The server answered with an error code 2026-07-28 doesn't allow: -32042 \(tools\/call get_note\) is URL elicitation required \(2025-11-25 only\), which 2026-07-28 implementations MUST NOT send: send an input_required result/);
-  assert.equal((await callNote('events-undeclared')).filter((f) => f.rule === 'spec/error-code').length, 1);
+  const undeclared = (await callNote('events-undeclared')).filter((f) => f.rule === 'spec/error-code');
+  assert.equal(undeclared.length, 1);
+  assert.match(undeclared[0].fix, /If the server implements io\.modelcontextprotocol\/events, declare it in capabilities\.extensions instead: its codes are then allowed\.$/);
   assert.deepEqual((await callNote('events-declared')).filter((f) => f.rule === 'spec/error-code'), []);
+});
+
+test('spec/error-code reads the code the server sent: -32002 with data.uri, which the SDK client reads as -32602', async () => {
+  const session = (await callNote('codes-uri')).filter((f) => f.rule === 'spec/error-code');
+  assert.deepEqual(session.map((f) => [f.severity, f.step]), [['error', 1]]);
+  assert.match(session[0].message, /^The server answered with an error code 2026-07-28 doesn't allow: -32002 \(tools\/call get_note\) is resource not found/);
+  const { ours } = await snap('codes-uri', 'spec/error-code', ['--lists', 'resources', '--read-resources']);
+  assert.match(ours[0]?.message ?? '', /-32002 \(resources\/read note:\/\/1\)/);
 });
 
 // --- 3c: x-mcp-header on secrets ------------------------------------------------------
@@ -96,7 +106,7 @@ test('spec/x-mcp-header-secret: a secret-named parameter with x-mcp-header is a 
   const r = await run(['snapshot', '--json', '--no-write', '--processes', '1', '--env', 'HEADERS=secret', '--', process.execPath, join(FIXTURES, 'header-server.mjs')]);
   const ours = JSON.parse(r.stdout).findings.filter((f) => f.rule === 'spec/x-mcp-header-secret');
   assert.deepEqual(ours.map((f) => [f.tool, f.severity, f.confidence]), [['header_api_key', 'warn', 'unsure'], ['header_two_secrets', 'warn', 'unsure']]);
-  assert.equal(ours[0].message, 'header_api_key\'s api_key reads as an API key and carries x-mcp-header ("Api-Key"), so its value travels in the Mcp-Param-Api-Key HTTP header, where proxies, load balancers and their logs see it. The spec says servers SHOULD NOT mark sensitive parameters (passwords, API keys, tokens, PII) with x-mcp-header. Read from the name: check it holds what it says.');
+  assert.equal(ours[0].message, 'header_api_key\'s api_key reads as an API key and carries x-mcp-header ("Api-Key"), so over HTTP its value travels in the Mcp-Param-Api-Key header, where proxies, load balancers and their logs see it. The spec says servers SHOULD NOT mark sensitive parameters (passwords, API keys, tokens, PII) with x-mcp-header. Read from the name: check it holds what it says.');
   assert.equal(ours[0].fix, 'Remove x-mcp-header from api_key: the value then travels only in the request body. If it isn\'t sensitive, ignore this for header_api_key.');
   assert.match(ours[1].message, /So do contact\./);
   assert.deepEqual(ours[1].detail, ['accessToken (x-mcp-header: "Access-Token"): a token', 'contact (x-mcp-header: "Contact"): an email address (format: email)']);
@@ -140,6 +150,9 @@ test('headerShapes: how the SDK client sends each value', async () => {
   assert.deepEqual(shapes({ a: ' x' }), ['a string with leading or trailing whitespace', 'not sent: the value is absent or null', 'not sent: the value is absent or null']);
   assert.deepEqual(shapes({ a: '' })[0], 'an empty string');
   assert.deepEqual(shapes({ a: '=?base64?eA==?=' })[0], 'a string that looks like the Base64 wrapper');
+  // A property name with a dot is one key, as the SDK client walks the arguments.
+  const dotted = { name: 't', inputSchema: { type: 'object', properties: { 'user.id': { type: 'string', 'x-mcp-header': 'User' } } } };
+  assert.deepEqual(headerShapes(dotted, { 'user.id': 'u1' }).map((h) => [h.path, h.shape]), [['user.id', 'a plain string, as it is']]);
 });
 
 // --- 3e: exit when stdin closes -------------------------------------------------------
@@ -153,6 +166,13 @@ test('spec/stdin-exit: a server still running 2 s after its stdin closed is a wa
   // A server built with the official SDK exits when stdin closes.
   const sdk = await run(['snapshot', '--json', '--no-write', '--processes', '1', '--', process.execPath, join(FIXTURES, 'session-server.mjs')]);
   assert.ok(!JSON.parse(sdk.stdout).findings.some((f) => f.rule === 'spec/stdin-exit'));
+  // One that ends itself by a signal at EOF exited, though the SDK client's close signals it
+  // too (its exitCode is null): not counted, however close the two land.
+  for (let i = 0; i < 3; i++) assert.deepEqual((await snap('exit-signal', 'spec/stdin-exit')).ours, [], `exit-signal, run ${i + 1}`);
+  // A 2025 server that stays: the rule starts at 2026-07-28.
+  const legacy = await snap('legacy-stay', 'spec/stdin-exit');
+  assert.equal(legacy.out.server.era, 'legacy');
+  assert.deepEqual(legacy.ours, []);
 });
 
 test('spec/stdin-exit: only on 2026-07-28, only when the close was measured; through a container it is unsure', async () => {
@@ -192,7 +212,7 @@ test('spec/capability-inferred: says nothing when the raw listing doesn\'t repro
   assert.deepEqual(capabilityInferred.run({ ...ctx({ declared: [t('a'), t('b')], bare: [t('a'), t('b')] }), plain: undefined }), []);
 });
 
-// --- after review round 1 -------------------------------------------------------------
+// --- page walks, invalid annotations, 2025's -32020 -----------------------------------
 
 test('--lists: a page the SDK client rejects is still read and the walk goes on', async () => {
   const invalid = await snap('pages-invalid', 'lists/schema', ['--lists', 'resources']);

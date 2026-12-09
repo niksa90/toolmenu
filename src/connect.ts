@@ -413,10 +413,12 @@ function watchProcess(stdio: StdioClientTransport, trace: Trace): void {
     if (child) {
       trace.process = child;
       child.once('exit', (code, signal) => (trace.exit = { code, signal, afterStop: trace.stopped, at: Date.now() }));
-      // When it was first signalled: the SDK's close sends SIGTERM only if it didn't exit on its own (spec/stdin-exit).
+      // When it was first signalled while still running (spec/stdin-exit). The SDK's close
+      // signals any process whose exitCode is null, which includes one that already ended by
+      // a signal of its own on stdin's EOF: that one exited, and isn't counted.
       const kill = child.kill.bind(child);
       child.kill = (signal?: NodeJS.Signals | number) => {
-        trace.signalledAt ??= Date.now();
+        if (child.exitCode === null && child.signalCode === null) trace.signalledAt ??= Date.now();
         return kill(signal);
       };
       child.stdout?.on('data', (chunk: Buffer) => trace.stdout(chunk.toString()));

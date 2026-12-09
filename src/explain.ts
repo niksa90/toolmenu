@@ -25,7 +25,7 @@ export class Trace {
   process?: ChildProcess;
   /** How the process ended. `afterStop`: it ended after toolmenu sent it SIGTERM, so the exit may be toolmenu's doing. */
   exit?: { code: number | null; signal: string | null; afterStop?: boolean; at?: number };
-  /** When the process was first sent a signal (kill), by toolmenu or the SDK's close. */
+  /** When the process was first sent a signal (kill) while still running, by toolmenu or the SDK's close. */
   signalledAt?: number;
   /** When connecting failed, before toolmenu stopped the server and read the rest of its stderr. */
   failedAt?: number;

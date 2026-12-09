@@ -65,7 +65,8 @@ export async function readList(connection: Connection, kind: ListKind, timeoutMs
     const page = answer?.result as Record<string, unknown> | undefined;
     if (!page) {
       const error = failed ?? answer?.error ?? new Error(`no ${info.method} result`);
-      const code = (error as { code?: unknown } | null)?.code;
+      // The code as the server sent it: the SDK client reads -32002 with data.uri as -32602.
+      const code = typeof answer?.error?.code === 'number' ? answer.error.code : (error as { code?: unknown } | null)?.code;
       const message = error instanceof Error ? error.message : typeof (error as { message?: unknown }).message === 'string' ? (error as { message: string }).message : String(error);
       return { kind, items: [], pages, listMeta: {}, error: message.split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
     }

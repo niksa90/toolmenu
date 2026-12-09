@@ -29,6 +29,11 @@
 //     client finds invalid, so it sends no header; the server refuses the call for the missing one
 //   legacy-32020: (HTTP) a 2025 server that answers find_notes with -32020, a code of its own
 //   stay: (stdio) keeps a timer running and ignores stdin closing (spec/stdin-exit)
+//   legacy-stay: (stdio) the same on a 2025 server, which the rule leaves alone
+//   exit-signal: (stdio) ends itself with SIGTERM when stdin closes: it exited (quiet), though
+//     the SDK client's close still signals a process whose exitCode is null
+//   codes-uri: a get_note call and resources/read of note://1 answer -32002 with data.uri,
+//     which the SDK client reads as -32602 (ResourceNotFoundError): spec/error-code reads the wire
 // start({ kase }) serves it over Streamable HTTP, one JSON answer per POST.
 import { createInterface } from 'node:readline';
 import { createServer } from 'node:http';
@@ -80,7 +85,7 @@ export function handle(kase, msg, headers = {}) {
   if (id === undefined) return undefined;
   const result = (r) => ({ jsonrpc: '2.0', id, result: { resultType: 'complete', ...r } });
   const error = (code, message, data) => ({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
-  if (kase === 'legacy-32020') {
+  if (kase === 'legacy-32020' || kase === 'legacy-stay') {
     // 2025 only: server/discover is an unknown method, and find_notes fails with -32020.
     const plain = (r) => ({ jsonrpc: '2.0', id, result: r });
     if (method === 'initialize') return plain({ protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'modern-legacy-32020', version: '1.0.0' } });
@@ -141,6 +146,7 @@ export function handle(kase, msg, headers = {}) {
   if (method === 'resources/read') {
     const uri = msg.params?.uri;
     if (kase === 'codes' && uri === 'note://1') return error(-32002, `Resource not found: ${uri}`);
+    if (kase === 'codes-uri' && uri === 'note://1') return error(-32002, `Resource not found: ${uri}`, { uri });
     return result({ contents: [{ uri, mimeType: 'text/plain', text: 'a note' }], ttlMs: 0, cacheScope: 'private' });
   }
   if (method === 'resources/templates/list') return result({ resourceTemplates: [], ttlMs: 0, cacheScope: 'private' });
@@ -154,6 +160,7 @@ export function handle(kase, msg, headers = {}) {
   }
   if (method === 'tools/call' && msg.params?.name === 'get_note') {
     if (kase === 'codes') return error(-32042, 'URL elicitation required');
+    if (kase === 'codes-uri') return error(-32002, 'Resource not found', { uri: `note://${msg.params?.arguments?.note_id}` });
     if (kase.startsWith('events-')) return error(-32023, 'No such note');
   }
   if (method === 'tools/call') return result({ content: [{ type: 'text', text: '[]' }] });
@@ -183,7 +190,9 @@ export async function start({ kase = 'clean' } = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const kase = process.env.CASE ?? 'clean';
   // A server that holds a timer and never reads EOF as the end stays until it is signalled.
-  if (kase === 'stay') setInterval(() => {}, 1000);
+  if (kase === 'stay' || kase === 'legacy-stay') setInterval(() => {}, 1000);
+  // One that ends itself by a signal at EOF: exitCode stays null, signalCode is SIGTERM.
+  if (kase === 'exit-signal') process.stdin.on('end', () => process.kill(process.pid, 'SIGTERM'));
   createInterface({ input: process.stdin }).on('line', (line) => {
     let msg;
     try {
@@ -192,6 +201,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       return;
     }
     const answer = handle(kase, msg);
-    if (answer) process.stdout.write(JSON.stringify(answer) + '\n');
+    // `status` is the HTTP status for start(); over stdio it isn't part of the message.
+    if (answer) {
+      const { status: _status, ...body } = answer;
+      process.stdout.write(JSON.stringify(body) + '\n');
+    }
   });
 }

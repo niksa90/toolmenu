@@ -341,7 +341,7 @@ export const stdinExit: Rule = {
 };
 
 /** The extensions a server declares, by id (capabilities.extensions). */
-export function declaredExtensions(capabilities: Record<string, unknown>): string[] {
+export function declaredExtensionIds(capabilities: Record<string, unknown>): string[] {
   const e = capabilities.extensions;
   return e && typeof e === 'object' && !Array.isArray(e) ? Object.keys(e) : [];
 }
@@ -363,7 +363,7 @@ export const errorCode: Rule = {
     }
     for (const r of ctx.resourceReads?.reads ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
     for (const r of ctx.appResources ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
-    const f = codeFinding(seen, ctx.era, declaredExtensions(ctx.capabilities));
+    const f = codeFinding(seen, ctx.era, declaredExtensionIds(ctx.capabilities));
     return f ? [{ message: f.message, ...(f.detail ? { detail: f.detail } : {}), fix: f.fix }] : [];
   },
 };

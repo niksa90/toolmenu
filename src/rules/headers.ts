@@ -113,13 +113,17 @@ export const xMcpHeader: Rule = {
   },
 };
 
-/** The parameters a tool's x-mcp-header annotations name, reached through "properties" alone. */
-export function headerParams(tool: MenuTool): { path: string; name: string; header: string; format?: unknown }[] {
-  const out: { path: string; name: string; header: string; format?: unknown }[] = [];
+/**
+ * The parameters a tool's x-mcp-header annotations name, reached through "properties" alone.
+ * `keys`: the property names from the root, as the SDK client walks the arguments (a name
+ * may hold a dot); `path`: the same, joined for messages.
+ */
+export function headerParams(tool: MenuTool): { path: string; keys: string[]; name: string; header: string; format?: unknown }[] {
+  const out: { path: string; keys: string[]; name: string; header: string; format?: unknown }[] = [];
   const visit = (node: unknown, path: string[]) => {
     if (!node || typeof node !== 'object' || Array.isArray(node)) return;
     const schema = node as Record<string, unknown>;
-    if (path.length && typeof schema[KEY] === 'string' && schema[KEY]) out.push({ path: path.join('.'), name: path.at(-1)!, header: schema[KEY] as string, ...(schema.format !== undefined ? { format: schema.format } : {}) });
+    if (path.length && typeof schema[KEY] === 'string' && schema[KEY]) out.push({ path: path.join('.'), keys: path, name: path.at(-1)!, header: schema[KEY] as string, ...(schema.format !== undefined ? { format: schema.format } : {}) });
     const props = schema.properties;
     if (props && typeof props === 'object' && !Array.isArray(props)) for (const [key, child] of Object.entries(props)) visit(child, [...path, key]);
   };
@@ -149,7 +153,7 @@ export const xMcpHeaderSecret: Rule = {
       findings.push({
         tool: tool.name,
         confidence: 'unsure',
-        message: `${tool.name}'s ${first.path} reads as ${first.what} and carries x-mcp-header ("${first.header}"), so its value travels in the Mcp-Param-${first.header} HTTP header, where proxies, load balancers and their logs see it.${hits.length > 1 ? ` So do ${names(hits.slice(1).map((h) => h.path), 4)}.` : ''} The spec says servers SHOULD NOT mark sensitive parameters (passwords, API keys, tokens, PII) with x-mcp-header. Read from the name: check it holds what it says.`,
+        message: `${tool.name}'s ${first.path} reads as ${first.what} and carries x-mcp-header ("${first.header}"), so over HTTP its value travels in the Mcp-Param-${first.header} header, where proxies, load balancers and their logs see it.${hits.length > 1 ? ` So do ${names(hits.slice(1).map((h) => h.path), 4)}.` : ''} The spec says servers SHOULD NOT mark sensitive parameters (passwords, API keys, tokens, PII) with x-mcp-header. Read from the name: check it holds what it says.`,
         ...(hits.length > 1 ? { detail: hits.map((h) => `${h.path} (x-mcp-header: "${h.header}"): ${h.what}`) } : {}),
         fix: `Remove x-mcp-header from ${names(hits.map((h) => h.path), 4)}: the value then travels only in the request body. If it isn't sensitive, ignore this for ${tool.name}.`,
       });
@@ -174,7 +178,7 @@ function stringShape(v: string): string {
 export function headerShapes(tool: MenuTool, args: Record<string, unknown>): { path: string; header: string; shape: string }[] {
   return headerParams(tool).map((p) => {
     let v: unknown = args;
-    for (const key of p.path.split('.')) v = v && typeof v === 'object' ? (v as Record<string, unknown>)[key] : undefined;
+    for (const key of p.keys) v = v && typeof v === 'object' ? (v as Record<string, unknown>)[key] : undefined;
     const shape =
       v === undefined || v === null
         ? 'not sent: the value is absent or null, so the server must not expect the header'

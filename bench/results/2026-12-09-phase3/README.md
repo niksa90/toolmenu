@@ -7,9 +7,10 @@ Phase 3 of the 0.31 plan (`docs/plans/0.31-2026-12-gaps.md`): `spec/error-code`,
 
 - **Hosted:** the 276 servers of `bench/results/2026-12-06-era/servers.tsv` that negotiated
   2026-07-28, `snapshot --lists prompts,resources --no-auth` from here, toolmenu `60f20df`
-  (the page walk as merged). No tool calls; the only requests beyond listing are phase 1's
-  probes and, on a server whose menu depends on capabilities, `spec/capability-inferred`'s
-  two raw listings.
+  (the page walk as merged, but capped at 50 pages, not 64, and ending a list at a `""`
+  cursor, which the merged walk follows). No tool calls; the only requests beyond listing
+  are phase 1's probes and, on a server whose menu depends on capabilities,
+  `spec/capability-inferred`'s two raw listings.
 - **stdio:** the 55 servers of `bench/results/2026-12-08-listen/servers.tsv`, installed in
   `node:22-bookworm` containers with the network, then `snapshot --lists prompts,resources`
   and `session --auto` in containers with `--network none`, toolmenu `9071b21` and main

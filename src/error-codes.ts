@@ -44,6 +44,8 @@ export interface CodeProblem {
   why: string;
   /** What to send instead, where the spec says. */
   instead?: string;
+  /** The official extension that defines the code, when the server doesn't declare it. */
+  extension?: string;
 }
 
 /**
@@ -62,6 +64,7 @@ export function checkCode(code: unknown, era: Era | undefined, extensions: strin
     why: ext
       ? `is ${ext.extension}'s ${ext.codes[code]}, but the server doesn't declare that extension; otherwise the range -32020 to -32099 is the spec's alone, and the spec defines no such code`
       : 'is in -32020 to -32099, which the spec reserves for its own codes, and the spec defines no such code',
+    ...(ext ? { extension: ext.extension } : {}),
   };
 }
 
@@ -87,10 +90,11 @@ export function codeFinding(seen: SeenCode[], era: Era | undefined, extensions: 
   const lines = [...byCode.values()].map(({ problem, where }) => `${problem.code} (${where.slice(0, 3).join('; ')}${where.length > 3 ? `; and ${where.length - 3} more` : ''}) ${problem.why}${problem.instead ? `: send ${problem.instead}` : ''}`);
   const problems = [...byCode.values()].map((e) => e.problem);
   const steps = [...byCode.values()].map((e) => e.step).filter((s): s is number => s !== undefined);
+  const undeclared = [...new Set(problems.flatMap((p) => (p.extension ? [p.extension] : [])))];
   return {
     message: `The server answered with ${lines.length === 1 ? 'an error code' : `${lines.length} error codes`} 2026-07-28 doesn't allow: ${lines[0]}.${lines.length > 1 ? ` And ${lines.length - 1} more, in the detail.` : ''}`,
     ...(lines.length > 1 ? { detail: lines } : {}),
-    fix: `Send a code the spec defines for the case (${ERROR_CODES_URL}), or one outside -32768 to -32000 for your own errors, as the spec asks.`,
+    fix: `Send a code the spec defines for the case (${ERROR_CODES_URL}), or one outside -32768 to -32000 for your own errors, as the spec asks.${undeclared.length ? ` If the server implements ${undeclared.join(' and ')}, declare it in capabilities.extensions instead: its codes are then allowed.` : ''}`,
     ...(steps.length ? { step: Math.min(...steps) } : {}),
     problems,
   };
