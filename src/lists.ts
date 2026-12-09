@@ -28,31 +28,33 @@ export interface ListRead {
   /** Raw result pages, as received (spec/schema checks them). */
   pages: Record<string, unknown>[];
   listMeta: { ttlMs?: number; cacheScope?: string };
-  /** Stopped at MAX_PAGES, or at a cursor already followed. */
+  /** Stopped at MAX_PAGES: there were more pages. */
   truncated?: boolean;
-  /** The cursor a page gave that an earlier page had already given: the list never ends. */
-  repeated?: string;
   /** Why it couldn't be read. */
   error?: string;
   /** The JSON-RPC error code it failed with, when there was one (-32601: method not found). */
   code?: number;
 }
 
-/** Read one list, page by page, as the server sends it. */
+/**
+ * Read one list, page by page, as the server sends it, walking the pages the way the official
+ * SDK client (2.4, `_walkPages`) does, so the list toolmenu checks is the one an SDK client
+ * shows: follow each page's nextCursor; a page that gives back the cursor it was asked with
+ * and the same items as the page before ends the list (the SDK drops it and stops, without an
+ * error); toolmenu's page cap (MAX_PAGES) is the only cut. One request per page, read off the
+ * wire, so a page the SDK client's schema rejects is still read (lists/schema says why) and
+ * the walk goes on.
+ */
 export async function readList(connection: Connection, kind: ListKind, timeoutMs?: number): Promise<ListRead> {
   const info = LIST_INFO[kind];
+  const items = (p: Record<string, unknown> | undefined) => JSON.stringify(p?.[info.key]);
   const pages: Record<string, unknown>[] = [];
-  const seen = new Set<string>();
   let cursor: string | undefined;
-  let truncated = false;
-  let repeated: string | undefined;
-  for (let i = 0; i < MAX_PAGES; i++) {
+  for (;;) {
+    if (pages.length === MAX_PAGES) return finish(info, kind, pages, true);
     const mark = connection.wire.responses.length;
     let failed: unknown;
-    // One page per request: the SDK client's list methods walk every page themselves (up to
-    // 64) when given no cursor, and stop at the first page their schema rejects. The page
-    // is read off the wire as the server sent it; lists/schema checks it.
-    await quietExclusions(() => connection.client.request({ method: info.method, ...(cursor ? { params: { cursor } } : {}) } as never, { timeout: timeoutMs })).catch((e) => (failed = e));
+    await quietExclusions(() => connection.client.request({ method: info.method, ...(cursor !== undefined ? { params: { cursor } } : {}) } as never, { timeout: timeoutMs })).catch((e) => (failed = e));
     const answer = connection.wire.since(mark, info.method).at(-1);
     const page = answer?.result as Record<string, unknown> | undefined;
     if (!page) {
@@ -62,22 +64,15 @@ export async function readList(connection: Connection, kind: ListKind, timeoutMs
       return { kind, items: [], pages, listMeta: {}, error: message.split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
     }
     const next = typeof page.nextCursor === 'string' && page.nextCursor ? page.nextCursor : undefined;
-    // A cursor already followed: the list doesn't end. As the SDK client walks it, a page is a
-    // repeat only when it gives back its own cursor with the previous page's items; one with
-    // new items is kept (a last page that echoes its cursor), and the walk stops there.
-    if (next !== undefined && seen.has(next)) {
-      const items = (p: Record<string, unknown> | undefined) => JSON.stringify(p?.[info.key]);
-      if (!(next === cursor && items(page) === items(pages.at(-1)))) pages.push(page);
-      truncated = true;
-      repeated = next;
-      break;
-    }
+    // The SDK client's end of a list that keeps a cursor: the same cursor back, the same items.
+    if (cursor !== undefined && next === cursor && items(page) === items(pages.at(-1))) return finish(info, kind, pages, false);
     pages.push(page);
-    if (next === undefined) break;
-    seen.add(next);
+    if (next === undefined) return finish(info, kind, pages, false);
     cursor = next;
-    if (i === MAX_PAGES - 1) truncated = true;
   }
+}
+
+function finish(info: (typeof LIST_INFO)[ListKind], kind: ListKind, pages: Record<string, unknown>[], truncated: boolean): ListRead {
   const first = pages[0] ?? {};
   return {
     kind,
@@ -88,7 +83,6 @@ export async function readList(connection: Connection, kind: ListKind, timeoutMs
       ...(typeof first.cacheScope === 'string' ? { cacheScope: first.cacheScope } : {}),
     },
     ...(truncated ? { truncated: true } : {}),
-    ...(repeated !== undefined ? { repeated } : {}),
   };
 }
 

@@ -837,7 +837,7 @@ function mismatchFindings(mismatches: { step: number; tool: string; args: Record
         tool: m.tool,
         message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”). Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid (${faults.map((f) => `${f.path}: ${f.problem}`).slice(0, 2).join('; ')}), so it sent no Mcp-Param-* header for the call, and the server refused it for the missing one. Every client built on that SDK fails this call.`,
         detail: faults.map((f) => `${f.path}: ${f.problem}`),
-        fix: `Fix ${m.tool}'s x-mcp-header annotation (snapshot's spec/x-mcp-header says how): on a string, integer or boolean parameter reached through "properties" alone, with a header name that is an HTTP token (letters, digits and ! # $ % & ' * + - . ^ _ \` | ~).`,
+        fix: `Fix ${m.tool}'s x-mcp-header annotation (snapshot's spec/x-mcp-header says how): on a string, integer or boolean parameter reached through "properties" alone, with a header name that is an HTTP token (letters, digits and ! # $ % & ' * + - . ^ _ \` | ~), different from the tool's other header names ignoring case.`,
       };
     }
     const shapes = tool ? headerShapes(tool, m.args) : [];

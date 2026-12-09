@@ -194,17 +194,20 @@ test('spec/capability-inferred: says nothing when the raw listing doesn\'t repro
 
 // --- after review round 1 -------------------------------------------------------------
 
-test('--lists: a page the SDK client rejects is still read and the walk goes on; a list that repeats its cursor is said so', async () => {
+test('--lists: a page the SDK client rejects is still read and the walk goes on', async () => {
   const invalid = await snap('pages-invalid', 'lists/schema', ['--lists', 'resources']);
   assert.equal(invalid.out.resources, 2, 'both pages read');
   assert.ok(invalid.ours.length >= 1);
   assert.ok(!invalid.ours.some((f) => /failed/.test(f.message)), 'a schema finding, not a failed list');
-  const repeat = await snap('pages-repeat', 'lists/schema', ['--lists', 'resources']);
-  assert.equal(repeat.out.resources, 1, 'the repeated page once');
-  const said = repeat.out.findings.filter((f) => /gave the cursor/.test(f.message));
-  assert.equal(said.length, 1);
-  assert.equal(said[0].message, 'resources/list gave the cursor "again" again after 1 page, so its pagination never ends; toolmenu stopped there (1 item), and the checks and the menu file cover those only.');
-  assert.match(said[0].fix, /^End the list: leave nextCursor out of the last page\./);
+});
+
+test('--lists walks pages as the SDK client does: a page that gives back its cursor and the same items ends the list', async () => {
+  // [kase, resources the SDK client lists]
+  for (const [kase, count] of [['pages-repeat', 1], ['pages-echo', 2], ['pages-iterator', 4]]) {
+    const r = await snap(kase, 'lists/schema', ['--lists', 'resources', '--read-resources']);
+    assert.equal(r.out.resources, count, kase);
+    assert.ok(!r.out.findings.some((f) => /more than \d+ pages|never ends|cut at the page limit|more pages than it read/.test([f.message, ...(f.detail ?? [])].join(' '))), `${kase}: read whole, nothing said about a cut`);
+  }
 });
 
 test('session/header-mismatch: an annotation the SDK client finds invalid is named as the cause; a 2025 server\'s -32020 is its own code', async () => {
@@ -223,12 +226,4 @@ test('session/header-mismatch: an annotation the SDK client finds invalid is nam
 test('secretParam: a crypto token\'s public values aren\'t secrets', async () => {
   const { secretParam } = await import('../dist/words.js');
   for (const name of ['token_address', 'tokenSymbol', 'token_mint', 'token_balance']) assert.equal(secretParam(name), undefined, name);
-});
-
-test('--lists: a last page that echoes its own cursor keeps its new items, as the SDK client does; --read-resources reads them all', async () => {
-  const echo = await snap('pages-echo', 'lists/schema', ['--lists', 'resources', '--read-resources']);
-  assert.equal(echo.out.resources, 2);
-  assert.ok(echo.out.findings.some((f) => /gave the cursor "c1" again after 2 pages/.test(f.message)));
-  // The list was read whole: nothing says resources past a page limit went unlisted.
-  assert.ok(!echo.out.findings.some((f) => /cut at the page limit|more pages than it read/.test([f.message, ...(f.detail ?? [])].join(' '))));
 });
