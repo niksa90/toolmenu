@@ -12,7 +12,7 @@ import { listSchema, listVariance, resourceReadSchema, resourceUnread, resourceU
 import { handleLifetime } from './handles.js';
 import { authVariance, cacheScopePublic } from './identities.js';
 import { route, sharedWord, vagueId } from './naming.js';
-import { cacheHints, cacheScopePages, deprecated, discover, discoverRefused, duplicateName, errorCode, extensionId, schema, serverInfo, taskRequired, toolName, toolsCapability } from './spec.js';
+import { cacheHints, cacheScopePages, deprecated, discover, discoverRefused, duplicateName, errorCode, extensionId, schema, serverInfo, stdinExit, taskRequired, toolName, toolsCapability } from './spec.js';
 import { noDryRun, readOnlyMismatch, unannotated } from './write.js';
 import { gated } from './gated.js';
 import { xMcpHeader, xMcpHeaderSecret } from './headers.js';
@@ -67,6 +67,7 @@ export const MENU_RULES: Rule[] = [
   cacheHints,
   cacheScopePages,
   errorCode,
+  stdinExit,
   authVariance,
   invalidCredential,
   networkDependent,

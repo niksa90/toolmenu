@@ -314,6 +314,31 @@ export const cacheHints: Rule = {
   },
 };
 
+/**
+ * 2026-07-28 stdio, Shutdown: "Servers SHOULD exit promptly when their standard input is
+ * closed or reads return end-of-file. This is the primary graceful-shutdown signal and the
+ * only portable one." 2025-11-25 has the client close stdin and then signal, and asks
+ * nothing of the server, so the rule starts at 2026-07-28. Measured on the main process,
+ * as the official SDK client (2.4) closes it: stdin ended, 2 s, then SIGTERM.
+ */
+export const stdinExit: Rule = {
+  id: 'spec/stdin-exit',
+  severity: 'warn',
+  since: '2026-07-28',
+  summary: 'A stdio server exits when its stdin closes',
+  run(ctx) {
+    const c = ctx.stdinClose;
+    if (!c || c.exited) return [];
+    return [
+      {
+        ...(ctx.wrapper ? { confidence: 'unsure' as const } : {}),
+        message: `The server didn't exit within 2 s of its stdin closing, so toolmenu's client (the official TypeScript SDK client, 2.4, which waits that long) sent it SIGTERM. The 2026-07-28 stdio transport says servers SHOULD exit promptly when stdin closes: it's the primary graceful-shutdown signal and the only portable one. Every client waits on each session end, and one that doesn't follow up with a signal leaves the process behind.${ctx.wrapper ? ' toolmenu started it through a container (docker run …), so the wait may be the container\'s.' : ''}`,
+        fix: "Exit when stdin ends: in Node, process.stdin.on('end', () => process.exit(0)); in Python, return from the read loop at EOF. Timers, open sockets and file watchers otherwise keep the process alive.",
+      },
+    ];
+  },
+};
+
 /** The extensions a server declares, by id (capabilities.extensions). */
 export function declaredExtensions(capabilities: Record<string, unknown>): string[] {
   const e = capabilities.extensions;

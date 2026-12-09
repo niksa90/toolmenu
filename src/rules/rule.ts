@@ -62,6 +62,8 @@ export interface RuleContext {
   serverUrl?: string;
   /** snapshot: what resources/read gave for each ui:// resource the tools name (MCP Apps). */
   appResources?: import('../apps.js').AppResource[];
+  /** snapshot over stdio: whether the main server process exited when its stdin closed (spec/stdin-exit). */
+  stdinClose?: import('../connect.js').StdinClose;
   /** snapshot --read-resources: what resources/read gave for the listed resources (lists/resource-* rules). */
   resourceReads?: import('../resource-read.js').ResourceReads;
   /**

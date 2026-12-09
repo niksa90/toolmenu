@@ -266,6 +266,7 @@ export async function snapshot(given: Target, options: SnapshotOptions = {}): Pr
       ...(silent ? { discoverSilent: silent } : {}),
       ...(target.protocol === 'legacy' ? { pinned: 'legacy' as const } : {}),
       ...(reads.length || undeclared.length ? { lists: { read: reads, undeclared } } : {}),
+      ...(connection.stdinClose?.() ? { stdinClose: connection.stdinClose()! } : {}),
   };
   const findings = forClients(runRules(MENU_RULES, ruleContext, options), ruleContext, options);
   // What --catalog called and what it got, under the same settings as the rules

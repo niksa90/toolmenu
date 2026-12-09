@@ -12,6 +12,7 @@
 //     call without the header, as it must, but compares it undecoded, so a Base64-wrapped
 //     value gets -32020 (session/header-mismatch)
 //   header-ok: (HTTP) the same tool, decoded as the spec says (quiet)
+//   stay: (stdio) keeps a timer running and ignores stdin closing (spec/stdin-exit)
 // start({ kase }) serves it over Streamable HTTP, one JSON answer per POST.
 import { createInterface } from 'node:readline';
 import { createServer } from 'node:http';
@@ -119,6 +120,8 @@ export async function start({ kase = 'clean' } = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const kase = process.env.CASE ?? 'clean';
+  // A server that holds a timer and never reads EOF as the end stays until it is signalled.
+  if (kase === 'stay') setInterval(() => {}, 1000);
   createInterface({ input: process.stdin }).on('line', (line) => {
     let msg;
     try {

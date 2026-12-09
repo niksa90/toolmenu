@@ -170,9 +170,14 @@ export interface Connection {
   close: () => Promise<void>;
   /** An error from a request on this connection, said with what the connection saw (exit code, stderr, stray stdout). */
   explain?: (error: unknown, stage: string) => unknown;
+  /** stdio, after close(): whether the server exited on its own once its stdin closed, or was signalled. */
+  stdinClose?: () => StdinClose | undefined;
   /** Resolves once a server that just failed a request has had its say on stderr (all of it, if it exited). */
   stderrSettled?: () => Promise<void>;
 }
+
+/** How a stdio server took its stdin closing: it exited `ms` later, or was still running when signalled `waitedMs` later. */
+export type StdinClose = { exited: true; ms: number } | { exited: false; waitedMs: number };
 
 export interface ConnectOptions {
   timeoutMs?: number;
@@ -293,6 +298,8 @@ export async function connect(target: Target, options: ConnectOptions = {}): Pro
   }
   const wire = new WireLog();
   wire.tap(transport);
+  // Set by close(), stdio only: whether the server exited when its stdin closed.
+  let stdinClose: StdinClose | undefined;
 
   const protocolVersion = client.getNegotiatedProtocolVersion();
   // Only a negotiated 2025: a connection held to 2025 (snapshot's era probe) says nothing
@@ -317,7 +324,17 @@ export async function connect(target: Target, options: ConnectOptions = {}): Pro
       target.kind === 'http' &&
       (oauth || Object.keys(target.headers ?? {}).some(isCredentialHeader)),
     stderr: () => stderrText,
-    close: () => endSession(client, transport),
+    close: async () => {
+      // stdio: how the server took the close. The SDK client (2.4) ends its stdin, waits up to
+      // 2 s for it to exit, then sends SIGTERM (spec/stdin-exit). Only a process still running.
+      const startedClose = Date.now();
+      const running = target.kind === 'stdio' && trace.process !== undefined && !trace.exit;
+      await endSession(client, transport);
+      if (!running) return;
+      if (trace.exit && trace.exit.at !== undefined && (trace.signalledAt === undefined || trace.exit.at < trace.signalledAt)) stdinClose = { exited: true, ms: trace.exit.at - startedClose };
+      else if (trace.signalledAt !== undefined) stdinClose = { exited: false, waitedMs: trace.signalledAt - startedClose };
+    },
+    stdinClose: () => stdinClose,
     explain: (error, stage) => explain(error, trace, { ...context, stage }),
     stderrSettled: async () => {
       if (target.kind !== 'stdio') return;
@@ -395,7 +412,13 @@ function watchProcess(stdio: StdioClientTransport, trace: Trace): void {
     const child = (stdio as unknown as { _process?: ChildProcess })._process;
     if (child) {
       trace.process = child;
-      child.once('exit', (code, signal) => (trace.exit = { code, signal, afterStop: trace.stopped }));
+      child.once('exit', (code, signal) => (trace.exit = { code, signal, afterStop: trace.stopped, at: Date.now() }));
+      // When it was first signalled: the SDK's close sends SIGTERM only if it didn't exit on its own (spec/stdin-exit).
+      const kill = child.kill.bind(child);
+      child.kill = (signal?: NodeJS.Signals | number) => {
+        trace.signalledAt ??= Date.now();
+        return kill(signal);
+      };
       child.stdout?.on('data', (chunk: Buffer) => trace.stdout(chunk.toString()));
     }
   };

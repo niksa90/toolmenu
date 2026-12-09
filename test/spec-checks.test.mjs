@@ -141,3 +141,28 @@ test('headerShapes: how the SDK client sends each value', async () => {
   assert.deepEqual(shapes({ a: '' })[0], 'an empty string');
   assert.deepEqual(shapes({ a: '=?base64?eA==?=' })[0], 'a string that looks like the Base64 wrapper');
 });
+
+// --- 3e: exit when stdin closes -------------------------------------------------------
+
+test('spec/stdin-exit: a server still running 2 s after its stdin closed is a warning; one that exits says nothing', async () => {
+  const { ours } = await snap('stay', 'spec/stdin-exit');
+  assert.deepEqual(ours.map((f) => [f.severity, f.confidence]), [['warn', undefined]]);
+  assert.equal(ours[0].message, "The server didn't exit within 2 s of its stdin closing, so toolmenu's client (the official TypeScript SDK client, 2.4, which waits that long) sent it SIGTERM. The 2026-07-28 stdio transport says servers SHOULD exit promptly when stdin closes: it's the primary graceful-shutdown signal and the only portable one. Every client waits on each session end, and one that doesn't follow up with a signal leaves the process behind.");
+  assert.match(ours[0].fix, /^Exit when stdin ends: in Node, process\.stdin\.on\('end', \(\) => process\.exit\(0\)\)/);
+  assert.deepEqual((await snap('clean', 'spec/stdin-exit')).ours, []);
+  // A server built with the official SDK exits when stdin closes.
+  const sdk = await run(['snapshot', '--json', '--no-write', '--processes', '1', '--', process.execPath, join(FIXTURES, 'session-server.mjs')]);
+  assert.ok(!JSON.parse(sdk.stdout).findings.some((f) => f.rule === 'spec/stdin-exit'));
+});
+
+test('spec/stdin-exit: only on 2026-07-28, only when the close was measured; through a container it is unsure', async () => {
+  const { stdinExit } = await import('../dist/rules/spec.js');
+  const ctx = (extra) => ({ menu: { tools: [] }, pages: [], capabilities: {}, usedAuth: false, ...extra });
+  assert.deepEqual(stdinExit.run(ctx({})), []);
+  assert.deepEqual(stdinExit.run(ctx({ stdinClose: { exited: true, ms: 12 } })), []);
+  assert.equal(stdinExit.run(ctx({ stdinClose: { exited: false, waitedMs: 2003 } })).length, 1);
+  const wrapped = stdinExit.run(ctx({ stdinClose: { exited: false, waitedMs: 2003 }, wrapper: true }));
+  assert.equal(wrapped[0].confidence, 'unsure');
+  assert.match(wrapped[0].message, /through a container \(docker run …\), so the wait may be the container's\.$/);
+  assert.equal(stdinExit.since, '2026-07-28');
+});
