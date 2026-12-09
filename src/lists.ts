@@ -39,29 +39,30 @@ export interface ListRead {
 /** Read one list, page by page, as the server sends it. */
 export async function readList(connection: Connection, kind: ListKind, timeoutMs?: number): Promise<ListRead> {
   const info = LIST_INFO[kind];
-  const pages: Record<string, unknown>[] = [];
-  let cursor: string | undefined;
-  try {
-    for (let i = 0; i < MAX_PAGES; i++) {
-      const mark = connection.wire.responses.length;
-      const params = cursor ? { cursor } : undefined;
-      const call = () => {
-        const c = connection.client as unknown as Record<string, (p: unknown, o: unknown) => Promise<unknown>>;
-        const fn = kind === 'prompts' ? 'listPrompts' : kind === 'resources' ? 'listResources' : 'listResourceTemplates';
-        return c[fn].call(connection.client, params, { timeout: timeoutMs, cacheMode: 'bypass' });
-      };
-      let failed: unknown;
-      await quietExclusions(call).catch((e) => (failed = e));
-      // The page as the server sent it: the SDK may reject a result toolmenu still checks.
-      const page = connection.wire.since(mark, info.method).at(-1)?.result as Record<string, unknown> | undefined;
-      if (!page) throw failed ?? new Error(`no ${info.method} result`);
-      pages.push(page);
-      cursor = typeof page.nextCursor === 'string' && page.nextCursor ? page.nextCursor : undefined;
-      if (!cursor) break;
-    }
-  } catch (error) {
+  // The SDK client walks every page itself (up to its own cap, 64), so one call reads the
+  // whole list; each page is taken off the wire as the server sent it.
+  const mark = connection.wire.responses.length;
+  let failed: unknown;
+  await quietExclusions(() => {
+    const c = connection.client as unknown as Record<string, (p: unknown, o: unknown) => Promise<unknown>>;
+    const fn = kind === 'prompts' ? 'listPrompts' : kind === 'resources' ? 'listResources' : 'listResourceTemplates';
+    return c[fn].call(connection.client, undefined, { timeout: timeoutMs, cacheMode: 'bypass' });
+  }).catch((e) => (failed = e));
+  const answers = connection.wire.since(mark, info.method);
+  const all = answers.flatMap((a) => (a.result ? [a.result as Record<string, unknown>] : []));
+  // A list that didn't end by the SDK's cap is read up to toolmenu's. A page answered with
+  // an error, or a walk that stopped short, is the list failing; a whole list the SDK client
+  // rejected (a result off schema) is still read from the wire, and lists/schema says why.
+  const endless = failed !== undefined && /ListPaginationExceeded|exceeded listMaxPages/.test(String((failed as { code?: unknown }).code ?? '') + ' ' + (failed instanceof Error ? failed.message : String(failed)));
+  const lastCursor = (p: Record<string, unknown> | undefined) => (typeof p?.nextCursor === 'string' && p.nextCursor ? p.nextCursor : undefined);
+  const pages = all.slice(0, MAX_PAGES);
+  const truncated = all.length > MAX_PAGES || endless || (pages.length === MAX_PAGES && lastCursor(pages.at(-1)) !== undefined);
+  const short = failed !== undefined && !endless && lastCursor(all.at(-1)) !== undefined;
+  if (short || answers.some((a) => a.error) || !pages.length) {
+    const error = failed ?? answers.find((a) => a.error)?.error ?? new Error(`no ${info.method} result`);
     const code = (error as { code?: unknown } | null)?.code;
-    return { kind, items: [], pages, listMeta: {}, error: (error instanceof Error ? error.message : String(error)).split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
+    const message = error instanceof Error ? error.message : typeof (error as { message?: unknown }).message === 'string' ? (error as { message: string }).message : String(error);
+    return { kind, items: [], pages, listMeta: {}, error: message.split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
   }
   const first = pages[0] ?? {};
   return {
@@ -72,7 +73,7 @@ export async function readList(connection: Connection, kind: ListKind, timeoutMs
       ...(typeof first.ttlMs === 'number' ? { ttlMs: first.ttlMs } : {}),
       ...(typeof first.cacheScope === 'string' ? { cacheScope: first.cacheScope } : {}),
     },
-    ...(cursor ? { truncated: true } : {}),
+    ...(truncated ? { truncated: true } : {}),
   };
 }
 

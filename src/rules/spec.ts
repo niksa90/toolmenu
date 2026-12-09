@@ -313,6 +313,38 @@ export const cacheHints: Rule = {
   },
 };
 
+/**
+ * 2026-07-28 caching: servers MUST apply the same cacheScope to all pages of a list. A page
+ * with none fails the schema (spec/schema, lists/schema), so only values that differ count.
+ */
+export const cacheScopePages: Rule = {
+  id: 'spec/cache-scope-pages',
+  severity: 'error',
+  since: '2026-07-28',
+  summary: 'Every page of a list carries the same cacheScope',
+  run(ctx) {
+    const lists: { method: string; pages: Record<string, unknown>[] }[] = [
+      { method: 'tools/list', pages: ctx.pages },
+      ...(ctx.lists?.read ?? []).filter((r) => !r.first.error).map((r) => ({ method: LIST_METHOD[r.kind], pages: r.first.pages })),
+    ];
+    const findings: RuleFinding[] = [];
+    for (const { method, pages } of lists) {
+      const scopes = pages.map((p) => (typeof p.cacheScope === 'string' ? p.cacheScope : undefined));
+      const values = [...new Set(scopes.filter((v): v is string => v !== undefined))];
+      if (values.length < 2) continue;
+      const byValue = values.map((v) => `${JSON.stringify(v)} on page${scopes.filter((x) => x === v).length === 1 ? '' : 's'} ${scopes.flatMap((x, i) => (x === v ? [i + 1] : [])).join(', ')}`);
+      const shared = values.includes('public');
+      findings.push({
+        message: `${method}'s ${pages.length} pages carry different cacheScope values: ${byValue.join('; ')}. Servers MUST apply the same cacheScope to all pages of a list, so a client can cache the list as one.${shared ? ' A shared cache may serve the "public" pages to other callers while the rest stay private to this one.' : ''}`,
+        fix: `Set one cacheScope for the whole ${method} result and send it on every page${shared ? ': "private" if any page depends on the caller' : ''}.`,
+      });
+    }
+    return findings;
+  },
+};
+
+const LIST_METHOD: Record<string, string> = { prompts: 'prompts/list', resources: 'resources/list', resourceTemplates: 'resources/templates/list' };
+
 // _meta key rules, which extension identifiers follow "with a mandatory prefix"
 // (2026-07-28 ServerCapabilities.extensions; MetaObject): labels that start with a
 // letter and end with a letter or digit, dots between, then a slash and a name that
