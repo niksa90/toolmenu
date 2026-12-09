@@ -28,7 +28,8 @@ jobs:
 
   # toolmenu mcp stops runs differently per platform (process groups on Linux and
   # macOS, taskkill on Windows): its tests on the other two. session's too: it starts
-  # and stops stdio servers, and reads their notifications, on each.
+  # and stops stdio servers, and reads their notifications, on each. spec-checks': whether a
+  # server exits when its stdin closes is measured differently there.
   mcp-platforms:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -45,7 +46,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: node --test --test-reporter=spec test/mcp.test.mjs test/session.test.mjs
+      - run: node --test --test-reporter=spec test/mcp.test.mjs test/session.test.mjs test/spec-checks.test.mjs
 
   # Dogfood: the Action from this checkout, on its own fixture server, then on toolmenu
   # mcp (the PR comment: one per PR, so only the second run posts it).

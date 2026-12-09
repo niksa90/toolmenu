@@ -1,5 +1,6 @@
 import type { MenuTool } from '../types.js';
 import { count, names, type Rule, type RuleFinding } from './rule.js';
+import { secretParam } from '../words.js';
 
 /*
  * x-mcp-header (2026-07-28, SEP-2243): a tool parameter mirrored into an
@@ -111,3 +112,87 @@ export const xMcpHeader: Rule = {
     return findings;
   },
 };
+
+/**
+ * The parameters a tool's x-mcp-header annotations name, reached through "properties" alone.
+ * `keys`: the property names from the root, as the SDK client walks the arguments (a name
+ * may hold a dot); `path`: the same, joined for messages.
+ */
+export function headerParams(tool: MenuTool): { path: string; keys: string[]; name: string; header: string; format?: unknown }[] {
+  const out: { path: string; keys: string[]; name: string; header: string; format?: unknown }[] = [];
+  const visit = (node: unknown, path: string[]) => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    const schema = node as Record<string, unknown>;
+    if (path.length && typeof schema[KEY] === 'string' && schema[KEY]) out.push({ path: path.join('.'), keys: path, name: path.at(-1)!, header: schema[KEY] as string, ...(schema.format !== undefined ? { format: schema.format } : {}) });
+    const props = schema.properties;
+    if (props && typeof props === 'object' && !Array.isArray(props)) for (const [key, child] of Object.entries(props)) visit(child, [...path, key]);
+  };
+  visit(tool.inputSchema, []);
+  return out;
+}
+
+/**
+ * 2026-07-28 tools: "Server developers SHOULD NOT mark sensitive parameters (passwords, API
+ * keys, tokens, PII) with x-mcp-header, as header values are visible to network
+ * intermediaries." Read from the parameter's name, so unsure.
+ */
+export const xMcpHeaderSecret: Rule = {
+  id: 'spec/x-mcp-header-secret',
+  severity: 'warn',
+  since: '2026-07-28',
+  summary: 'No parameter that reads as a secret or personal data is mirrored into an HTTP header',
+  run(ctx) {
+    const findings: RuleFinding[] = [];
+    for (const tool of ctx.menu.tools) {
+      const hits = headerParams(tool).flatMap((p) => {
+        const what = secretParam(p.name, p.format);
+        return what ? [{ ...p, what }] : [];
+      });
+      if (!hits.length) continue;
+      const first = hits[0];
+      findings.push({
+        tool: tool.name,
+        confidence: 'unsure',
+        message: `${tool.name}'s ${first.path} reads as ${first.what} and carries x-mcp-header ("${first.header}"), so over HTTP its value travels in the Mcp-Param-${first.header} header, where proxies, load balancers and their logs see it.${hits.length > 1 ? ` So do ${names(hits.slice(1).map((h) => h.path), 4)}.` : ''} The spec says servers SHOULD NOT mark sensitive parameters (passwords, API keys, tokens, PII) with x-mcp-header. Read from the name: check it holds what it says.`,
+        ...(hits.length > 1 ? { detail: hits.map((h) => `${h.path} (x-mcp-header: "${h.header}"): ${h.what}`) } : {}),
+        fix: `Remove x-mcp-header from ${names(hits.map((h) => h.path), 4)}: the value then travels only in the request body. If it isn't sensitive, ignore this for ${tool.name}.`,
+      });
+    }
+    return findings;
+  },
+};
+
+/** How the official SDK client (2.4) sends a string header value: as it is, or Base64-wrapped, and why. */
+function stringShape(v: string): string {
+  if (v.length === 0) return 'an empty string, Base64-wrapped (=?base64?…?=)';
+  if (v.startsWith('=?base64?') && v.endsWith('?=')) return 'a string that looks like the Base64 wrapper, so Base64-wrapped again (=?base64?…?=)';
+  if (v !== v.trim()) return 'a string with leading or trailing whitespace, Base64-wrapped (=?base64?…?=)';
+  for (const ch of v) {
+    const c = ch.codePointAt(0)!;
+    if (c !== 9 && (c < 32 || c > 126)) return 'a string with characters outside printable ASCII, Base64-wrapped (=?base64?…?=): the server must decode it before comparing';
+  }
+  return 'a plain string, as it is';
+}
+
+/** For a call's arguments: each x-mcp-header parameter, and how the official SDK client sends its value. */
+export function headerShapes(tool: MenuTool, args: Record<string, unknown>): { path: string; header: string; shape: string }[] {
+  return headerParams(tool).map((p) => {
+    let v: unknown = args;
+    for (const key of p.keys) v = v && typeof v === 'object' ? (v as Record<string, unknown>)[key] : undefined;
+    const shape =
+      v === undefined || v === null
+        ? 'not sent: the value is absent or null, so the server must not expect the header'
+        : typeof v === 'boolean'
+          ? `a boolean, sent as "${v}"`
+          : typeof v === 'number'
+            ? !Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))
+              ? 'not sent: the number is outside the range a header can carry'
+              : Number.isInteger(v)
+                ? `an integer, sent as "${v}": the server should compare it as a number`
+                : `a number, sent as "${v}"`
+            : typeof v === 'string'
+              ? stringShape(v)
+              : 'not a primitive, so not sent';
+    return { path: p.path, header: p.header, shape };
+  });
+}

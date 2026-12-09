@@ -1,0 +1,152 @@
+{
+  "command": "snapshot",
+  "server": {
+    "name": "mcp-servers/everything",
+    "version": "2.4.1",
+    "protocolVersion": "2026-07-28",
+    "era": "modern",
+    "extensions": {
+      "io.modelcontextprotocol/tasks": {},
+      "io.modelcontextprotocol/events": {}
+    },
+    "eras": [
+      "2025-11-25",
+      "2026-07-28"
+    ]
+  },
+  "tools": 23,
+  "totalTokens": 3008,
+  "listMeta": {
+    "ttlMs": 60000,
+    "cacheScope": "public"
+  },
+  "breakdown": {
+    "total": 3008,
+    "top": [
+      {
+        "name": "trigger-url-elicitation",
+        "tokens": 388,
+        "share": 0.12898936170212766,
+        "description": 102,
+        "schema": 273
+      },
+      {
+        "name": "gzip-file-as-resource",
+        "tokens": 244,
+        "share": 0.08111702127659574,
+        "description": 73,
+        "schema": 160
+      },
+      {
+        "name": "trigger-event",
+        "tokens": 211,
+        "share": 0.07014627659574468,
+        "description": 45,
+        "schema": 157
+      },
+      {
+        "name": "simulate-research-query",
+        "tokens": 201,
+        "share": 0.06682180851063829,
+        "description": 93,
+        "schema": 97
+      },
+      {
+        "name": "trigger-sampling-request-async",
+        "tokens": 180,
+        "share": 0.0598404255319149,
+        "description": 76,
+        "schema": 91
+      }
+    ],
+    "enums": [],
+    "repeated": [],
+    "unusedDefs": {
+      "tools": 0,
+      "tokens": 0,
+      "examples": []
+    }
+  },
+  "prompts": 4,
+  "resources": 8,
+  "resourceTemplates": 5,
+  "reach": "reachable by: 2025 and 2026 clients · only on 2026: get-roots-list, trigger-sampling-request, simulate-research-query, trigger-sampling-request-async, trigger-elicitation-request-async and 1 more · only on 2025: toggle-simulated-logging, toggle-subscriber-updates",
+  "written": null,
+  "counts": {
+    "error": 0,
+    "warn": 0,
+    "info": 3
+  },
+  "findings": [
+    {
+      "rule": "naming/shared-word",
+      "confidence": "unsure",
+      "message": "5 words appear in tool names that qualify them differently, the way list_team_audits and get_audit_trail both say \"audit\". Where the word means two things, an agent asked about it can pick the wrong tool; where it means one, all is well.",
+      "fix": "For each word that means two things, rename one side or pin the right tool for the word in routes.yml, so a later rename can't quietly undo it.",
+      "detail": [
+        "\"message\": get-annotated-message, trigger-log-messages",
+        "\"resource\": get-resource-links, get-resource-reference, gzip-file-as-resource",
+        "\"elicitation\": trigger-elicitation-request, trigger-multi-step-elicitation, trigger-url-elicitation, trigger-elicitation-request-async",
+        "\"request\": trigger-elicitation-request, trigger-sampling-request, trigger-sampling-request-async, trigger-elicitation-request-async",
+        "\"async\": trigger-sampling-request-async, trigger-elicitation-request-async"
+      ],
+      "words": [
+        {
+          "noun": "message",
+          "tools": [
+            "get-annotated-message",
+            "trigger-log-messages"
+          ]
+        },
+        {
+          "noun": "resource",
+          "tools": [
+            "get-resource-links",
+            "get-resource-reference",
+            "gzip-file-as-resource"
+          ]
+        },
+        {
+          "noun": "elicitation",
+          "tools": [
+            "trigger-elicitation-request",
+            "trigger-multi-step-elicitation",
+            "trigger-url-elicitation",
+            "trigger-elicitation-request-async"
+          ]
+        },
+        {
+          "noun": "request",
+          "tools": [
+            "trigger-elicitation-request",
+            "trigger-sampling-request",
+            "trigger-sampling-request-async",
+            "trigger-elicitation-request-async"
+          ]
+        },
+        {
+          "noun": "async",
+          "tools": [
+            "trigger-sampling-request-async",
+            "trigger-elicitation-request-async"
+          ]
+        }
+      ],
+      "severity": "info"
+    },
+    {
+      "rule": "ids/authored",
+      "tool": "trigger-url-elicitation",
+      "confidence": "unsure",
+      "message": "trigger-url-elicitation.elicitationId takes an elicitation ID, and no tool in the menu appears to return one: no list, search, get or create tool for \"elicitation\", and no output schema with an elicitation ID. If the agent can't find one anywhere, it has to guess.",
+      "fix": "If elicitation IDs come from somewhere the agent can see (a URL the user pastes, another tool's text output), say so in the parameter's description; if not, add a tool that lists or finds them.",
+      "severity": "info"
+    },
+    {
+      "rule": "spec/deprecated",
+      "message": "The server advertises the logging capability, which 2026-07-28 deprecates (SEP-2577), so clients may stop asking for its logs. It can be removed in the first revision released on or after 2027-07-28.",
+      "fix": "Stop advertising logging; log to stderr or through OpenTelemetry instead.",
+      "severity": "info"
+    }
+  ]
+}

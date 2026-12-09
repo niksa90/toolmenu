@@ -1,0 +1,263 @@
+{
+  "command": "session",
+  "scenario": "auto",
+  "server": {
+    "name": "mcp-servers/everything",
+    "version": "2.4.1",
+    "protocolVersion": "2026-07-28",
+    "era": "modern"
+  },
+  "transport": "stdio",
+  "listening": true,
+  "baseline": {
+    "tools": 23,
+    "tokens": 3008
+  },
+  "final": {
+    "tools": 23,
+    "tokens": 3008
+  },
+  "connectionCheck": "same",
+  "steps": [
+    {
+      "index": 1,
+      "label": "list",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008
+    },
+    {
+      "index": 2,
+      "label": "call get-env",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 3,
+      "label": "call get-resource-links",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 4,
+      "label": "call get-resource-reference",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 5,
+      "label": "call get-tiny-image",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 6,
+      "label": "call trigger-log-messages",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 7,
+      "label": "call trigger-long-running-operation",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 8,
+      "label": "call get-roots-list",
+      "status": "failed",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "failed",
+      "note": "Cannot request input 'roots' (roots/list): the request's client capabilities do not declare the required capability (needs the client to support roots)",
+      "failure": "client"
+    },
+    {
+      "index": 9,
+      "label": "call get-annotated-message {\"messageType\":\"error\"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 10,
+      "label": "call get-structured-content {\"location\":\"New York\"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 11,
+      "label": "call get-sum {\"a\":1,\"b\":1}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 12,
+      "label": "call trigger-list-changed {\"list\":\"tools\"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 1,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 13,
+      "label": "call get-env",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "session/untested",
+      "severity": "warn",
+      "confidence": "unsure",
+      "message": "1 of 12 tool calls failed before reaching the tool: 1 on a client capability the request didn't declare. Those steps only tested whether a failed call changes the menu.",
+      "detail": [
+        "client: steps 8 (“Cannot request input 'roots' (roots/list): the request's client capabilities do not declare the…”)"
+      ],
+      "fix": "If a tool needs a client capability toolmenu doesn't declare (roots and sampling, which 2026-07-28 deprecates, the Tasks extension, or one the error names), those calls only checked that the menu stays put, and the server isn't at fault."
+    }
+  ],
+  "auto": {
+    "called": [
+      "get-env",
+      "get-resource-links",
+      "get-resource-reference",
+      "get-tiny-image",
+      "trigger-log-messages",
+      "trigger-long-running-operation",
+      "get-roots-list",
+      "get-annotated-message",
+      "get-structured-content",
+      "get-sum",
+      "trigger-list-changed"
+    ],
+    "skipped": [
+      {
+        "tool": "echo",
+        "reason": "needs values",
+        "missing": [
+          "message"
+        ]
+      },
+      {
+        "tool": "get-header-params",
+        "reason": "needs values",
+        "missing": [
+          "region"
+        ]
+      },
+      {
+        "tool": "gzip-file-as-resource",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "trigger-resource-update",
+        "reason": "needs values",
+        "missing": [
+          "uri"
+        ]
+      },
+      {
+        "tool": "trigger-elicitation-request",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "trigger-multi-step-elicitation",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "trigger-url-elicitation",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "trigger-sampling-request",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "simulate-research-query",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "trigger-sampling-request-async",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "trigger-elicitation-request-async",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      },
+      {
+        "tool": "trigger-event",
+        "reason": "not read-only",
+        "why": "the server marks it readOnlyHint: false"
+      }
+    ],
+    "assumed": [],
+    "withValues": [],
+    "ignored": [],
+    "maxCalls": 20,
+    "maxCallsPerUnlock": 5
+  },
+  "union": {
+    "tools": 23,
+    "totalTokens": 3008
+  },
+  "counts": {
+    "error": 0,
+    "warn": 1,
+    "info": 0
+  }
+}

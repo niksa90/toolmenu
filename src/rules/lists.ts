@@ -87,11 +87,11 @@ export const listSchema: Rule = {
         continue;
       }
       if (r.first.truncated) {
-        // Not a defect: said so that no one reads the checks as covering the whole list.
+        // The official SDK client stops at the same page count, and fails the list there.
         findings.push({
-          severity: 'info',
-          message: `${info.method} has more than ${r.first.pages.length} pages; toolmenu read the first ${r.first.pages.length} (${r.first.items.length} items), so the checks and the menu file cover those only.`,
-          fix: 'Nothing to change for this; a client that loads the whole list up front pays for every page.',
+          severity: 'error',
+          message: `${info.method} still had a cursor to follow after ${r.first.pages.length} pages (${count(r.first.items.length, 'item')} so far). The official TypeScript SDK client (2.4), loading the whole list as it does when asked for it without a cursor, walks at most ${r.first.pages.length} pages by default and then fails the list (ListPaginationExceeded), so a client built on it gets no ${info.key === 'resourceTemplates' ? 'resource templates' : info.key}. toolmenu stopped there too: the checks and the menu file cover those pages only.`,
+          fix: 'If the list is that long, send fewer, larger pages; if it loops (a cursor that leads back to an earlier page), end it by leaving nextCursor out of the last page.',
         });
       }
       const validate = resultValidator(ctx.protocolVersion, RESULT[r.kind]);
@@ -259,13 +259,13 @@ export const resourceUnread: Rule = {
     if (!unread && !pass.truncated) return [];
     const checked = pass.reads.filter((r) => !r.unread).length;
     const detail = [...by].map(([reason, uris]) => `${num(uris.length)}: ${UNREAD_WORDS[reason]} (${names(uris.map(shown), 3)})`);
-    if (pass.truncated) detail.push('resources/list was cut at the page limit: resources past it were never listed, so never read');
+    if (pass.truncated) detail.push('resources/list still had a cursor to follow at the page limit: any resources after it were never listed, so never read');
     const credentials = by.has('auth');
     return [
       {
         message: unread
           ? `resources/read wasn't checked for ${num(unread)} of ${count(pass.listed, 'listed resource')} (${num(checked)} checked), so no finding about them doesn't mean they can be read.`
-          : `resources/read was checked for the ${count(pass.listed, 'resource')} toolmenu listed; resources/list has more pages than it read.`,
+          : `resources/read was checked for the ${count(pass.listed, 'resource')} toolmenu listed; resources/list still had a cursor to follow at the page limit.`,
         detail,
         fix: credentials
           ? 'Rerun with the credentials the resources need (--header, --env) to check them.'
