@@ -2,7 +2,7 @@
 // JSON Schemas so an annotation can sit anywhere. Two valid tools are the controls:
 // spec/x-mcp-header must stay quiet on them.
 // Serves 2026-07-28 via serveStdio, or only the 2025 protocol when LEGACY=1.
-// HEADERS=valid serves only the valid tools.
+// HEADERS=valid serves only the valid tools; HEADERS=secret the valid ones and SECRET.
 import { pathToFileURL } from 'node:url';
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
@@ -31,9 +31,18 @@ export const BROKEN = {
   header_number: obj({ ratio: { type: 'number', 'x-mcp-header': 'Ratio' } }),
 };
 
+// spec/x-mcp-header-secret (HEADERS=secret serves these with VALID): valid annotations on
+// parameters that read as secrets or PII, and controls named like them that aren't.
+export const SECRET = {
+  header_api_key: obj({ api_key: str({ 'x-mcp-header': 'Api-Key' }), region: str({ 'x-mcp-header': 'Region' }) }),
+  header_two_secrets: obj({ accessToken: str({ 'x-mcp-header': 'Access-Token' }), contact: str({ format: 'email', 'x-mcp-header': 'Contact' }) }),
+  // Not secrets: a page cursor, a count, the name of a secret, and a secret with no header.
+  header_not_secret: obj({ page_token: str({ 'x-mcp-header': 'Page-Token' }), max_tokens: { type: 'integer', 'x-mcp-header': 'Max-Tokens' }, secret_name: str({ 'x-mcp-header': 'Secret-Name' }), password: str() }),
+};
+
 export function build() {
   const server = new McpServer({ name: 'header-fixture', version: '1.0.0' }, { capabilities: { tools: {} } });
-  const tools = process.env.HEADERS === 'valid' ? VALID : { ...VALID, ...BROKEN };
+  const tools = process.env.HEADERS === 'valid' ? VALID : process.env.HEADERS === 'secret' ? { ...VALID, ...SECRET } : { ...VALID, ...BROKEN };
   for (const [name, schema] of Object.entries(tools)) {
     server.registerTool(
       name,

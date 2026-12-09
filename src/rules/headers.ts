@@ -1,5 +1,6 @@
 import type { MenuTool } from '../types.js';
 import { count, names, type Rule, type RuleFinding } from './rule.js';
+import { secretParam } from '../words.js';
 
 /*
  * x-mcp-header (2026-07-28, SEP-2243): a tool parameter mirrored into an
@@ -106,6 +107,51 @@ export const xMcpHeader: Rule = {
         message: `${tool.name} has ${faults.length === 1 ? 'an x-mcp-header annotation' : `${count(faults.length, 'x-mcp-header annotation')}`} the spec doesn't allow (on ${names(where, 4)}), and Streamable HTTP clients must then leave the whole tool out of their menu. The official SDK client does, with only a console warning, so the agent never sees ${tool.name} and nothing tells the server.${http ? ' toolmenu reads the list off the wire, which is why it is in this menu.' : ' Over stdio clients may ignore the annotation, so it shows here; served over HTTP, it would be gone.'}`,
         detail: faults.map((f) => `${f.path}${typeof f.header === 'string' && f.header ? ` (x-mcp-header: "${f.header}")` : ''}: ${f.problem}`),
         fix: `Fix each annotation listed: on a string, integer or boolean parameter reached through "properties" alone, with a header name of letters, digits and - _ . only, different from the tool's other headers ignoring case. Then list the tools over HTTP with an SDK client and check ${tool.name} is there.`,
+      });
+    }
+    return findings;
+  },
+};
+
+/** The parameters a tool's x-mcp-header annotations name, reached through "properties" alone. */
+export function headerParams(tool: MenuTool): { path: string; name: string; header: string; format?: unknown }[] {
+  const out: { path: string; name: string; header: string; format?: unknown }[] = [];
+  const visit = (node: unknown, path: string[]) => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    const schema = node as Record<string, unknown>;
+    if (path.length && typeof schema[KEY] === 'string' && schema[KEY]) out.push({ path: path.join('.'), name: path.at(-1)!, header: schema[KEY] as string, ...(schema.format !== undefined ? { format: schema.format } : {}) });
+    const props = schema.properties;
+    if (props && typeof props === 'object' && !Array.isArray(props)) for (const [key, child] of Object.entries(props)) visit(child, [...path, key]);
+  };
+  visit(tool.inputSchema, []);
+  return out;
+}
+
+/**
+ * 2026-07-28 tools: "Server developers SHOULD NOT mark sensitive parameters (passwords, API
+ * keys, tokens, PII) with x-mcp-header, as header values are visible to network
+ * intermediaries." Read from the parameter's name, so unsure.
+ */
+export const xMcpHeaderSecret: Rule = {
+  id: 'spec/x-mcp-header-secret',
+  severity: 'warn',
+  since: '2026-07-28',
+  summary: 'No parameter that reads as a secret or personal data is mirrored into an HTTP header',
+  run(ctx) {
+    const findings: RuleFinding[] = [];
+    for (const tool of ctx.menu.tools) {
+      const hits = headerParams(tool).flatMap((p) => {
+        const what = secretParam(p.name, p.format);
+        return what ? [{ ...p, what }] : [];
+      });
+      if (!hits.length) continue;
+      const first = hits[0];
+      findings.push({
+        tool: tool.name,
+        confidence: 'unsure',
+        message: `${tool.name}'s ${first.path} reads as ${first.what} and carries x-mcp-header ("${first.header}"), so its value travels in the Mcp-Param-${first.header} HTTP header, where proxies, load balancers and their logs see it.${hits.length > 1 ? ` So do ${names(hits.slice(1).map((h) => h.path), 4)}.` : ''} The spec says servers SHOULD NOT mark sensitive parameters (passwords, API keys, tokens, PII) with x-mcp-header. Read from the name: check it holds what it says.`,
+        ...(hits.length > 1 ? { detail: hits.map((h) => `${h.path} (x-mcp-header: "${h.header}"): ${h.what}`) } : {}),
+        fix: `Remove x-mcp-header from ${names(hits.map((h) => h.path), 4)}: the value then travels only in the request body. If it isn't sensitive, ignore this for ${tool.name}.`,
       });
     }
     return findings;

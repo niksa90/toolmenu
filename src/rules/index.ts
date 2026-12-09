@@ -15,7 +15,7 @@ import { route, sharedWord, vagueId } from './naming.js';
 import { cacheHints, cacheScopePages, deprecated, discover, discoverRefused, duplicateName, errorCode, extensionId, schema, serverInfo, taskRequired, toolName, toolsCapability } from './spec.js';
 import { noDryRun, readOnlyMismatch, unannotated } from './write.js';
 import { gated } from './gated.js';
-import { xMcpHeader } from './headers.js';
+import { xMcpHeader, xMcpHeaderSecret } from './headers.js';
 import { schemaRef } from './refs.js';
 import { clientDifference, findable } from './search.js';
 // scan's rule across servers (search/outranked): run after a scan, on every server's tools.
@@ -53,6 +53,7 @@ export const MENU_RULES: Rule[] = [
   readOnlyMismatch,
   schema,
   xMcpHeader,
+  xMcpHeaderSecret,
   schemaRef,
   toolsCapability,
   discover,

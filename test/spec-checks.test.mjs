@@ -80,3 +80,24 @@ test('spec/error-code (session): a call\'s code, at its step; an undeclared exte
   assert.equal((await callNote('events-undeclared')).filter((f) => f.rule === 'spec/error-code').length, 1);
   assert.deepEqual((await callNote('events-declared')).filter((f) => f.rule === 'spec/error-code'), []);
 });
+
+// --- 3c: x-mcp-header on secrets ------------------------------------------------------
+
+test('secretParam: names that read as secrets or PII, and the ones that only look like it', async () => {
+  const { secretParam } = await import('../dist/words.js');
+  for (const [name, what] of [['password', 'a password'], ['db_passwd', 'a password'], ['client_secret', 'a secret'], ['api_key', 'an API key'], ['apiKey', 'an API key'], ['APIKEY', 'an API key'], ['access_token', 'a token'], ['authorization', 'a credential'], ['credentials', 'a credential'], ['ssn', 'a social security number']]) {
+    assert.equal(secretParam(name), what, name);
+  }
+  for (const name of ['page_token', 'nextToken', 'max_tokens', 'token_count', 'secret_name', 'secretId', 'api_key_id', 'region', 'tokenizer', 'author']) assert.equal(secretParam(name), undefined, name);
+  assert.equal(secretParam('contact', 'email'), 'an email address (format: email)');
+});
+
+test('spec/x-mcp-header-secret: a secret-named parameter with x-mcp-header is a warning, unsure, one per tool; look-alikes stay quiet', async () => {
+  const r = await run(['snapshot', '--json', '--no-write', '--processes', '1', '--env', 'HEADERS=secret', '--', process.execPath, join(FIXTURES, 'header-server.mjs')]);
+  const ours = JSON.parse(r.stdout).findings.filter((f) => f.rule === 'spec/x-mcp-header-secret');
+  assert.deepEqual(ours.map((f) => [f.tool, f.severity, f.confidence]), [['header_api_key', 'warn', 'unsure'], ['header_two_secrets', 'warn', 'unsure']]);
+  assert.equal(ours[0].message, 'header_api_key\'s api_key reads as an API key and carries x-mcp-header ("Api-Key"), so its value travels in the Mcp-Param-Api-Key HTTP header, where proxies, load balancers and their logs see it. The spec says servers SHOULD NOT mark sensitive parameters (passwords, API keys, tokens, PII) with x-mcp-header. Read from the name: check it holds what it says.');
+  assert.equal(ours[0].fix, 'Remove x-mcp-header from api_key: the value then travels only in the request body. If it isn\'t sensitive, ignore this for header_api_key.');
+  assert.match(ours[1].message, /So do contact\./);
+  assert.deepEqual(ours[1].detail, ['accessToken (x-mcp-header: "Access-Token"): a token', 'contact (x-mcp-header: "Contact"): an email address (format: email)']);
+});
