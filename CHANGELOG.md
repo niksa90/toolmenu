@@ -9,12 +9,36 @@
   until now) and reads the stream off the wire: `session/listen-refused` (warn) when the
   listen fails, isn't acknowledged within `--timeout`, or is acknowledged without a
   declared type, so no client gets list_changed (info when it failed on the run's
-  account: a rate limit, the network, a 401 or 403, saying what wasn't checked); `session/listen-stream` (error) when the
-  stream breaks a MUST (a notification before the acknowledgement, a missing or wrong
-  `io.modelcontextprotocol/subscriptionId`, a type not asked for). `session/stale-cache`
-  (warn) when the menu changes after a `tools/list` that gave a positive `ttlMs` and the server doesn't declare `tools.listChanged`; with it declared,
-  `session/unannounced` now says how long that `ttlMs` keeps the old list.
-  [docs/session.md](docs/session.md).
+  account: a rate limit, the network, a 401 or 403, saying what wasn't checked);
+  `session/listen-stream` (error) when the stream breaks a MUST (a notification before
+  the acknowledgement, a missing or wrong `io.modelcontextprotocol/subscriptionId`, a
+  type not asked for). `session/stale-cache` (warn) when the menu changes after a
+  `tools/list` that gave a positive `ttlMs` and the server doesn't declare
+  `tools.listChanged`; with it declared, `session/unannounced` now says how long that
+  `ttlMs` keeps the old list. [docs/session.md](docs/session.md).
+- **Six more 2026-07-28 checks.**
+  - `spec/error-code` (error): `-32002`, `-32042`, or a code in `-32020..-32099` the spec
+    doesn't define, in `snapshot`'s lists and resource reads and in `session`'s calls. A
+    declared extension's own codes (Events' `-32023..-32027`) are allowed.
+  - `spec/cache-scope-pages` (error): the pages of one list carry different `cacheScope`
+    values.
+  - `spec/x-mcp-header-secret` (warn, unsure): a parameter whose name reads as a secret or
+    personal data carries `x-mcp-header`.
+  - `session/header-mismatch` (error): a call over HTTP refused with `-32020`, though the
+    official SDK client built its headers and body from the same arguments. It replaces
+    `session/step-failed` for that call.
+  - `spec/stdin-exit` (warn): a stdio server still running 2 s after its stdin closed.
+  - `spec/capability-inferred` (error): when the menu depends on capabilities, a request
+    declaring none got the menu of an earlier one that declared more.
+
+  [docs/RULES.md](docs/RULES.md).
+
+### Fixes
+
+- **`--lists` reads every page.** The SDK client walks a list's pages itself, and toolmenu
+  kept only the last one: a paginated prompts or resources list showed its last page's
+  items, and a list that never ends cost up to 64 requests per page read. One call per
+  list now, every page it fetched.
 
 ## 0.32.0
 

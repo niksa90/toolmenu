@@ -36,6 +36,11 @@ server, or from the spec itself. If a rule can't point to one, it doesn't ship.
 | `spec/version-error` | error | 2026-07-28: `tools/list` in version `1900-01-01` is answered with something other than `-32022` with `data.supported` naming the negotiated version, or over HTTP not with 400. No answer at all says nothing |
 | `spec/unknown-method` | error | 2026-07-28: an unknown method is answered with something other than `-32601` (over HTTP, with 404). No answer at all says nothing |
 | `spec/discover-silent` | warn | stdio, a 2025 server: `server/discover` is never answered, so a client that tries 2026-07-28 first waits out its probe timeout before every start |
+| `spec/error-code` | error | 2026-07-28: an error code the spec's policy doesn't allow (`-32002`, `-32042`, or one in `-32020..-32099` the spec doesn't define), in the lists and resource reads. A declared extension's own codes are allowed |
+| `spec/cache-scope-pages` | error | 2026-07-28: the pages of one list carry different `cacheScope` values |
+| `spec/x-mcp-header-secret` | warn | 2026-07-28: a parameter whose name reads as a secret or personal data carries `x-mcp-header`, so its value travels in an HTTP header. Unsure |
+| `spec/stdin-exit` | warn | 2026-07-28, stdio: the server didn't exit within 2 s of its stdin closing, and was sent SIGTERM |
+| `spec/capability-inferred` | error | 2026-07-28, when the menu depends on capabilities: a request declaring none got the menu of an earlier request that declared more, on one process or from one client |
 | `spec/deprecated`, `spec/cache-hints` | info | 2026-07-28: the deprecated `logging` capability advertised; `ttlMs: 0`, or `cacheScope: "public"` on a server that took credentials |
 | `lists/variance` | warn | With `--lists`: `prompts/list`, `resources/list` or `resources/templates/list` differs between two calls, or from a second process or connection (2026-07-28: lists no longer vary per connection) |
 | `lists/schema` | error | With `--lists`: a list result that doesn't match the official schema (2026-07-28 requires `ttlMs` and `cacheScope` on each), or a declared list that fails to answer (warn; info for Method not found, or a setup failure such as missing credentials) |
