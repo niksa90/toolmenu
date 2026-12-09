@@ -106,10 +106,11 @@ test('--lists: usage errors and the config key', async () => {
 });
 
 // 0.20, from the review of 0.19.
-test('a list longer than the page cap is read up to it, and the snapshot says the checks cover those pages only', async () => {
+test('a list with a cursor left after the SDK client\'s 64 pages is an error: that client fails it; the checks cover those pages', async () => {
   const [f] = await findings(['--lists', 'resources', '--env', 'PAGED=1', '--processes', '1']);
-  assert.equal(f.severity, 'info');
-  assert.match(f.message, /^resources\/list has more than 50 pages; toolmenu read the first 50 \(50 items\), so the checks and the menu file cover those only\.$/);
+  assert.equal(f.severity, 'error');
+  assert.match(f.message, /^resources\/list still had a cursor to follow after 64 pages \(64 items so far\)\. The official TypeScript SDK client \(2\.4\) walks at most 64 pages by default and then fails the whole list \(ListPaginationExceeded\), so a client built on it gets no resources\./);
+  assert.match(f.fix, /^End the list: leave nextCursor out of the last page, and put more items on each page\./);
 });
 
 test('--format markdown names the other lists too', async () => {

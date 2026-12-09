@@ -87,11 +87,11 @@ export const listSchema: Rule = {
         continue;
       }
       if (r.first.truncated) {
-        // Not a defect: said so that no one reads the checks as covering the whole list.
+        // The official SDK client stops at the same page count, and fails the list there.
         findings.push({
-          severity: 'info',
-          message: `${info.method} has more than ${r.first.pages.length} pages; toolmenu read the first ${r.first.pages.length} (${count(r.first.items.length, 'item')}), so the checks and the menu file cover those only.`,
-          fix: 'Nothing to change for this; a client that loads the whole list up front pays for every page.',
+          severity: 'error',
+          message: `${info.method} still had a cursor to follow after ${r.first.pages.length} pages (${count(r.first.items.length, 'item')} so far). The official TypeScript SDK client (2.4) walks at most ${r.first.pages.length} pages by default and then fails the whole list (ListPaginationExceeded), so a client built on it gets no ${info.key === 'resourceTemplates' ? 'resource templates' : info.key}. toolmenu stopped there too: the checks and the menu file cover those pages only.`,
+          fix: `End the list: leave nextCursor out of the last page${r.first.items.length < r.first.pages.length * 2 ? ', and put more items on each page' : ''}. A cursor that leads back to an earlier page never ends.`,
         });
       }
       const validate = resultValidator(ctx.protocolVersion, RESULT[r.kind]);

@@ -21,6 +21,9 @@
 //     reads that as the end, after one item
 //   pages-echo: resources/list's second page echoes its own cursor, with a new resource
 //   pages-iterator: one cursor for every page, four pages that move on, then the last repeated
+//   pages-cycle: cursors a and b lead to each other, every page new (the SDK client fails it)
+//   pages-empty-cursor: the first page's nextCursor is "", which leads to a second page
+//   pages-error-mid: resources/list in two pages, the second answered with an error
 //   header-invalid: (HTTP) find_notes's x-mcp-header sits on a number parameter, which the SDK
 //     client finds invalid, so it sends no header; the server refuses the call for the missing one
 //   legacy-32020: (HTTP) a 2025 server that answers find_notes with -32020, a code of its own
@@ -49,6 +52,7 @@ const PAGE_SCOPES = {
   'pages-same': { tools: ['private', 'private'] },
   'resources-scope': { resources: ['public', 'private'] },
   'pages-invalid': { resources: ['private', 'private'] },
+  'pages-error-mid': { resources: ['private', 'private'] },
 };
 
 /** One page of `items`: the page at `cursor`, with that page's cacheScope. */
@@ -63,8 +67,9 @@ function page(items, scopes, cursor) {
 /** A header value as the spec has the server read it: =?base64?…?= decoded. */
 const decoded = (v) => (typeof v === 'string' && v.startsWith('=?base64?') && v.endsWith('?=') ? Buffer.from(v.slice(9, -2), 'base64').toString('utf8') : v);
 
-// pages-iterator: the page the iterator is on.
+// pages-iterator: the page the iterator is on; pages-cycle: pages served.
 let iterated = 0;
+let cycled = 0;
 // caps-remember: whether any request on this process declared elicitation.
 let sawElicitation = false;
 const DELETE_NOTE = { name: 'delete_note', description: 'Delete a note, after the user confirms.', inputSchema: obj({ note_id: { type: 'string' } }), annotations: { destructiveHint: true } };
@@ -106,6 +111,16 @@ export function handle(kase, msg, headers = {}) {
     if (kase === 'pages-repeat') return result({ resources: [RESOURCES[0]], ttlMs: 0, cacheScope: 'private', nextCursor: 'again' });
     // The last page echoes its own cursor: its items are new, so they're kept.
     if (kase === 'pages-echo') return result({ resources: [msg.params?.cursor ? RESOURCES[1] : RESOURCES[0]], ttlMs: 0, cacheScope: 'private', nextCursor: 'c1' });
+    // Two cursors that lead to each other, each page new: the SDK client walks to its limit and fails.
+    if (kase === 'pages-cycle') {
+      const at = msg.params?.cursor === 'a' ? 'b' : 'a';
+      cycled++;
+      return result({ resources: [{ uri: `note://cycle${cycled}`, name: `cycle ${cycled}` }], ttlMs: 0, cacheScope: 'private', nextCursor: at });
+    }
+    // "" is a cursor to follow, as the SDK client follows it.
+    if (kase === 'pages-empty-cursor') return result({ resources: [msg.params?.cursor === '' ? RESOURCES[1] : RESOURCES[0]], ttlMs: 0, cacheScope: 'private', ...(msg.params?.cursor === '' ? {} : { nextCursor: '' }) });
+    // The second page fails.
+    if (kase === 'pages-error-mid' && msg.params?.cursor) return error(-32603, 'Backend went away');
     // One cursor for every page, the pages moving on (a stateful iterator), then the last repeated.
     if (kase === 'pages-iterator') {
       iterated = msg.params?.cursor ? Math.min(iterated + 1, 4) : 1;

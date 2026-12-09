@@ -38,7 +38,9 @@
 - **`--lists` reads every page.** The SDK client walks a list's pages itself, and toolmenu
   kept only the last one: a paginated prompts or resources list showed its last page's
   items, and a list that never ends cost up to 64 requests per page read. Each page is now
-  one request, read as it came, and the pages are walked as the SDK client walks them.
+  one request, read as it came, and the pages are walked as the SDK client walks them, up
+  to its limit of 64 (was 50). A cursor still to follow after 64 pages is now an error in
+  `lists/schema` (was info): the SDK client fails that list.
 
 ## 0.32.0
 

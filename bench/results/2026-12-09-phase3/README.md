@@ -14,8 +14,9 @@ Phase 3 of the 0.31 plan (`docs/plans/0.31-2026-12-gaps.md`): `spec/error-code`,
   `node:22-bookworm` containers with the network, then `snapshot --lists prompts,resources`
   and `session --auto` in containers with `--network none`, toolmenu `9071b21` and main
   (`6149d42`, the same installs). The review's fixes after `9071b21` change how `--lists`
-  walks pages and `session/header-mismatch`, which over stdio doesn't run; `9071b21` read the
-  lists through the SDK client's own walk, which the final walk copies.
+  walks pages and `session/header-mismatch`, which over stdio doesn't run. `9071b21` read the
+  lists through the SDK client's own walk; the final walk reads the same pages unless a list
+  ends on an echoed page or one the SDK client rejects, which these data can't show.
 
 ## Files
 

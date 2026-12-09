@@ -206,8 +206,17 @@ test('--lists walks pages as the SDK client does: a page that gives back its cur
   for (const [kase, count] of [['pages-repeat', 1], ['pages-echo', 2], ['pages-iterator', 4]]) {
     const r = await snap(kase, 'lists/schema', ['--lists', 'resources', '--read-resources']);
     assert.equal(r.out.resources, count, kase);
-    assert.ok(!r.out.findings.some((f) => /more than \d+ pages|never ends|cut at the page limit|more pages than it read/.test([f.message, ...(f.detail ?? [])].join(' '))), `${kase}: read whole, nothing said about a cut`);
+    assert.ok(!r.out.findings.some((f) => /still had a cursor to follow|cut at the page limit|more pages than it read/.test([f.message, ...(f.detail ?? [])].join(' '))), `${kase}: read whole, nothing said about a cut`);
   }
+  // "" is a cursor to follow.
+  assert.equal((await snap('pages-empty-cursor', 'lists/schema', ['--lists', 'resources'])).out.resources, 2);
+  // Two cursors leading to each other, every page new: the SDK client's limit, said as its failure.
+  const cycle = await snap('pages-cycle', 'lists/schema', ['--lists', 'resources']);
+  assert.equal(cycle.out.resources, 64);
+  assert.deepEqual(cycle.ours.filter((f) => /still had a cursor/.test(f.message)).map((f) => f.severity), ['error']);
+  // An error on a later page fails the list, as it does in the SDK client.
+  const mid = await snap('pages-error-mid', 'lists/schema', ['--lists', 'resources']);
+  assert.ok(mid.ours.some((f) => f.severity === 'warn' && /resources\/list failed: Backend went away/.test(f.message)));
 });
 
 test('session/header-mismatch: an annotation the SDK client finds invalid is named as the cause; a 2025 server\'s -32020 is its own code', async () => {
