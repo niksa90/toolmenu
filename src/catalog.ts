@@ -338,8 +338,9 @@ async function callPatiently(conn: Connection, name: string, args: Record<string
 
 // ── What the read says ─────────────────────────────────────────────────────────
 
-// How a router's failure reads, by what its words suggest: [one router, several].
-type RouterFailure = FailureClass | 'unreadable';
+// How a router's failure reads, by what its words suggest: [one router, several]. Read from
+// the words alone (the code isn't kept), so never session's code-based header-mismatch.
+type RouterFailure = Exclude<FailureClass, 'header-mismatch'> | 'unreadable';
 const FAILED_AS: Record<RouterFailure, { what: [string, string]; fix: string }> = {
   auth: {
     what: ['wanted credentials before it would list its commands', 'wanted credentials before they would list their commands'],
@@ -369,10 +370,6 @@ const FAILED_AS: Record<RouterFailure, { what: [string, string]; fix: string }> 
     what: ["rejected the listing call's arguments", "rejected the listing call's arguments"],
     fix: "Read the router's own words above; if it lists its commands another way, name the right tool in catalog.tool or catalog.routers.",
   },
-  'header-mismatch': {
-    what: ['refused the listing call with -32020 HeaderMismatch', 'refused the listing call with -32020 HeaderMismatch'],
-    fix: "Check the server's header comparison against the spec (decode =?base64?…?= values, compare integers as numbers), then rerun.",
-  },
   unreadable: {
     what: ['answered, but not with a command list toolmenu could read', 'answered, but not with a command list toolmenu could read'],
     fix: 'If the router lists its commands in another format, open an issue at https://github.com/niksa90/toolmenu/issues with its answer; toolmenu reads JSON objects with a name or command and an inputSchema.',
@@ -391,6 +388,7 @@ const UNREADABLE = 'answered without a command list';
 function failureClass(error: string): RouterFailure {
   if (error.startsWith(UNREADABLE)) return 'unreadable';
   const c = classifyFailure(error);
+  if (c === 'header-mismatch') return 'other';
   return c === 'other' && CREDENTIALS.test(error) ? 'auth' : c;
 }
 
