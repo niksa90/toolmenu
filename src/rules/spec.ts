@@ -5,6 +5,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormatsImport from 'ajv-formats';
 import { kept, names, type Rule, type RuleFinding } from './rule.js';
 import { HIDDEN_SOURCE } from '../sanitize.js';
+import { codeFinding, type SeenCode } from '../error-codes.js';
 
 // ajv-formats ships CommonJS; under NodeNext its default import is the module object.
 const addFormats = ((addFormatsImport as unknown as { default?: unknown }).default ?? addFormatsImport) as (ajv: Ajv | Ajv2020) => void;
@@ -312,6 +313,36 @@ export const cacheHints: Rule = {
     return findings;
   },
 };
+
+/** The extensions a server declares, by id (capabilities.extensions). */
+export function declaredExtensions(capabilities: Record<string, unknown>): string[] {
+  const e = capabilities.extensions;
+  return e && typeof e === 'object' && !Array.isArray(e) ? Object.keys(e) : [];
+}
+
+/**
+ * 2026-07-28's error-code policy (src/error-codes.ts), on the codes snapshot saw: the lists
+ * and resource reads. The version and method probes' codes are said by spec/version-error
+ * and spec/unknown-method, which fire on any code but the right one.
+ */
+export const errorCode: Rule = {
+  id: 'spec/error-code',
+  severity: 'error',
+  since: '2026-07-28',
+  summary: 'Error codes are ones 2026-07-28 allows: not -32002 or -32042, nothing undefined in -32020..-32099',
+  run(ctx) {
+    const seen: SeenCode[] = [];
+    for (const r of ctx.lists?.read ?? []) {
+      for (const read of [r.first, r.second, r.probe]) if (typeof read?.code === 'number') seen.push({ code: read.code, where: LIST_METHOD_ALL[r.kind] });
+    }
+    for (const r of ctx.resourceReads?.reads ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
+    for (const r of ctx.appResources ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
+    const f = codeFinding(seen, ctx.era, declaredExtensions(ctx.capabilities));
+    return f ? [{ message: f.message, ...(f.detail ? { detail: f.detail } : {}), fix: f.fix }] : [];
+  },
+};
+
+const LIST_METHOD_ALL: Record<string, string> = { prompts: 'prompts/list', resources: 'resources/list', resourceTemplates: 'resources/templates/list' };
 
 /**
  * 2026-07-28 caching: servers MUST apply the same cacheScope to all pages of a list. A page

@@ -15,6 +15,8 @@ import { autoNextStep, neededValues, writeSign, type AutoSummary } from './auto.
 import { LOOKUP_VERBS, singular, VERBS, verbOf, words, WRITE_VERBS } from './words.js';
 import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
+import { codeFinding, type SeenCode } from './error-codes.js';
+import { declaredExtensions } from './rules/spec.js';
 import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
 export type Step =
@@ -231,6 +233,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
   // Successful results that break the tool's own outputSchema (session/output-schema).
   const outputs: { step: number; tool: string; problem: string; formatOnly: boolean }[] = [];
   // --auto's calls with a made-up handle that got a protocol error back (session/handle-error).
+  // Every JSON-RPC error code a call got, for 2026-07-28's error-code policy (spec/error-code).
+  const codes: SeenCode[] = [];
   const handleErrors: { step: number; tool: string; probe: import('./rules/handles.js').HandleProbe; value: unknown; message: string; code: number }[] = [];
   // The main process runs with a pinned hash seed, and so does every scope probe:
   // a probe with a different seed would count ordering variance as a change.
@@ -576,6 +580,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
             break;
           }
           const code = (error as { code?: unknown }).code;
+          // The server's JSON-RPC error code (the SDK's own errors carry string codes): spec/error-code.
+          if (typeof code === 'number') codes.push({ code, where: `tools/call ${step.tool}`, step: index, tool: step.tool });
           // 2026-07-28's MissingRequiredClientCapabilityError says what it needed.
           if (code === -32021) {
             const needed = Object.keys(((error as { data?: { requiredCapabilities?: object } }).data?.requiredCapabilities ?? {}) as object);
@@ -750,6 +756,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       const refused = refusedFinding(listened, filter, breaches, timeoutMs);
       if (refused) raw.push(refused);
     }
+    const badCodes = codeFinding(codes, era, declaredExtensions(conn.capabilities));
+    if (badCodes) raw.push({ rule: 'spec/error-code', severity: 'error', step: badCodes.step ?? 0, message: badCodes.message, ...(badCodes.detail ? { detail: badCodes.detail } : {}), fix: badCodes.fix });
     raw.push(...failureFindings(sameError([...failures.values()]), options.auto));
     raw.push(...inputFindings(inputs, answer));
     raw.push(...handleErrorFindings(handleErrors));

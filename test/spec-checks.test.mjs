@@ -36,3 +36,47 @@ test('spec/cache-scope-pages: resources/list pages too; the same value on every 
   assert.deepEqual((await snap('pages-same', 'spec/cache-scope-pages')).ours, []);
   assert.deepEqual((await snap('clean', 'spec/cache-scope-pages', ['--lists', 'resources'])).ours, []);
 });
+
+// --- 3a: the error-code policy --------------------------------------------------------
+
+test('checkCode: retired codes, the spec\'s own range, a declared extension\'s codes, and 2025', async () => {
+  const { checkCode } = await import('../dist/error-codes.js');
+  assert.match(checkCode(-32002, 'modern').instead, /^-32602/);
+  assert.ok(checkCode(-32042, 'modern'));
+  assert.equal(checkCode(-32002, 'legacy'), undefined, '2025 still has -32002');
+  for (const ok of [-32020, -32021, -32022, -32600, -32601, -32602, -32603, -32700, -32000, -32019, -32100, -1, 404]) assert.equal(checkCode(ok, 'modern'), undefined, String(ok));
+  assert.match(checkCode(-32099, 'modern').why, /reserves for its own codes/);
+  assert.match(checkCode(-32023, 'modern').why, /^is io\.modelcontextprotocol\/events's NotFound, but the server doesn't declare that extension/);
+  assert.equal(checkCode(-32027, 'modern', ['io.modelcontextprotocol/events']), undefined);
+  assert.equal(checkCode('-32002', 'modern'), undefined, 'not a number: not the server\'s JSON-RPC code');
+});
+
+test('spec/error-code (snapshot): codes from the lists and resource reads, each said once with where', async () => {
+  const { ours } = await snap('codes', 'spec/error-code', ['--lists', 'prompts,resources', '--read-resources']);
+  assert.equal(ours.length, 1);
+  assert.equal(ours[0].severity, 'error');
+  assert.equal(ours[0].message, "The server answered with 2 error codes 2026-07-28 doesn't allow: -32050 (prompts/list) is in -32020 to -32099, which the spec reserves for its own codes, and the spec defines no such code. And 1 more, in the detail.");
+  assert.deepEqual(ours[0].detail.map((l) => l.split(' ')[0]), ['-32050', '-32002']);
+  assert.match(ours[0].detail[1], /send -32602 \(Invalid params\), which replaced it$/);
+  assert.match(ours[0].fix, /^Send a code the spec defines for the case \(https:\/\/modelcontextprotocol\.io\/specification\/2026-07-28\/basic\/index\)/);
+  assert.deepEqual((await snap('clean', 'spec/error-code', ['--lists', 'prompts,resources', '--read-resources'])).ours, []);
+});
+
+/** session --json with one get_note call on modern-server.mjs with CASE=kase. */
+async function callNote(kase) {
+  const { tempDir } = await import('./helpers.mjs');
+  const { writeFileSync } = await import('node:fs');
+  const dir = tempDir();
+  const scenario = join(dir, 'get.yml');
+  writeFileSync(scenario, 'steps:\n  - call: get_note\n    args: { note_id: "n1" }\n');
+  const r = await run(['session', '--json', '--processes', '1', '--timeout', '5000', '--scenario', scenario, '--env', `CASE=${kase}`, '--', process.execPath, MODERN], { cwd: dir });
+  return JSON.parse(r.stdout).findings;
+}
+
+test('spec/error-code (session): a call\'s code, at its step; an undeclared extension\'s code too, a declared one\'s not', async () => {
+  const codes = (await callNote('codes')).filter((f) => f.rule === 'spec/error-code');
+  assert.deepEqual(codes.map((f) => [f.severity, f.step]), [['error', 1]]);
+  assert.match(codes[0].message, /^The server answered with an error code 2026-07-28 doesn't allow: -32042 \(tools\/call get_note\) is URL elicitation required \(2025-11-25 only\), which 2026-07-28 implementations MUST NOT send: send an input_required result/);
+  assert.equal((await callNote('events-undeclared')).filter((f) => f.rule === 'spec/error-code').length, 1);
+  assert.deepEqual((await callNote('events-declared')).filter((f) => f.rule === 'spec/error-code'), []);
+});

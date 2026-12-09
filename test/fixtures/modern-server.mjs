@@ -4,6 +4,10 @@
 //   pages-scope: tools/list in two pages, "private" then "public" (spec/cache-scope-pages)
 //   pages-same: tools/list in two pages, both "private" (quiet)
 //   resources-scope: resources/list in two pages, "public" then "private"
+//   codes: prompts/list answers -32050 (undefined in the spec's range), resources/read of
+//     note://1 answers -32002, a get_note call answers -32042 (spec/error-code)
+//   events-declared: declares io.modelcontextprotocol/events; a get_note call answers its -32023 (quiet)
+//   events-undeclared: the same -32023 without declaring Events
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -44,7 +48,13 @@ export function handle(kase, msg) {
   if (msg.params?._meta?.['io.modelcontextprotocol/protocolVersion'] !== MODERN) return error(-32022, 'Unsupported protocol version', { supported: [MODERN] });
   const scopes = PAGE_SCOPES[kase] ?? {};
   if (method === 'server/discover') {
-    return result({ supportedVersions: [MODERN], capabilities: { tools: {}, resources: {} }, ttlMs: 0, cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: `modern-${kase}`, version: '1.0.0' } } });
+    const capabilities = {
+      tools: {},
+      resources: {},
+      ...(kase === 'codes' ? { prompts: {} } : {}),
+      ...(kase === 'events-declared' ? { extensions: { 'io.modelcontextprotocol/events': {} } } : {}),
+    };
+    return result({ supportedVersions: [MODERN], capabilities, ttlMs: 0, cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: `modern-${kase}`, version: '1.0.0' } } });
   }
   if (method === 'tools/list') {
     const p = page(TOOLS, scopes.tools, msg.params?.cursor);
@@ -54,7 +64,17 @@ export function handle(kase, msg) {
     const p = page(RESOURCES, scopes.resources, msg.params?.cursor);
     return result({ resources: p.items, ttlMs: 0, ...p.extra });
   }
+  if (method === 'prompts/list') return kase === 'codes' ? error(-32050, 'Prompts are offline') : result({ prompts: [], ttlMs: 0, cacheScope: 'private' });
+  if (method === 'resources/read') {
+    const uri = msg.params?.uri;
+    if (kase === 'codes' && uri === 'note://1') return error(-32002, `Resource not found: ${uri}`);
+    return result({ contents: [{ uri, mimeType: 'text/plain', text: 'a note' }], ttlMs: 0, cacheScope: 'private' });
+  }
   if (method === 'resources/templates/list') return result({ resourceTemplates: [], ttlMs: 0, cacheScope: 'private' });
+  if (method === 'tools/call' && msg.params?.name === 'get_note') {
+    if (kase === 'codes') return error(-32042, 'URL elicitation required');
+    if (kase.startsWith('events-')) return error(-32023, 'No such note');
+  }
   if (method === 'tools/call') return result({ content: [{ type: 'text', text: '[]' }] });
   return error(-32601, 'Method not found');
 }
