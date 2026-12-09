@@ -22,8 +22,9 @@ Phase 3 of the 0.31 plan (`docs/plans/0.31-2026-12-gaps.md`): `spec/error-code`,
 - `hosted.tsv`, `stdio.tsv`: one row per server: the negotiated protocol, the prompts and
   resources listed, and each rule's count. `no menu`: snapshot didn't list tools this time
   (a login now, a server gone; over stdio, a server that needs the network to start).
-  `spec/stdin-exit` is `n/a` over HTTP. `stdio.tsv` adds the session's `session/header-mismatch` and `spec/error-code` counts, and
-  whether this build and main gave the same kinds of finding.
+  `spec/stdin-exit` is `n/a` over HTTP. `stdio.tsv` adds the session's
+  `session/header-mismatch` and `spec/error-code` counts, and whether this build and main
+  gave the same kinds of finding.
 
 ## Counts
 
