@@ -101,3 +101,43 @@ test('spec/x-mcp-header-secret: a secret-named parameter with x-mcp-header is a 
   assert.match(ours[1].message, /So do contact\./);
   assert.deepEqual(ours[1].detail, ['accessToken (x-mcp-header: "Access-Token"): a token', 'contact (x-mcp-header: "Contact"): an email address (format: email)']);
 });
+
+// --- 3d: -32020 on a call from the official SDK client --------------------------------
+
+async function headerRun(kase, steps) {
+  const { tempDir } = await import('./helpers.mjs');
+  const { writeFileSync } = await import('node:fs');
+  const { start } = await import('./fixtures/modern-server.mjs');
+  const dir = tempDir();
+  const scenario = join(dir, 'find.yml');
+  writeFileSync(scenario, `steps:\n${steps.map((t) => `  - call: find_notes\n    args: { title: ${JSON.stringify(t)} }\n`).join('')}`);
+  const s = await start({ kase });
+  try {
+    const r = await run(['session', '--json', '--processes', '1', '--timeout', '5000', '--scenario', scenario, s.url], { cwd: dir });
+    return JSON.parse(r.stdout);
+  } finally {
+    await s.close();
+  }
+}
+
+test('session/header-mismatch: -32020 to a call the SDK client built is the server\'s check, said once per tool with each step, not step-failed', async () => {
+  const out = await headerRun('header-base64', ['Café notes', 'plain', 'Crème']);
+  const ours = out.findings.filter((f) => f.rule === 'session/header-mismatch');
+  assert.deepEqual(ours.map((f) => [f.severity, f.tool, f.step, f.steps]), [['error', 'find_notes', 1, [1, 3]]]);
+  assert.equal(ours[0].message, 'find_notes was refused with -32020 HeaderMismatch (“Header mismatch: Mcp-Param-Title”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server\'s header check is wrong, and every client built on that SDK fails this call. It sent Mcp-Param-Title for title, a string with characters outside printable ASCII, Base64-wrapped (=?base64?…?=): the server must decode it before comparing.');
+  assert.match(ours[0].fix, /^Check the server's header comparison against the spec: decode =\?base64\?…\?= values before comparing/);
+  assert.ok(!out.findings.some((f) => f.rule === 'session/step-failed'), 'not also step-failed');
+  assert.ok(!out.findings.some((f) => f.rule === 'spec/error-code'), '-32020 is a code the spec defines');
+  assert.equal(out.steps[1].outcome, 'answered');
+  assert.deepEqual((await headerRun('header-ok', ['Café notes'])).findings.filter((f) => /header-mismatch|step-failed/.test(f.rule)), []);
+});
+
+test('headerShapes: how the SDK client sends each value', async () => {
+  const { headerShapes } = await import('../dist/rules/headers.js');
+  const tool = { name: 't', inputSchema: { type: 'object', properties: { a: { type: 'string', 'x-mcp-header': 'A' }, n: { type: 'integer', 'x-mcp-header': 'N' }, b: { type: 'boolean', 'x-mcp-header': 'B' }, q: { type: 'string' } } } };
+  const shapes = (args) => headerShapes(tool, args).map((h) => h.shape.split(',')[0]);
+  assert.deepEqual(shapes({ a: 'x', n: 42, b: true }), ['a plain string', 'an integer', 'a boolean']);
+  assert.deepEqual(shapes({ a: ' x' }), ['a string with leading or trailing whitespace', 'not sent: the value is absent or null', 'not sent: the value is absent or null']);
+  assert.deepEqual(shapes({ a: '' })[0], 'an empty string');
+  assert.deepEqual(shapes({ a: '=?base64?eA==?=' })[0], 'a string that looks like the Base64 wrapper');
+});

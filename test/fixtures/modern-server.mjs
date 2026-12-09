@@ -8,7 +8,13 @@
 //     note://1 answers -32002, a get_note call answers -32042 (spec/error-code)
 //   events-declared: declares io.modelcontextprotocol/events; a get_note call answers its -32023 (quiet)
 //   events-undeclared: the same -32023 without declaring Events
+//   header-base64: (HTTP) find_notes's title carries x-mcp-header: Title; the server refuses a
+//     call without the header, as it must, but compares it undecoded, so a Base64-wrapped
+//     value gets -32020 (session/header-mismatch)
+//   header-ok: (HTTP) the same tool, decoded as the spec says (quiet)
+// start({ kase }) serves it over Streamable HTTP, one JSON answer per POST.
 import { createInterface } from 'node:readline';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 const MODERN = '2026-07-28';
@@ -18,6 +24,7 @@ const TOOLS = [
   { name: 'list_notes', description: 'List notes. Returns note_id for each.', inputSchema: obj(), annotations: ro },
   { name: 'get_note', description: 'Get one note by note_id.', inputSchema: obj({ note_id: { type: 'string' } }), annotations: ro },
 ];
+const FIND_NOTES = { name: 'find_notes', description: 'Find notes by title.', inputSchema: obj({ title: { type: 'string', 'x-mcp-header': 'Title' } }), annotations: ro };
 const RESOURCES = [
   { uri: 'note://1', name: 'first note', mimeType: 'text/plain' },
   { uri: 'note://2', name: 'second note', mimeType: 'text/plain' },
@@ -39,7 +46,10 @@ function page(items, scopes, cursor) {
   return { items: items.slice(at * size, (at + 1) * size), extra: { cacheScope: scopes[at], ...next } };
 }
 
-export function handle(kase, msg) {
+/** A header value as the spec has the server read it: =?base64?…?= decoded. */
+const decoded = (v) => (typeof v === 'string' && v.startsWith('=?base64?') && v.endsWith('?=') ? Buffer.from(v.slice(9, -2), 'base64').toString('utf8') : v);
+
+export function handle(kase, msg, headers = {}) {
   const { id, method } = msg;
   if (id === undefined) return undefined;
   const result = (r) => ({ jsonrpc: '2.0', id, result: { resultType: 'complete', ...r } });
@@ -57,7 +67,7 @@ export function handle(kase, msg) {
     return result({ supportedVersions: [MODERN], capabilities, ttlMs: 0, cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: `modern-${kase}`, version: '1.0.0' } } });
   }
   if (method === 'tools/list') {
-    const p = page(TOOLS, scopes.tools, msg.params?.cursor);
+    const p = page(kase.startsWith('header-') ? [...TOOLS, FIND_NOTES] : TOOLS, scopes.tools, msg.params?.cursor);
     return result({ tools: p.items, ttlMs: 0, ...p.extra });
   }
   if (method === 'resources/list') {
@@ -71,12 +81,40 @@ export function handle(kase, msg) {
     return result({ contents: [{ uri, mimeType: 'text/plain', text: 'a note' }], ttlMs: 0, cacheScope: 'private' });
   }
   if (method === 'resources/templates/list') return result({ resourceTemplates: [], ttlMs: 0, cacheScope: 'private' });
+  if (method === 'tools/call' && msg.params?.name === 'find_notes') {
+    const sent = headers['mcp-param-title'];
+    const title = msg.params?.arguments?.title;
+    // The spec: a value in the body with no header is refused too (the SDK client then lists
+    // the tools again and retries with the header).
+    if (title != null && (sent === undefined || (kase === 'header-ok' ? decoded(sent) : sent) !== title)) return { ...error(-32020, 'Header mismatch: Mcp-Param-Title'), status: 400 };
+    return result({ content: [{ type: 'text', text: '[]' }] });
+  }
   if (method === 'tools/call' && msg.params?.name === 'get_note') {
     if (kase === 'codes') return error(-32042, 'URL elicitation required');
     if (kase.startsWith('events-')) return error(-32023, 'No such note');
   }
   if (method === 'tools/call') return result({ content: [{ type: 'text', text: '[]' }] });
   return error(-32601, 'Method not found');
+}
+
+export async function start({ kase = 'clean' } = {}) {
+  const server = createServer(async (req, res) => {
+    if (req.method !== 'POST') return void res.writeHead(405).end();
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    let msg;
+    try {
+      msg = JSON.parse(Buffer.concat(chunks).toString());
+    } catch {
+      return void res.writeHead(400).end();
+    }
+    const answer = handle(kase, msg, req.headers);
+    if (!answer) return void res.writeHead(202).end();
+    const { status = answer.error ? 400 : 200, ...body } = answer;
+    res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${server.address().port}/mcp`, close: () => new Promise((r) => server.close(r)) };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

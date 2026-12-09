@@ -369,6 +369,10 @@ const FAILED_AS: Record<RouterFailure, { what: [string, string]; fix: string }> 
     what: ["rejected the listing call's arguments", "rejected the listing call's arguments"],
     fix: "Read the router's own words above; if it lists its commands another way, name the right tool in catalog.tool or catalog.routers.",
   },
+  'header-mismatch': {
+    what: ['refused the listing call with -32020 HeaderMismatch', 'refused the listing call with -32020 HeaderMismatch'],
+    fix: "The server's header check refused a call the official SDK client built, so its headers and body agree: fix the check (decode =?base64?…?= values, compare integers as numbers), then rerun.",
+  },
   unreadable: {
     what: ['answered, but not with a command list toolmenu could read', 'answered, but not with a command list toolmenu could read'],
     fix: 'If the router lists its commands in another format, open an issue at https://github.com/niksa90/toolmenu/issues with its answer; toolmenu reads JSON objects with a name or command and an inputSchema.',

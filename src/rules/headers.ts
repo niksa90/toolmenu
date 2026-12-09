@@ -157,3 +157,36 @@ export const xMcpHeaderSecret: Rule = {
     return findings;
   },
 };
+
+/** How the official SDK client (2.4) sends a string header value: as it is, or Base64-wrapped, and why. */
+function stringShape(v: string): string {
+  if (v.length === 0) return 'an empty string, Base64-wrapped (=?base64?…?=)';
+  if (v.startsWith('=?base64?') && v.endsWith('?=')) return 'a string that looks like the Base64 wrapper, so Base64-wrapped again (=?base64?…?=)';
+  if (v !== v.trim()) return 'a string with leading or trailing whitespace, Base64-wrapped (=?base64?…?=)';
+  for (const ch of v) {
+    const c = ch.codePointAt(0)!;
+    if (c !== 9 && (c < 32 || c > 126)) return 'a string with characters outside printable ASCII, Base64-wrapped (=?base64?…?=): the server must decode it before comparing';
+  }
+  return 'a plain string, as it is';
+}
+
+/** For a call's arguments: each x-mcp-header parameter, and how the official SDK client sends its value. */
+export function headerShapes(tool: MenuTool, args: Record<string, unknown>): { path: string; header: string; shape: string }[] {
+  return headerParams(tool).map((p) => {
+    let v: unknown = args;
+    for (const key of p.path.split('.')) v = v && typeof v === 'object' ? (v as Record<string, unknown>)[key] : undefined;
+    const shape =
+      v === undefined || v === null
+        ? 'not sent: the value is absent or null, so the server must not expect the header'
+        : typeof v === 'boolean'
+          ? `a boolean, sent as "${v}"`
+          : typeof v === 'number'
+            ? Number.isInteger(v)
+              ? `an integer, sent as "${v}": the server should compare it as a number`
+              : `a number, sent as "${v}"`
+            : typeof v === 'string'
+              ? stringShape(v)
+              : 'not a primitive, so not sent';
+    return { path: p.path, header: p.header, shape };
+  });
+}
