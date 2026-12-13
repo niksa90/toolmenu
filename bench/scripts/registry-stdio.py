@@ -25,6 +25,33 @@ def dummy(name):
     return 'toolmenu'
 
 
+SAFE = re.compile(r'^[A-Za-z0-9._:/=@+,-]+$')
+
+
+def fixed_arguments(p):
+    """The package's arguments as the registry gives them: a positional with a value becomes
+    that value (snyk's `mcp`), a named one `name value` (`-t stdio`). Many CLIs serve MCP
+    only behind such a subcommand, and started bare they print their help. None (skip the
+    package) when a required argument has no value the bench could give, or a value isn't
+    a plain word (batch-full.sh passes them unquoted). Runtime arguments go to npx itself:
+    only a required one without a value stops the package, as before."""
+    if any(a.get('isRequired') and a.get('value', a.get('default')) is None for a in p.get('runtimeArguments') or []):
+        return None
+    out = []
+    for a in p.get('packageArguments') or []:
+        v = a.get('value', a.get('default'))
+        if v is None:
+            if a.get('isRequired'):
+                return None
+            continue
+        words = [a.get('name', '')] if a.get('type') == 'named' else []
+        words.append(str(v))
+        if not all(SAFE.match(w) for w in words):
+            return None
+        out += words
+    return out
+
+
 seen, rows, cursor = set(), [], None
 while True:
     q = {'limit': '100', 'version': 'latest'}
@@ -35,7 +62,8 @@ while True:
         s = item['server']
         for p in s.get('packages') or []:
             if p.get('registryType') != 'npm' or (p.get('transport') or {}).get('type') != 'stdio': continue
-            if any(a.get('isRequired') for a in (p.get('packageArguments') or []) + (p.get('runtimeArguments') or [])): continue
+            args = fixed_arguments(p)
+            if args is None: continue
             name, ver = p.get('identifier'), p.get('version')
             if not name or not ver or name in seen or name in excluded: continue
             seen.add(name)
@@ -43,7 +71,7 @@ while True:
             env = ' '.join(f"{e['name']}={dummy(e['name'])}" for e in p.get('environmentVariables') or [] if e.get('isRequired') and e.get('name') and re.match(r'^[A-Za-z_][A-Za-z0-9_]*$', e['name']))
             # Column 6: the registry's own server name, so a publisher without a repository
             # or an npm scope can still be told apart (stdio-delta.py's per-publisher cap).
-            rows.append((re.sub(r'[^A-Za-z0-9._-]', '_', name), f'{name}@{ver}', repo, env, '', s.get('name', '')))
+            rows.append((re.sub(r'[^A-Za-z0-9._-]', '_', name), f'{name}@{ver}', repo, env, ' '.join(args), s.get('name', '')))
     cursor = d.get('metadata', {}).get('nextCursor')
     if not cursor: break
 print(len(rows), file=sys.stderr)

@@ -38,6 +38,9 @@ test('stepMenu: by position, so a second tool of the same name marks only itself
 
 test('esc: markup in tool names and messages is text', () => {
   assert.equal(esc(`<img src=x onerror="a('b')">&`), '&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt;&amp;');
+  // A newline or CR as a reference; other hidden characters as escapes (HTML reads &#x80; to &#x9f; as Windows-1252); ##[ broken.
+  const c = String.fromCharCode;
+  assert.equal(esc(`a\nb\rc\td${c(0x1b)}e${c(0x85)}f${c(0x202e)}g ##[error]h`), 'a&#xa;b&#xd;c\td\\u001be\\u0085f\\u202eg &#35;#[error]h');
   const html = snapshotHtml(menuOf([tool('<b>bold</b>')]), [{ rule: 'naming/x', severity: 'warn', message: 'see `<i>`', tool: '<b>bold</b>' }]);
   assert.doesNotMatch(html, /<b>bold<\/b>|<i>/);
   assert.match(html, /&lt;b&gt;bold&lt;\/b&gt;/);

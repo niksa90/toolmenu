@@ -68,10 +68,11 @@ and toolmenu says so.
 ## The reference server
 
 `@modelcontextprotocol/server-everything` is the reference implementation of the protocol.
-Pinned: **2.1.0** (2026-10-28, protocol 2026-07-28).
+Pinned: **2.4.1** (2026-12-05, protocols 2026-07-28 and 2025-11-25). Run it in a
+container, as the rest of the bench: installed with the network, run without it.
 
 ```sh
-npm install --prefix /tmp/everything @modelcontextprotocol/server-everything@2.1.0
+npm install --prefix /tmp/everything @modelcontextprotocol/server-everything@2.4.1
 E=/tmp/everything/node_modules/.bin/mcp-server-everything
 node dist/cli.js snapshot --no-write --lists prompts,resources -- $E
 node dist/cli.js snapshot --no-write --lists prompts,resources --read-resources -- $E
@@ -79,16 +80,23 @@ node dist/cli.js session --auto -- $E
 # Its elicitation and sampling demos are marked readOnlyHint: false, so --auto
 # never calls them; this scenario does, with allow_writes.
 node dist/cli.js session --scenario bench/everything.scenario.yml -- $E
+# The 2025 handshake, which it still answers.
+node dist/cli.js snapshot --no-write --protocol legacy -- $E
 ```
 
-What toolmenu reported on 2.1.0, each checked by hand:
+What toolmenu reported on 2.4.1, each checked by hand (in a container with
+`--network none`):
 
 | Run | Result |
 |---|---|
-| `snapshot --lists` | 22 tools, 4 prompts, 7 resources, 3 resource templates. `spec/deprecated` for the logging capability (deprecated by SEP-2577). `get-header-params`' `x-mcp-header` is valid: no finding. Lists stable and matching the schema. Info only: shared words, an `elicitationId` no tool returns, "Deprecated" notes past character 280 |
-| `snapshot --lists --read-resources` | All 7 resources read (one request each), sealed: no `lists/resource-*` finding. The rest as above |
-| `session --auto` | 12 calls, all answered except `get-roots-list`, which returns `-32021` for the roots capability the request doesn't declare: counted as a client gap (`session/untested`), not the server's |
+| `snapshot --lists` | 23 tools, 4 prompts, 8 resources, 5 resource templates; declares the Tasks and Events extensions. `spec/deprecated` for the logging capability (deprecated by SEP-2577). `get-header-params`' `x-mcp-header` is valid: no finding. Lists stable and matching the schema. Info only: shared words, an `elicitationId` no tool returns |
+| `snapshot --lists --read-resources` | All 8 resources read (one request each): no `lists/resource-*` finding. The rest as above |
+| `session --auto` | 12 calls, all answered except `get-roots-list`, which returns `-32021` for the roots capability the request doesn't declare: counted as a client gap (`session/untested`), not the server's. `trigger-event` (new in 2.4) is marked as a write, so it isn't called |
 | `session --scenario` | Form, multi-step and URL elicitation each declined once, then answered (the multi-step one with a tool error saying the user declined: the right answer, no finding). Sampling, roots and the async demo's `extensions` capability each `-32021` |
+| `snapshot --protocol legacy` | 19 tools. The 17 both versions list are defined the same. Only on 2026-07-28: `get-roots-list`, `trigger-sampling-request`, `trigger-sampling-request-async`, `trigger-elicitation-request-async`, `simulate-research-query`, `trigger-event` (roots and sampling through `input_required`, Tasks, Events). Only on 2025: `toggle-simulated-logging`, `toggle-subscriber-updates` (logging and resource subscriptions, which 2026-07-28 replaced). Info only: `spec/discover`, `menu/capability-dependent` (the three elicitation demos are listed only to a client that declares elicitation), and the shared words and `elicitationId` as above |
+
+2.1.0 gave the same findings on the same runs (22 tools; no `trigger-event`), and
+answers the 2025 handshake too.
 
 No finding on the reference server is a false one. A change that makes one appear there
 is wrong until shown otherwise.
@@ -118,10 +126,13 @@ is wrong until shown otherwise.
     for a key, a token, a paid plan or an x402 payment, which the bench never has.
     Timeouts and schema errors stay the server's: they fail in a client too. Hosted
     servers get 10 calls at most, so a transient failure isn't retried.
-  - When the metadata names another URL on the same host than the one the registry
-    lists, discovery runs there too (`auth-resource.json`); if it passes, the
-    `auth/resource-metadata` error is kept as kind `registry`: the registry entry is
-    wrong, not the server.
+  - When the metadata names a URL below the one the registry lists (listed
+    `https://host`, metadata `https://host/mcp`), discovery runs there too
+    (`auth-resource.json`); if it passes, the `auth/resource-metadata` finding is kept as
+    kind `registry`: the registry entry is wrong, not the server. Metadata naming a parent
+    (`https://host/` for `https://host/mcp`) or a sibling stays the server's: an auth
+    layer answers 401 on every path, so passing there proves nothing about the listing.
+    `scripts/refile-registry.py` applies the rule to an earlier week's findings.
 - **Vendor and Docker catalog servers** that need a service (a setting names a URL, host
   or database) get `http://localhost:9`, where nothing answers, in a container with no
   network. `build-vendors.py` keeps their failures to connect, and a hang after them, as
@@ -129,7 +140,12 @@ is wrong until shown otherwise.
 - **stdio servers with a new release, and new ones** (at most 1,000), in containers, with
   the sealed pass that calls every tool (`SEALED=1`) and `snapshot --read-resources`.
   `results/weekly/stdio-versions.tsv` records which version of each package was last
-  checked.
+  checked, and the arguments it was started with: a package is tried again when either
+  changes.
+  - Each package starts with the arguments the registry gives it (`registry-stdio.py`):
+    many CLIs serve MCP only behind a subcommand (`snyk mcp -t stdio`, `gk mcp`) and print
+    their help when started bare. A package with a required argument the bench has no
+    value for is left out, as is one whose value isn't a plain word.
   - The candidates are ranked by last week's npm downloads (`scripts/npm-downloads.py`,
     cached in `results/weekly/npm-downloads.tsv` and refreshed after 28 days), and at
     most 2 come from one publisher (`PER_PUBLISHER`): the GitHub owner of the
@@ -144,7 +160,9 @@ is wrong until shown otherwise.
   - The vendors' own npm servers (`corpus/vendors-npm.tsv`, matched by exact package name) are left out: their pass
     checks them every week, started with their own command and settings, where a
     generic start could fail for the run's reasons and count against them.
-- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`). It opens with
+- **`CHANGES.md`** against the previous week (`scripts/compare-weeks.py`). A finding that leaves the list because it's now filed as the run's or the
+  registry's says so ("now filed as …"), instead of "gone" or "fixed", and a release whose
+  version went down (the latest tag moved to another line) is marked. It opens with
   toolmenu's own change when there is one, the version step and the CHANGELOG entries
   that are new since last week, since a new rule moves the numbers as surely as a server
   does. Then: servers that

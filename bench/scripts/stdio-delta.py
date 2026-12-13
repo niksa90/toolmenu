@@ -10,8 +10,9 @@
 # namespace of the registry name (column 6, from registry-stdio.py), else the package.
 # A few accounts publish thousands of generated packages; the cap keeps them from filling
 # the week. --log writes what was picked: package, publisher, downloads, rank.
-# versions.tsv: package<TAB>version<TAB>date checked. Every package tried is recorded,
-# started or not: a version that didn't start won't start next week either.
+# versions.tsv: package<TAB>version<TAB>date checked<TAB>arguments. Every package tried is
+# recorded, started or not: the same version with the same arguments won't start next week
+# either.
 import re, sys
 
 mode, versions = sys.argv[1], sys.argv[2]
@@ -22,12 +23,15 @@ def split(spec):
     return (spec[:i], spec[i + 1:]) if i > 0 else (spec, '')
 
 
+# versions.tsv: package, version, date checked, and the arguments it was started with
+# (older rows have none). A package is a candidate again when either changes: a CLI that
+# printed its help when started bare is tried again once the registry's arguments are used.
 known = {}
 try:
     for line in open(versions):
-        p = line.rstrip('\n').split('\t')
-        if len(p) >= 2:
-            known[p[0]] = p[1]
+        p = line.rstrip('\n').split('\t') + ['', '']
+        if p[0] and p[1]:
+            known[p[0]] = (p[1], p[2], p[3])
 except FileNotFoundError:
     pass
 
@@ -51,7 +55,11 @@ def publisher(cols):
 def candidates(registry):
     for line in open(registry):
         cols = line.rstrip('\n').split('\t')
-        if len(cols) >= 2 and known.get(split(cols[1])[0]) != split(cols[1])[1]:
+        if len(cols) < 2:
+            continue
+        pkg, ver = split(cols[1])
+        was = known.get(pkg)
+        if not was or was[0] != ver or was[2] != (cols[4] if len(cols) > 4 else ''):
             yield cols
 
 
@@ -97,8 +105,7 @@ elif mode == 'record':
         cols = line.rstrip('\n').split('\t')
         if len(cols) >= 2:
             pkg, ver = split(cols[1])
-            known[pkg] = f'{ver}\t{date}'
+            known[pkg] = (ver, date, cols[4] if len(cols) > 4 else '')
     with open(versions, 'w') as h:
         for pkg in sorted(known):
-            v = known[pkg]
-            h.write(f'{pkg}\t{v}\n' if '\t' in v else f'{pkg}\t{v}\t\n')
+            h.write('\t'.join((pkg, *known[pkg])) + '\n')

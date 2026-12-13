@@ -9,7 +9,10 @@ import { build } from './forms.mjs';
 
 // modernOnly: a server that speaks only 2026-07-28 (a hosted one, say): the 2025
 // initialize handshake is refused the way it refuses it, -32022 with the versions it supports.
-export async function start({ tokenLifetime = 3600, registration = true, preRegistered, authorizationEndpoint, modernOnly = false } = {}) {
+// versionFirst: that refusal comes before the credentials are checked, so initialize
+// without a token gets the 400, not the 401.
+// openDiscover: server/discover is answered without credentials; everything else needs them.
+export async function start({ tokenLifetime = 3600, registration = true, preRegistered, authorizationEndpoint, modernOnly = false, versionFirst = false, openDiscover = false } = {}) {
   const handler = createMcpHandler(build);
   const clients = new Map();
   // An app registered by hand, as GitHub requires: { client_id, client_secret, redirect_uris }.
@@ -95,14 +98,16 @@ export async function start({ tokenLifetime = 3600, registration = true, preRegi
       return json(res, 400, { error: 'invalid_grant' });
     }
     if (url.pathname === '/mcp') {
+      const refuseLegacy = () => json(res, 400, { jsonrpc: '2.0', error: { code: -32022, message: 'Unsupported protocol version: 2025-11-25', data: { supported: ['2026-07-28'], requested: '2025-11-25' } }, id: 0 });
+      const initialize = /"method"\s*:\s*"initialize"/.test(body);
+      if (modernOnly && versionFirst && initialize) return refuseLegacy();
       const token = (req.headers.authorization ?? '').replace(/^Bearer /, '');
       const expiry = tokens.get(token);
-      if (!expiry || expiry < Date.now()) {
+      const open = openDiscover && /"method"\s*:\s*"server\/discover"/.test(body);
+      if (!open && (!expiry || expiry < Date.now())) {
         return json(res, 401, { error: 'invalid_token' }, { 'www-authenticate': `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
       }
-      if (modernOnly && /"method"\s*:\s*"initialize"/.test(body)) {
-        return json(res, 400, { jsonrpc: '2.0', error: { code: -32022, message: 'Unsupported protocol version: 2025-11-25', data: { supported: ['2026-07-28'], requested: '2025-11-25' } }, id: 0 });
-      }
+      if (modernOnly && initialize) return refuseLegacy();
       const headers = new Headers();
       for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
       const response = await handler.fetch(new Request(`${base}${req.url}`, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : body }));

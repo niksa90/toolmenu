@@ -7,6 +7,7 @@
 // get from another tool; specific parameter names; short descriptions with the
 // instruction first; a stable menu with cache hints; prompts, resources and a
 // resource template. Serves 2026-07-28 via serveStdio, or only 2025 when LEGACY=1.
+import { fileURLToPath } from 'node:url';
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { StdioServerTransport, serveStdio } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod';
@@ -81,7 +82,7 @@ export function build() {
   return server;
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.env.LEGACY) await build().connect(new StdioServerTransport());
   else serveStdio(build);
 }

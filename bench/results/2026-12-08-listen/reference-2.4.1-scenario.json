@@ -1,0 +1,165 @@
+{
+  "command": "session",
+  "scenario": "/toolmenu/bench/everything.scenario.yml",
+  "server": {
+    "name": "mcp-servers/everything",
+    "version": "2.4.1",
+    "protocolVersion": "2026-07-28",
+    "era": "modern"
+  },
+  "transport": "stdio",
+  "listening": true,
+  "baseline": {
+    "tools": 23,
+    "tokens": 3008
+  },
+  "final": {
+    "tools": 23,
+    "tokens": 3008
+  },
+  "connectionCheck": "same",
+  "steps": [
+    {
+      "index": 1,
+      "label": "list",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008
+    },
+    {
+      "index": 2,
+      "label": "call trigger-elicitation-request",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "input": {
+        "rounds": 1,
+        "kinds": [
+          "form"
+        ],
+        "outcome": "completed"
+      },
+      "outcome": "answered",
+      "note": "asked for a form; declined once, then answered"
+    },
+    {
+      "index": 3,
+      "label": "call trigger-multi-step-elicitation",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "input": {
+        "rounds": 1,
+        "kinds": [
+          "form"
+        ],
+        "outcome": "completed"
+      },
+      "outcome": "tool-error",
+      "note": "asked for a form; declined once, then answered, with a tool error: Stopped: the user chose decline at the name question."
+    },
+    {
+      "index": 4,
+      "label": "call trigger-url-elicitation {\"url\":\"https://example.com/connect\"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "input": {
+        "rounds": 1,
+        "kinds": [
+          "url"
+        ],
+        "outcome": "completed"
+      },
+      "outcome": "answered",
+      "note": "asked for a URL to open; declined once, then answered"
+    },
+    {
+      "index": 5,
+      "label": "call trigger-elicitation-request-async",
+      "status": "failed",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "failed",
+      "note": "Missing required client capability: extensions (needs the client to support extensions)",
+      "failure": "client"
+    },
+    {
+      "index": 6,
+      "label": "call trigger-sampling-request {\"prompt\":\"Say hello.\"}",
+      "status": "failed",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "failed",
+      "note": "Cannot request input 'sampling' (sampling/createMessage): the request's client capabilities do not declare the required capability (needs the client to support sampling)",
+      "failure": "client"
+    },
+    {
+      "index": 7,
+      "label": "call get-roots-list",
+      "status": "failed",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "failed",
+      "note": "Cannot request input 'roots' (roots/list): the request's client capabilities do not declare the required capability (needs the client to support roots)",
+      "failure": "client"
+    },
+    {
+      "index": 8,
+      "label": "call get-header-params {\"region\":\"eu-west-1\"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "session/untested",
+      "severity": "warn",
+      "confidence": "unsure",
+      "message": "3 of 7 tool calls failed before reaching the tool: 3 on a client capability the request didn't declare. Those steps only tested whether a failed call changes the menu.",
+      "detail": [
+        "client: steps 5, 6, 7 (“Missing required client capability: extensions (needs the client to support extensions)”)"
+      ],
+      "fix": "If a tool needs a client capability toolmenu doesn't declare (roots and sampling, which 2026-07-28 deprecates, the Tasks extension, or one the error names), those calls only checked that the menu stays put, and the server isn't at fault."
+    },
+    {
+      "rule": "session/input-required",
+      "severity": "info",
+      "step": 2,
+      "message": "3 tools asked for input mid-call (input_required, 2026-07-28). toolmenu declined every request, the same way every run, and called again: 3 of 3 then answered with a result the model can read.",
+      "detail": [
+        "trigger-elicitation-request (step 2): asked for a form; declined once, then answered",
+        "trigger-multi-step-elicitation (step 3): asked for a form; declined once, then answered",
+        "trigger-url-elicitation (step 4): asked for a URL to open; declined once, then answered"
+      ],
+      "fix": "Nothing to do for the ones that answered. The findings next to this one cover the rest."
+    }
+  ],
+  "union": {
+    "tools": 23,
+    "totalTokens": 3008
+  },
+  "counts": {
+    "error": 0,
+    "warn": 1,
+    "info": 1
+  }
+}

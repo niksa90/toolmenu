@@ -12,7 +12,7 @@
 # defaults and examples: a menu whose text is rebuilt with today's date or a live count
 # changes its menu_hash every week but not its loose hash. Names stay exact, so a tool or
 # parameter renamed from v1 to v2 is still a change.
-import gzip, hashlib, json, os, re, sys, collections
+import gzip, hashlib, json, os, re, sys, urllib.parse, collections
 
 args = [a for a in sys.argv[1:]]
 PREV = None
@@ -71,13 +71,25 @@ def loose(value, key=None):
 #   needs_access: the bench calls without credentials, so a tool that asks for a key, a
 #     token, a paid plan or a payment (x402) answered as it should.
 TRANSIENT = re.compile(r'server (?:is )?busy|\bbusy,? (?:please )?(?:retry|try)|warming up|try again (?:later|shortly|in\b)|please try again\.?\s*[”"]|'
-                       r'retry (?:shortly|later|in\b)|temporar(?:il)?y unavailable|(?:http|status|error|code)[\s:]*(?:429|502|503|504)\b|'
-                       r'rate.?limit|too many requests|bad gateway|service unavailable', re.I)
+                       r'retry (?:shortly|later|in\b)|temporar(?:il)?y[ _](?:unavailable|busy)|(?:http|status|error|code)[\s:]*(?:429|502|503|504)\b|'
+                       r'rate.?limit|too many requests|bad gateway|service[ _]unavailable', re.I)
 NEEDS_ACCESS = re.compile(r'requires? (?:an? )?(?:api key|key|token|capability token|bearer|auth\w*|login|subscription|paid|payment|pro\b|premium)|'
                           r'requires [\w-]+ (?:pro|premium|plus|plan|tier|subscription)\b|\$\d[\d.,]*\s*/\s*(?:month|mo|year|yr)\b|'
                           r'x-payment|x402version|payment.required|(?:http|status|error|code)[\s:]*402\b|upgrade to (?:a |the )?(?:paid|pro|premium|plus|plan)\b|'
                           r'paid (?:tier|plan|tool)|sign in (?:to|with|first)|signed-in|log in to', re.I)
 REAL_FAULT = re.compile(r'output validation|invalid structured content|outputSchema', re.I)
+
+
+def below(listed, named):
+    """Whether named is under listed on the same origin: a longer path that starts with the
+    listed one. A trailing slash or the query string doesn't make a difference."""
+    if not listed or not named:
+        return False
+    a, b = urllib.parse.urlsplit(listed), urllib.parse.urlsplit(named)
+    if (a.scheme, a.netloc.lower()) != (b.scheme, b.netloc.lower()):
+        return False
+    ap, bp = a.path.rstrip('/'), b.path.rstrip('/')
+    return bp != ap and bp.startswith(ap + '/')
 
 
 def digest(tools):
@@ -136,7 +148,11 @@ for d in dirs:
     # Only when discovery really ran there and holds up: a 401 with metadata that names
     # that URL, and no auth error. A 404 or 200 there means no discovery, so no verdict.
     bare = lambda u: (u or '').rstrip('/')
-    wrong_listing = (bool(there) and there.get('status') == 401 and bool(there.get('metadataUrl'))
+    # And only when the server lives below the listed URL (listed https://host, serves at
+    # https://host/mcp). Metadata naming a parent (https://host/ for https://host/mcp) or a
+    # sibling is the server's own loose metadata: an auth layer that answers 401 on every
+    # path passes discovery at the root too, so that proves nothing about the listing.
+    wrong_listing = (bool(there) and below(url, there.get('url')) and there.get('status') == 401 and bool(there.get('metadataUrl'))
                      and bare(there.get('resource')) == bare(there.get('url'))
                      and not any(f['severity'] == 'error' and f['rule'].startswith('auth/') for f in there.get('findings', [])))
     fs += [(f, 'snapshot') for f in (snap or {}).get('findings', [])] + [(f, 'session') for f in (sess or {}).get('findings', [])]

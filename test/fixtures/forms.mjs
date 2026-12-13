@@ -2,8 +2,9 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod';
 
-export function build() {
-  const server = new McpServer({ name: 'forms-fixture', version: '1.2.3' }, { capabilities: { tools: { listChanged: true } } });
+// logging: advertise the logging capability (deprecated in 2026-07-28).
+export function build({ logging = false } = {}) {
+  const server = new McpServer({ name: 'forms-fixture', version: '1.2.3' }, { capabilities: { tools: { listChanged: true }, ...(logging ? { logging: {} } : {}) } });
   const text = (t) => ({ content: [{ type: 'text', text: t }] });
   server.registerTool(
     'search_forms',

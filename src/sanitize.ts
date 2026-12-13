@@ -32,6 +32,24 @@ const visible = (c: string) =>
   NAMED[c] ??
   [...Array(c.length).keys()].map((i) => `\\u${c.charCodeAt(i).toString(16).padStart(4, '0')}`).join('');
 
+/**
+ * Where a CI runner's older logging commands start, which it finds anywhere in a line,
+ * not only at its start: GitHub Actions' `##[` (its runner tries it on every line that
+ * isn't a `::` command: `##[error]`, `##[set-output name=x;]`, `##[add-mask]`), Azure
+ * Pipelines' `##vso[` and TeamCity's `##teamcity[`. The first # is shown as an escape,
+ * so the prefix is gone.
+ */
+export const RUNNER_COMMAND = /#(?=#(?:vso|teamcity)?\[)/gi;
+
+/**
+ * A line that starts with `::` after any space: GitHub's runner trims a line's leading
+ * white space, then reads `::error::`, `::add-mask::` or `::stop-commands::` there as a
+ * workflow command. A detail line can start with a tool's name, so a tool named
+ * `::error::x` would be one, newline or not. The first colon is shown as an escape. Not
+ * for --format github, whose `::` lines are toolmenu's own annotations.
+ */
+export const LINE_COMMAND = /^([^\S\n\r]*):(?=:)/gmu;
+
 /** One field of server text, for the terminal: every control character shown as an escape. */
 export function plain(text: string): string {
   return text.replace(UNSAFE, visible);
@@ -39,11 +57,15 @@ export function plain(text: string): string {
 
 /**
  * A whole report, last thing before it's printed: whatever control characters a field
- * still carries are shown as escapes. Its own newlines and tabs stay; the fields that
- * came from the server have already had theirs escaped by plain().
+ * still carries are shown as escapes, a runner's logging-command prefix is broken
+ * (\u0023#[, which JSON reads back as ##[), and so is a `::` that starts a line
+ * (\u003a:), unless `annotations`: --format github, whose own lines are commands. Its own
+ * newlines and tabs stay; the fields that came from the server have already had theirs
+ * escaped by plain().
  */
-export function terminalSafe(report: string): string {
-  return report.replace(UNSAFE_IN_REPORT, visible);
+export function terminalSafe(report: string, annotations = false): string {
+  const safe = report.replace(UNSAFE_IN_REPORT, visible).replace(RUNNER_COMMAND, '\\u0023');
+  return annotations ? safe : safe.replace(LINE_COMMAND, '$1\\u003a');
 }
 
 /** Links toolmenu's own messages make, kept clickable in markdown. */

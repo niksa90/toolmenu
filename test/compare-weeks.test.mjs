@@ -124,3 +124,27 @@ test('compare-weeks: registry entries with the wrong URL get their own section, 
   assert.match(r.stdout, /### Registry entries with the wrong URL\n\n1 hosted servers are listed at a URL their own metadata doesn't name[^\n]*New this week: 1\.\n\n- other: listed at `https:\/\/other\.example\/mcp`, serves at `https:\/\/other\.example\/mcp\/v2`/);
   assert.ok(!/new on other: `auth\/resource-metadata`/.test(r.stdout), 'not listed as a new finding');
 });
+
+test('compare-weeks: a finding now filed as the run\'s isn\'t "gone" or "fixed", and a version that went down says so', () => {
+  const dir = tempDir();
+  const f = (url, rule, extra = {}) => ({ url, name: 'x', command: 'session', rule, kind: 'behaviour', severity: 'error', message: 'm', ...extra });
+  const prev = week(dir, '2026-11-29', {
+    vendorTools: ['get_a'], mode: 'open', stdio: [], stdioFindings: [],
+    httpFindings: [f('https://other.example/mcp', 'session/step-failed'), f('https://other.example/mcp', 'spec/schema')],
+    vendors: [{ id: 'az', server: '@az/mcp@4.0.0-beta.11', tools: ['a', 'b'], findings: ['session/step-failed'] }],
+  });
+  const cur = week(dir, '2026-12-06', {
+    vendorTools: ['get_a'], mode: 'open', stdio: [], stdioFindings: [],
+    httpFindings: [f('https://other.example/mcp', 'session/step-failed', { kind: 'run', transient: true })],
+    vendors: [{ id: 'az', server: '@az/mcp@3.0.1', tools: ['a'] }],
+  });
+  writeFileSync(join(cur, 'vendors', 'findings.jsonl'), JSON.stringify({ server: '@az/mcp@3.0.1', rule: 'session/step-failed', kind: 'run', needs_service: true, severity: 'error', message: 'm' }) + '\n');
+  const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/compare-weeks.py'), prev, cur, CLI], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /- gone from other: `spec\/schema` \(error\)/, 'really gone');
+  assert.match(r.stdout, /- now filed as the run's \(transient\) on other: `session\/step-failed` \(error\)/);
+  assert.ok(!/gone from other: [^\n]*step-failed/.test(r.stdout), 'not listed as gone');
+  assert.match(r.stdout, /- now filed as the run's \(needs_service\) in `@az\/mcp@3\.0\.1`: `session\/step-failed`/);
+  assert.ok(!/fixed in `@az\/mcp@3\.0\.1`/.test(r.stdout), 'not listed as fixed');
+  assert.match(r.stdout, /- new release: `@az\/mcp@4\.0\.0-beta\.11` → `@az\/mcp@3\.0\.1` \(the version went down/);
+});

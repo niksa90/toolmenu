@@ -18,6 +18,8 @@ export function counts(findings: Finding[]): Record<Severity, number> {
   return c;
 }
 
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
@@ -45,7 +47,7 @@ function appOnlyNote(a: { tools: number; tokens: number } | undefined): string {
   return a ? ` · ${a.tools} not shown to the agent (MCP Apps visibility without "model", ~${a.tokens.toLocaleString('en-US')} tokens)` : '';
 }
 
-export function formatSnapshot(menu: Menu, findings: Finding[], format: Format, outPath?: string, cost?: ClientCost, notOffered: string[] = [], resourcesRead?: { read: number; listed: number; byApps?: number }): string {
+export function formatSnapshot(menu: Menu, findings: Finding[], format: Format, outPath?: string, cost?: ClientCost, notOffered: string[] = [], resourcesRead?: { read: number; listed: number; byApps?: number }, reach?: string): string {
   const view = agentMenu(menu);
   if (format === 'json') {
     return JSON.stringify(
@@ -63,6 +65,7 @@ export function formatSnapshot(menu: Menu, findings: Finding[], format: Format, 
         ...(menu.resourceTemplates ? { resourceTemplates: menu.resourceTemplates.length } : {}),
         ...(notOffered.length ? { notOffered } : {}),
         ...(resourcesRead ? { resourcesRead } : {}),
+        ...(reach ? { reach } : {}),
         written: outPath ?? null,
         counts: counts(findings),
         findings,
@@ -78,6 +81,7 @@ export function formatSnapshot(menu: Menu, findings: Finding[], format: Format, 
       `### toolmenu snapshot: ${mdCode(s.name ?? 'server')} ${mdText(s.version ?? '')}`.trimEnd(),
       '',
       `Protocol ${mdText(s.protocolVersion ?? 'unknown')} · ${plural(menu.tools.length, 'tool')} · ~${menu.totalTokens.toLocaleString('en-US')} tokens (estimate)${appOnlyNote(view.appOnly)}`,
+      ...(reach ? ['', upperFirst(mdText(reach))] : []),
       ...(cost ? ['', `${costLine(cost, mdCode)}. _${cost.basis}._`] : []),
       ...(otherLists(menu) ? ['', `Also listed: ${otherLists(menu)}`] : []),
       '',
@@ -91,6 +95,7 @@ export function formatSnapshot(menu: Menu, findings: Finding[], format: Format, 
     `toolmenu snapshot  ${plain(s.name ?? 'unknown server')} ${plain(s.version ?? '')}`.trimEnd(),
     `  protocol ${plain(s.protocolVersion ?? 'unknown')} · ${plural(menu.tools.length, 'tool')} · ~${menu.totalTokens.toLocaleString('en-US')} tokens (estimate)${appOnlyNote(view.appOnly)}`,
   ];
+  if (reach) lines.push(`  ${plain(reach)}`);
   if (cost) lines.push(`  ${costLine(cost)}`, `    ${cost.basis}`);
   const others = otherLists(menu);
   // Lists asked for that the server doesn't offer: said once, not a finding.

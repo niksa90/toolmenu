@@ -225,6 +225,25 @@ test('--protocol legacy checks a dual-era server as a 2025 server', async () => 
   assert.equal(out.server.protocolVersion, '2025-11-25');
   assert.equal(out.server.era, 'legacy');
   assert.deepEqual(out.findings.map((f) => f.rule), ['spec/discover']);
+  // It says the run was held to 2025, not that the server lacks server/discover: it has it.
+  assert.match(out.findings[0].message, /^This run was held to the 2025 handshake .* by --protocol legacy or "protocol": "legacy" in the config, so server\/discover wasn't tried/);
+  assert.match(out.findings[0].fix, /--protocol auto/);
+  assert.doesNotMatch(out.findings[0].message, /no working server\/discover/);
+});
+
+test('spec/deprecated through the CLI: a 2026-07-28 server that advertises logging; quiet on 2025, which doesn\'t deprecate it, and without the capability', async () => {
+  const modern = await run(['snapshot', '--no-write', '--json', '--env', 'LOGGING=1', ...sdkServer]);
+  assert.equal(modern.code, 0, modern.stderr);
+  const found = JSON.parse(modern.stdout).findings.filter((f) => f.rule === 'spec/deprecated');
+  assert.equal(found.length, 1);
+  assert.equal(found[0].severity, 'info');
+  assert.match(found[0].message, /^The server advertises the logging capability, which 2026-07-28 deprecates \(SEP-2577\).* first revision released on or after 2027-07-28\.$/);
+  assert.match(found[0].fix, /^Stop advertising logging/);
+  const legacy = await run(['snapshot', '--no-write', '--json', '--protocol', 'legacy', '--env', 'LOGGING=1', ...sdkServer]);
+  assert.equal(legacy.code, 0, legacy.stderr);
+  assert.deepEqual(JSON.parse(legacy.stdout).findings.map((f) => f.rule), ['spec/discover']);
+  const without = await run(['snapshot', '--no-write', '--json', ...sdkServer]);
+  assert.deepEqual(JSON.parse(without.stdout).findings.filter((f) => f.rule === 'spec/deprecated'), []);
 });
 
 test('--protocol modern pins 2026-07-28, and says what to do when the server lacks it', async () => {
@@ -242,6 +261,8 @@ test('--protocol and the config file: the flag wins, and a bad value is a usage 
   writeFileSync(join(dir, 'toolmenu.config.json'), JSON.stringify({ protocol: 'legacy' }));
   const fromConfig = await run(['snapshot', '--no-write', '--json', ...sdkServer], { cwd: dir });
   assert.equal(JSON.parse(fromConfig.stdout).server.era, 'legacy');
+  // Held to 2025 by the config, and spec/discover says so, as for the flag.
+  assert.match(JSON.parse(fromConfig.stdout).findings.find((f) => f.rule === 'spec/discover').message, /^This run was held to the 2025 handshake/);
   const flag = await run(['snapshot', '--no-write', '--json', '--protocol', 'auto', ...sdkServer], { cwd: dir });
   assert.equal(JSON.parse(flag.stdout).server.era, 'modern');
   const bad = await run(['snapshot', '--protocol', 'old', ...sdkServer]);

@@ -354,6 +354,13 @@ Keyword matching only in v1: deterministic, free and reproducible in CI.
 | `menu/auth-variance` | info | `snapshot --as name:credential` (repeatable) or `identities` in the config lists the menu once per identity: a header set (HTTP) or env vars (stdio) over `--header`/`--env`. The first identity's menu is saved and checked; each other one, from its own process or connection, is compared with it: tools it adds, lacks, or defines differently, and its tokens. The tool set **MAY** vary by authorization, so this is info. An identity that can't be listed is reported here, and the others are still compared |
 | `spec/cache-scope-public` | warn | `since: 2026-07-28`. The tool set differs by identity and `tools/list` says `cacheScope: "public"` (shared caches **MAY** serve it across authorization contexts). With identities to compare, it replaces `spec/cache-hints`' public-scope hint, which has no evidence either way |
 
+> **Correction, 2026-12-05.** The `spec/deprecated` row above overstates the rule as built:
+> it checks the server's `logging` capability only. Sampling and Roots are capabilities a
+> client declares, so a server can't advertise them; one that asks for them gets
+> `session/undeclared-input`. HTTP+SSE isn't part of it: toolmenu speaks Streamable HTTP
+> only, and `scan` names an HTTP+SSE entry in a client's config. `docs/RULES.md` has the
+> rule as it is.
+
 **Not linted:** lesson 03 (say how sure you are, per tool) can't be checked from
 outside. The README says so and links the article. For full stateless conformance,
 the README links to the existing checkers.
@@ -484,6 +491,13 @@ Re-check these before the article goes out.
 | `ttlMs` | `schema.ts` (`CacheableResult`, which `ListToolsResult` extends) | Required, `@minimum 0`. "If 0, The response SHOULD be considered immediately stale" |
 | `cacheScope` | same | Required, `"public"` or `"private"`. Public: "does not contain user-specific data… MAY cache the response and serve it across authorization contexts" |
 | Sessions removed, lists no longer per-connection | `docs/specification/2026-07-28/changelog.mdx`, major change 1 | SEP-2567 |
+
+Added 2026-12-05, from the MCP docs as published that day:
+
+| Claim in this spec | Source | Wording |
+|---|---|---|
+| A tool list that changes mid-conversation invalidates the prompt cache | [Client Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices), "Interaction with Prompt Caching" | "Adding or removing tool definitions mid-conversation invalidates that cache, and the resulting miss can cost more tokens than the definitions you removed." Guidance for hosts, not a MUST: it supports `session/mid-insert` and `session/append`, and changes no severity |
+| New tools go after the cached part | same | "Append newly discovered definitions after the cache breakpoint rather than re-sorting the `tools` array" |
 
 ## 13. Implementation notes (0.1)
 
@@ -1288,3 +1302,14 @@ everything a PR controls is untrusted. What changed:
   `history` uses only registry versions shaped like semver (a file name and an npm
   argument, through a shell on Windows). A proxy URL with a password in it reaches the
   stdio server under test, as the proxy settings do: the README says so.
+
+> **Correction, 2026-12-05.** "A newline can't start a line of its own, so no forged
+> `::error::` workflow command" held for a newline only. GitHub's runner trims a line's
+> leading white space before it looks for `::`, and the text report's detail lines are
+> indented and can start with a tool's name, so a tool named `::error::x` made one; a
+> newline in a name did the same in a JUnit or HTML file printed to a log, and the runner
+> reads `##[` anywhere in a line, the `--sarif` file's included. Now `terminalSafe()` writes
+> a `::` that starts a line as `\u003a:` (not for `--format github`, whose own lines are
+> commands), and `##[`, `##vso[` and `##teamcity[` as `\u0023#[`, in the printed report and
+> the SARIF file alike; JUnit and HTML write newlines, and that first `#`, as references,
+> and HTML shows the hidden characters as escapes, as the text report does.

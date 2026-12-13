@@ -15,6 +15,7 @@ import { autoNextStep, neededValues, writeSign, type AutoSummary } from './auto.
 import { LOOKUP_VERBS, singular, VERBS, verbOf, words, WRITE_VERBS } from './words.js';
 import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
+import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
 export type Step =
   | { kind: 'list' }
@@ -248,14 +249,31 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
     const modern = era === 'modern';
     const declared = (conn.capabilities.tools as { listChanged?: boolean } | undefined)?.listChanged === true;
     let listening = !modern; // 2025-era notifications arrive on the session itself
-    if (modern && declared) {
+    // 2026-07-28: one listen for every list the server says it announces, as a host opens it.
+    const filter = modern ? listenFilter(conn.capabilities) : {};
+    let listened: ListenOutcome | undefined;
+    if (Object.keys(filter).length) {
       try {
-        await patiently(() => conn.client.listen({ toolsListChanged: true }), { waits, error: tooMany });
-        listening = true;
-      } catch {
+        // Left open until conn.close(), which ends it.
+        await patiently(() => conn.client.listen(filter, { timeout: timeoutMs }), { waits, error: tooMany });
+        // What the acknowledgement said, off the wire, read as the SDK client reads it.
+        const id = conn.wire.listens.at(-1)?.id;
+        const ack = conn.wire.notes.find((n) => n.method === 'notifications/subscriptions/acknowledged' && n.subscriptionId === id);
+        const honored = ack ? honoredFilter(ack.honored) : undefined;
+        listened = { opened: true, ...(honored ? { honored } : {}) };
+        listening = declared && (honored ? honored.toolsListChanged === true : true);
+      } catch (error) {
+        listened = { opened: false, error };
         listening = false;
       }
     }
+    // Where each step started in the wire's notifications, to say when a stream message came.
+    const stepMarks: { index: number; at: number }[] = [];
+    const stepAt = (position: number) => {
+      let step = 0;
+      for (const m of stepMarks) if (m.at <= position) step = m.index;
+      return step;
+    };
 
     const menuOf = async (c: Connection) => {
       const listed = await listTools(c, { timeoutMs });
@@ -284,6 +302,9 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       });
     };
     let current = await listPatiently();
+    // The cache hints of the last tools/list, which clients cache (session/stale-cache, and
+    // session/unannounced's cost). Each tools/list refreshes them.
+    let lastList = { ttlMs: current.listMeta?.ttlMs };
     // Map keeps first-insertion order; set() on a known name updates it in place.
     const seen = new Map<string, MenuTool>();
     const see = (menu: Menu) => menu.tools.forEach((t) => seen.set(t.name, t));
@@ -388,6 +409,7 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       let stepChanges: ToolChange[] = [];
       let stepBefore: MenuTool[] = [];
       const mark = conn.wire.notifications.length;
+      stepMarks.push({ index, at: mark });
       let word = false;
       const done = () => {
         if (word) record.note = record.note ? `on your word (not marked readOnlyHint); ${record.note}` : 'on your word (not marked readOnlyHint)';
@@ -642,6 +664,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
         done();
         continue;
       }
+      const before = lastList;
+      lastList = { ttlMs: next.listMeta?.ttlMs };
       const changes = compareMenus(current.tools, next.tools);
       stepChanges = changes;
       stepBefore = current.tools;
@@ -673,14 +697,20 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
           // change only there has the same cause.
           if (step.kind === 'list' || record.reason !== undefined) learn(current.tools, next.tools, changes, { rule: 'session/edit', step: index });
 
+          // One finding per cause: with listChanged declared, a missing notification is
+          // session/unannounced (with the TTL's cost); without it, session/stale-cache.
           if (declared && listening && conn.wire.notificationsSince(mark, LIST_CHANGED) === 0) {
             raw.push({
               rule: 'session/unannounced',
               severity: 'warn',
               step: index,
-              message: `The menu changed without a notifications/tools/list_changed, although the server declared listChanged. Clients that cache the list won't know to fetch it again; the spec says servers SHOULD send it.`,
+              message: `The menu changed without a notifications/tools/list_changed, although the server declared listChanged. Clients that cache the list won't know to fetch it again; the spec says servers SHOULD send it.${modern ? ttlCost(before.ttlMs) : ''}`,
               fix: 'Send notifications/tools/list_changed whenever the tool list changes.',
             });
+          } else if (modern && !declared && conn.wire.notificationsSince(mark, LIST_CHANGED) === 0) {
+            const added = changes.filter((c) => c.kind === 'added').map((c) => c.tool);
+            const stale = staleCacheFinding(index, before.ttlMs, added);
+            if (stale) raw.push(stale);
           }
 
           if (step.kind !== 'list' && probes) {
@@ -713,6 +743,13 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       done();
     }
 
+    if (listened) {
+      const breaches = streamBreaches(conn.wire, filter, stepAt, listened.opened);
+      const broken = streamFinding(breaches, filter, conn.wire.listens.at(-1)?.id, listened.opened);
+      if (broken) raw.push(broken);
+      const refused = refusedFinding(listened, filter, breaches, timeoutMs);
+      if (refused) raw.push(refused);
+    }
     raw.push(...failureFindings(sameError([...failures.values()]), options.auto));
     raw.push(...inputFindings(inputs, answer));
     raw.push(...handleErrorFindings(handleErrors));

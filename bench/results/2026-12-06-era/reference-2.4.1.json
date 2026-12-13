@@ -1,0 +1,31 @@
+{
+  "server": {
+    "name": "mcp-servers/everything",
+    "version": "2.4.1",
+    "protocolVersion": "2026-07-28",
+    "era": "modern",
+    "extensions": {
+      "io.modelcontextprotocol/tasks": {},
+      "io.modelcontextprotocol/events": {}
+    },
+    "eras": [
+      "2025-11-25",
+      "2026-07-28"
+    ]
+  },
+  "reach": "reachable by: 2025 and 2026 clients · only on 2026: get-roots-list, trigger-sampling-request, simulate-research-query, trigger-sampling-request-async, trigger-elicitation-request-async and 1 more · only on 2025: toggle-simulated-logging, toggle-subscriber-updates",
+  "findings": [
+    {
+      "rule": "naming/shared-word",
+      "severity": "info"
+    },
+    {
+      "rule": "ids/authored",
+      "severity": "info"
+    },
+    {
+      "rule": "spec/deprecated",
+      "severity": "info"
+    }
+  ]
+}

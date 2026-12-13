@@ -16,6 +16,8 @@ after every step, and reports each change with the step that caused it.
 
 Each step's menu is compared with the one before it, so a change is pinned to the call
 that caused it, with where in the list it starts and what it costs the prompt cache.
+(MCP's own [Client Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/develop/clients/client-best-practices) puts it the same way:
+"Adding or removing tool definitions mid-conversation invalidates that cache.")
 toolmenu then starts a second process (or opens a second connection) to see whether
 the change is global, or only this session's, which 2026-07-28 rules out.
 
@@ -55,7 +57,10 @@ serves, and 23 issue and pull-request tools that only the dynamic mode has.
 | `session/connection-local` | error on 2026-07-28 (HTTP) | A change only this connection sees. 2026-07-28: the tool set MUST NOT vary "per-connection or as a side effect of other requests on the connection" |
 | `session/side-effect` | warn on 2026-07-28 (stdio) | The same, where stdio can't tell per-connection from global |
 | `menu/process-variance`, `menu/connection-variance` | error | Checked before the first step, as in `snapshot` (below) |
-| `session/unannounced` | warn | The menu changed without `notifications/tools/list_changed`, although the server declared `listChanged` |
+| `session/unannounced` | warn | The menu changed without `notifications/tools/list_changed`, although the server declared `listChanged`. On 2026-07-28 it adds how long the `tools/list` before the change told clients to keep it (`ttlMs`) |
+| `session/stale-cache` | warn | 2026-07-28: the menu changed and the `tools/list` before it gave a positive `ttlMs`, and the server doesn't declare `tools.listChanged`, so no client learns of the change until the hint runs out. `ttlMs: 0` stays quiet |
+| `session/listen-refused` | warn | 2026-07-28: the server declares `listChanged`, and the `subscriptions/listen` session opens failed, wasn't acknowledged within `--timeout`, or was acknowledged without a declared type. No client gets the notifications. Info when the failure is the run's (a rate limit, the network, a 401 or 403): it says what wasn't checked |
+| `session/listen-stream` | error | 2026-07-28: the listen stream broke a MUST: a notification before the acknowledgement, a missing or wrong `io.modelcontextprotocol/subscriptionId`, or a type the listen didn't ask for |
 | `session/untested` | warn, error if no call got through | Calls that failed before reaching the tool: authentication, something missing on this machine (no Chrome), the network (a connection that dropped before any answer included). One finding for the run, not one per step, so an expired CI secret doesn't pass a run that tested nothing |
 | `session/refused`, `session/step-failed` | error | A write the scenario didn't allow, or a call that failed for another reason |
 | `session/tool-error` | warn | A tool that answered with an error for another reason (`isError`): the run tested less than it looks. The same error at several steps is one finding that names them |

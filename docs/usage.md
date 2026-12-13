@@ -16,7 +16,10 @@ Before logging in, `toolmenu auth check https://mcp.example.com/mcp` walks the s
 OAuth discovery the way a client that follows the spec does: the 401 and its
 `WWW-Authenticate`, the protected resource metadata (and whether its `resource` is the
 server's URL), the authorization server's metadata, PKCE and registration. No login, no
-tokens: only the requests a client makes first.
+tokens: only the requests a client makes first (`server/discover`, and `tools/list` after
+a 2026-07-28 result, as a 2026-07-28 client sends them; and the 2025 `initialize`).
+Discovery is walked from whichever 401 there is, and when the two kinds of client fare
+differently, it says so.
 
 Logins are stored per server in `~/.config/toolmenu/auth` (readable only by you);
 `auth list` and `auth logout <url>` manage them. A server that doesn't allow

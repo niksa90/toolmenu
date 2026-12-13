@@ -89,6 +89,7 @@ test('build-http: failed calls that were the run\'s (busy, needing access) are k
   const step = (message, rule = 'session/step-failed', severity = 'error') => ({ rule, severity, message });
   writeFileSync(join(w.out, folder(A), 'session.json'), JSON.stringify({ steps: [], findings: [
     step('Calling get_network_summary failed: “server busy, retry shortly”.'),
+    step('Calling list_domains failed: “temporarily_busy”.'),
     step('Calling get_signal failed: “\'get_signal\' requires GammaRips Pro ($29/month ($299/year), 7-day free trial).”'),
     step('Calling prices failed: “{"x402Version":2,"error":"X-PAYMENT header is required"}”'),
     step('Calling pysr_run failed: “Request timed out”.'),
@@ -101,6 +102,7 @@ test('build-http: failed calls that were the run\'s (busy, needing access) are k
   const fs = readFileSync(join(w.data, 'findings.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const by = (text) => fs.find((f) => f.message.includes(text));
   assert.equal(by('server busy').kind, 'run'); assert.equal(by('server busy').transient, true);
+  assert.equal(by('temporarily_busy').transient, true, 'an underscore for the space');
   assert.equal(by('GammaRips Pro').kind, 'run'); assert.equal(by('GammaRips Pro').needs_access, true);
   assert.equal(by('X-PAYMENT').needs_access, true);
   assert.notEqual(by('timed out').kind, 'run', 'a timeout fails in a client too');
@@ -110,8 +112,8 @@ test('build-http: failed calls that were the run\'s (busy, needing access) are k
 });
 
 test('build-http: a registry URL the server\'s metadata doesn\'t name is the registry\'s when discovery passes at the one it does', () => {
-  const E = 'https://e.example', F = 'https://f.example', G = 'https://g.example';
-  const w = build({ [E]: [], [F]: [], [G]: [] });
+  const E = 'https://e.example', F = 'https://f.example', G = 'https://g.example', H = 'https://h.example/mcp';
+  const w = build({ [E]: [], [F]: [], [G]: [], [H]: [] });
   const mismatch = (url, resource) => ({ command: 'auth check', url, status: 401, resource, metadataUrl: `${url}/.well-known/oauth-protected-resource`,
     findings: [{ rule: 'auth/resource-metadata', severity: 'error', message: `The protected resource metadata says resource "${resource}", not "${url}", the URL the client called.` }] });
   for (const [u, status, there] of [[E, 401, []], [F, 401, [{ rule: 'auth/server-metadata', severity: 'error', message: 'No authorization server metadata.' }]],
@@ -127,6 +129,34 @@ test('build-http: a registry URL the server\'s metadata doesn\'t name is the reg
   const e = fs.find((f) => f.url === E && f.rule === 'auth/resource-metadata'), f = fs.find((x) => x.url === F && x.rule === 'auth/resource-metadata');
   assert.equal(e.kind, 'registry'); assert.equal(e.serves_at, `${E}/mcp`); assert.equal(e.severity, 'error');
   assert.equal(f.kind, 'spec', 'discovery fails at the named URL too: the server\'s');
+  {
+    // Listed at /mcp, the metadata names the root, and an auth layer answers 401 there too:
+    // the server's own loose metadata, not the registry's.
+    const d = join(w.out, folder(H)), root = 'https://h.example/';
+    writeFileSync(join(d, 'snapshot.json'), JSON.stringify({ findings: [] }));
+    writeFileSync(join(d, 'auth.json'), JSON.stringify(mismatch(H, root)));
+    writeFileSync(join(d, 'auth-resource.json'), JSON.stringify({ command: 'auth check', url: root, status: 401, findings: [], metadataUrl: `${root}.well-known/oauth-protected-resource`, resource: root }));
+  }
+  run(w.out, w.data, w.panel);
+  const fs2 = readFileSync(join(w.data, 'findings.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.equal(fs2.find((x) => x.url === H && x.rule === 'auth/resource-metadata').kind, 'spec', 'metadata naming a parent of the listed URL: the server\'s');
   const g = fs.find((x) => x.url === G && x.rule === 'auth/resource-metadata');
   assert.equal(g.kind, 'spec', 'no 401 at the named URL: no discovery ran there, so no verdict on the registry');
+});
+
+test('refile-registry: an earlier week\'s registry findings follow the rule: below the listed URL stays the registry\'s, a parent goes back to the server', () => {
+  const dir = tempDir();
+  const f = (url, serves_at) => ({ url, name: 'x', command: 'auth', rule: 'auth/resource-metadata', kind: 'registry', severity: 'warn', message: 'm', serves_at });
+  writeFileSync(join(dir, 'findings.jsonl'), [f('https://mcp.oathlayer.com', 'https://mcp.oathlayer.com/mcp'), f('https://mcp.x.com/mcp', 'https://mcp.x.com/'),
+    f('https://m.dev/mcp?ref=a', 'https://m.dev/mcp')].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const once = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/refile-registry.py'), dir], { encoding: 'utf8' });
+  assert.equal(once.status, 0, once.stderr);
+  const rows = readFileSync(join(dir, 'findings.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(rows.map((r) => [r.url, r.kind, r.serves_at ?? null]), [
+    ['https://mcp.oathlayer.com', 'registry', 'https://mcp.oathlayer.com/mcp'],
+    ['https://mcp.x.com/mcp', 'spec', null],
+    ['https://m.dev/mcp?ref=a', 'spec', null],
+  ]);
+  const twice = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/refile-registry.py'), dir], { encoding: 'utf8' });
+  assert.match(twice.stdout, /0 findings back to the server's, 1 still the registry's/);
 });
