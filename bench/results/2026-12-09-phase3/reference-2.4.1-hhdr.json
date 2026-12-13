@@ -1,0 +1,63 @@
+{
+  "command": "session",
+  "scenario": "/tmp/hdr.yml",
+  "server": {
+    "name": "mcp-servers/everything",
+    "version": "2.4.1",
+    "protocolVersion": "2026-07-28",
+    "era": "modern"
+  },
+  "transport": "http",
+  "listening": true,
+  "baseline": {
+    "tools": 23,
+    "tokens": 3008
+  },
+  "final": {
+    "tools": 23,
+    "tokens": 3008
+  },
+  "connectionCheck": "same",
+  "steps": [
+    {
+      "index": 1,
+      "label": "call get-header-params {\"region\":\"eu-west-1\"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 2,
+      "label": "call get-header-params {\"region\":\"Zürich\"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    },
+    {
+      "index": 3,
+      "label": "call get-header-params {\"region\":\" padded \"}",
+      "status": "ok",
+      "changed": false,
+      "listChanged": 0,
+      "tools": 23,
+      "tokens": 3008,
+      "outcome": "answered"
+    }
+  ],
+  "findings": [],
+  "union": {
+    "tools": 23,
+    "totalTokens": 3008
+  },
+  "counts": {
+    "error": 0,
+    "warn": 0,
+    "info": 0
+  }
+}

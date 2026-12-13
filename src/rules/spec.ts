@@ -5,6 +5,8 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormatsImport from 'ajv-formats';
 import { kept, names, type Rule, type RuleFinding } from './rule.js';
 import { HIDDEN_SOURCE } from '../sanitize.js';
+import { codeFinding, type SeenCode } from '../error-codes.js';
+import { LIST_INFO } from '../lists.js';
 
 // ajv-formats ships CommonJS; under NodeNext its default import is the module object.
 const addFormats = ((addFormatsImport as unknown as { default?: unknown }).default ?? addFormatsImport) as (ajv: Ajv | Ajv2020) => void;
@@ -307,6 +309,89 @@ export const cacheHints: Rule = {
       findings.push({
         message: 'tools/list says cacheScope: "public" on a server that took credentials. Public lets shared caches serve the list to other callers, across authorization contexts. Fine only if the tool set never depends on who is asking.',
         fix: 'If tools depend on the caller\'s account or scopes, set cacheScope: "private" on tools/list.',
+      });
+    }
+    return findings;
+  },
+};
+
+/**
+ * 2026-07-28 stdio, Shutdown: "Servers SHOULD exit promptly when their standard input is
+ * closed or reads return end-of-file. This is the primary graceful-shutdown signal and the
+ * only portable one." 2025-11-25 has the client close stdin and then signal, and asks
+ * nothing of the server, so the rule starts at 2026-07-28. Measured on the main process,
+ * as the official SDK client (2.4) closes it: stdin ended, 2 s, then SIGTERM.
+ */
+export const stdinExit: Rule = {
+  id: 'spec/stdin-exit',
+  severity: 'warn',
+  since: '2026-07-28',
+  summary: 'A stdio server exits when its stdin closes',
+  run(ctx) {
+    const c = ctx.stdinClose;
+    if (!c || c.exited) return [];
+    return [
+      {
+        ...(ctx.wrapper ? { confidence: 'unsure' as const } : {}),
+        message: `The server didn't exit within 2 s of its stdin closing, so toolmenu's client (the official TypeScript SDK client, 2.4, which waits that long) sent it SIGTERM. The 2026-07-28 stdio transport says servers SHOULD exit promptly when stdin closes: it's the primary graceful-shutdown signal and the only portable one. Every client waits on each session end, and one that doesn't follow up with a signal leaves the process behind.${ctx.wrapper ? ' toolmenu started it through a container (docker run …), so the wait may be the container\'s.' : ''}`,
+        fix: "Exit when stdin ends: in Node, process.stdin.on('end', () => process.exit(0)); in Python, return from the read loop at EOF. Timers, open sockets and file watchers otherwise keep the process alive.",
+      },
+    ];
+  },
+};
+
+/** The extensions a server declares, by id (capabilities.extensions). */
+export function declaredExtensionIds(capabilities: Record<string, unknown>): string[] {
+  const e = capabilities.extensions;
+  return e && typeof e === 'object' && !Array.isArray(e) ? Object.keys(e) : [];
+}
+
+/**
+ * 2026-07-28's error-code policy (src/error-codes.ts), on the codes snapshot saw: the lists
+ * and resource reads. The version and method probes' codes are said by spec/version-error
+ * and spec/unknown-method, which fire on any code but the right one.
+ */
+export const errorCode: Rule = {
+  id: 'spec/error-code',
+  severity: 'error',
+  since: '2026-07-28',
+  summary: 'Error codes are ones 2026-07-28 allows: not -32002 or -32042, nothing undefined in -32020..-32099',
+  run(ctx) {
+    const seen: SeenCode[] = [];
+    for (const r of ctx.lists?.read ?? []) {
+      for (const read of [r.first, r.second, r.probe]) if (typeof read?.code === 'number') seen.push({ code: read.code, where: LIST_INFO[r.kind].method });
+    }
+    for (const r of ctx.resourceReads?.reads ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
+    for (const r of ctx.appResources ?? []) if (typeof r.code === 'number') seen.push({ code: r.code, where: `resources/read ${r.uri}` });
+    const f = codeFinding(seen, ctx.era, declaredExtensionIds(ctx.capabilities));
+    return f ? [{ message: f.message, ...(f.detail ? { detail: f.detail } : {}), fix: f.fix }] : [];
+  },
+};
+
+/**
+ * 2026-07-28 caching: servers MUST apply the same cacheScope to all pages of a list. A page
+ * with none fails the schema (spec/schema, lists/schema), so only values that differ count.
+ */
+export const cacheScopePages: Rule = {
+  id: 'spec/cache-scope-pages',
+  severity: 'error',
+  since: '2026-07-28',
+  summary: 'Every page of a list carries the same cacheScope',
+  run(ctx) {
+    const lists: { method: string; pages: Record<string, unknown>[] }[] = [
+      { method: 'tools/list', pages: ctx.pages },
+      ...(ctx.lists?.read ?? []).filter((r) => !r.first.error).map((r) => ({ method: LIST_INFO[r.kind].method, pages: r.first.pages })),
+    ];
+    const findings: RuleFinding[] = [];
+    for (const { method, pages } of lists) {
+      const scopes = pages.map((p) => (typeof p.cacheScope === 'string' ? p.cacheScope : undefined));
+      const values = [...new Set(scopes.filter((v): v is string => v !== undefined))];
+      if (values.length < 2) continue;
+      const byValue = values.map((v) => `${JSON.stringify(v)} on page${scopes.filter((x) => x === v).length === 1 ? '' : 's'} ${scopes.flatMap((x, i) => (x === v ? [i + 1] : [])).join(', ')}`);
+      const shared = values.includes('public');
+      findings.push({
+        message: `${method}'s ${pages.length} pages carry different cacheScope values: ${byValue.join('; ')}. Servers MUST apply the same cacheScope to all pages of a list, so a client can cache the list as one.${shared ? ' A shared cache may serve the "public" pages to other callers while the rest stay private to this one.' : ''}`,
+        fix: `Set one cacheScope for the whole ${method} result and send it on every page${shared ? ': "private" if any page depends on the caller' : ''}.`,
       });
     }
     return findings;

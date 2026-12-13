@@ -19,8 +19,12 @@ export const LIST_INFO: Record<ListKind, { method: string; key: string; id: stri
   resourceTemplates: { method: 'resources/templates/list', key: 'resourceTemplates', id: 'uriTemplate', one: 'resource template', capability: 'resources' },
 };
 
-/** Pages read at most: a resources list can be a whole file tree. */
-export const MAX_PAGES = 50;
+/**
+ * Pages read at most: the official TypeScript SDK client's own limit (listMaxPages, 64 by
+ * default in 2.4). A list with a cursor still to follow after that many pages is one the
+ * SDK client fails (ListPaginationExceeded), and lists/schema says so.
+ */
+export const MAX_PAGES = 64;
 
 export interface ListRead {
   kind: ListKind;
@@ -28,7 +32,7 @@ export interface ListRead {
   /** Raw result pages, as received (spec/schema checks them). */
   pages: Record<string, unknown>[];
   listMeta: { ttlMs?: number; cacheScope?: string };
-  /** Stopped at MAX_PAGES. */
+  /** A cursor was still to follow after MAX_PAGES pages: the SDK client fails the list. */
   truncated?: boolean;
   /** Why it couldn't be read. */
   error?: string;
@@ -36,33 +40,48 @@ export interface ListRead {
   code?: number;
 }
 
-/** Read one list, page by page, as the server sends it. */
+/**
+ * Read one list, page by page, as the server sends it, walking the pages the way the official
+ * SDK client (2.4, `_walkPages`) does, so the list toolmenu checks is the one an SDK client
+ * shows: follow each page's nextCursor; a page that gives back the cursor it was asked with
+ * and the same items as the page before ends the list (the SDK drops it and stops, without an
+ * error); after MAX_PAGES pages with a cursor left, the SDK client fails the list, and toolmenu
+ * stops there. Items are compared as sent, where the SDK compares them parsed (key order and
+ * stripped keys aside, the same). One request per page, read off the
+ * wire, so a page the SDK client's schema rejects is still read (lists/schema says why) and
+ * the walk goes on.
+ */
 export async function readList(connection: Connection, kind: ListKind, timeoutMs?: number): Promise<ListRead> {
   const info = LIST_INFO[kind];
+  const items = (p: Record<string, unknown> | undefined) => JSON.stringify(p?.[info.key]);
   const pages: Record<string, unknown>[] = [];
   let cursor: string | undefined;
-  try {
-    for (let i = 0; i < MAX_PAGES; i++) {
-      const mark = connection.wire.responses.length;
-      const params = cursor ? { cursor } : undefined;
-      const call = () => {
-        const c = connection.client as unknown as Record<string, (p: unknown, o: unknown) => Promise<unknown>>;
-        const fn = kind === 'prompts' ? 'listPrompts' : kind === 'resources' ? 'listResources' : 'listResourceTemplates';
-        return c[fn].call(connection.client, params, { timeout: timeoutMs, cacheMode: 'bypass' });
-      };
-      let failed: unknown;
-      await quietExclusions(call).catch((e) => (failed = e));
-      // The page as the server sent it: the SDK may reject a result toolmenu still checks.
-      const page = connection.wire.since(mark, info.method).at(-1)?.result as Record<string, unknown> | undefined;
-      if (!page) throw failed ?? new Error(`no ${info.method} result`);
-      pages.push(page);
-      cursor = typeof page.nextCursor === 'string' && page.nextCursor ? page.nextCursor : undefined;
-      if (!cursor) break;
+  for (;;) {
+    if (pages.length === MAX_PAGES) return finish(info, kind, pages, true);
+    const mark = connection.wire.responses.length;
+    let failed: unknown;
+    await quietExclusions(() => connection.client.request({ method: info.method, ...(cursor !== undefined ? { params: { cursor } } : {}) } as never, { timeout: timeoutMs })).catch((e) => (failed = e));
+    const answer = connection.wire.since(mark, info.method).at(-1);
+    const page = answer?.result as Record<string, unknown> | undefined;
+    if (!page) {
+      const error = failed ?? answer?.error ?? new Error(`no ${info.method} result`);
+      // The code as the server sent it: the SDK client reads -32002 with data.uri as -32602.
+      const code = typeof answer?.error?.code === 'number' ? answer.error.code : (error as { code?: unknown } | null)?.code;
+      const message = error instanceof Error ? error.message : typeof (error as { message?: unknown }).message === 'string' ? (error as { message: string }).message : String(error);
+      return { kind, items: [], pages, listMeta: {}, error: message.split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
     }
-  } catch (error) {
-    const code = (error as { code?: unknown } | null)?.code;
-    return { kind, items: [], pages, listMeta: {}, error: (error instanceof Error ? error.message : String(error)).split('\n')[0].replace(/^MCP error -?\d+:\s*/, ''), ...(typeof code === 'number' ? { code } : {}) };
+    // As the SDK client: any string is a cursor to follow, "" included. A nextCursor that isn't
+    // a string ends the walk here; the SDK client rejects that page, and lists/schema says why.
+    const next = typeof page.nextCursor === 'string' ? page.nextCursor : undefined;
+    // The SDK client's end of a list that keeps a cursor: the same cursor back, the same items.
+    if (cursor !== undefined && next === cursor && items(page) === items(pages.at(-1))) return finish(info, kind, pages, false);
+    pages.push(page);
+    if (next === undefined) return finish(info, kind, pages, false);
+    cursor = next;
   }
+}
+
+function finish(info: (typeof LIST_INFO)[ListKind], kind: ListKind, pages: Record<string, unknown>[], truncated: boolean): ListRead {
   const first = pages[0] ?? {};
   return {
     kind,
@@ -72,7 +91,7 @@ export async function readList(connection: Connection, kind: ListKind, timeoutMs
       ...(typeof first.ttlMs === 'number' ? { ttlMs: first.ttlMs } : {}),
       ...(typeof first.cacheScope === 'string' ? { cacheScope: first.cacheScope } : {}),
     },
-    ...(cursor ? { truncated: true } : {}),
+    ...(truncated ? { truncated: true } : {}),
   };
 }
 
