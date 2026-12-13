@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.33.0
+## 0.33.1
+
+The first release of the changes below. The `v0.33.0` tag was published on the commit
+before the version bump, and GitHub keeps a published release's tag where it is, so 0.33.0
+never reached npm.
 
 ### New
 
