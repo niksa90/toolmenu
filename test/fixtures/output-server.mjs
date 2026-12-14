@@ -12,7 +12,7 @@ const tools = [
   { name: 'good_shape', description: 'Count things.', inputSchema: obj(), outputSchema: shape, annotations: { readOnlyHint: true } },
   { name: 'bad_shape', description: 'Count other things.', inputSchema: obj(), outputSchema: shape, annotations: { readOnlyHint: true } },
   { name: 'no_structured', description: 'Count more things.', inputSchema: obj(), outputSchema: shape, annotations: { readOnlyHint: true } },
-  { name: 'get_record', description: 'Get one record by record_id.', inputSchema: obj({ record_id: { type: 'string', pattern: '^rec_[0-9]+$' } }), annotations: { readOnlyHint: true } },
+  { name: 'get_record', description: 'Get one record by record_id.', inputSchema: obj({ record_id: { type: 'string', pattern: '^rec_[0-9]+$' } }), outputSchema: obj({ url: { type: 'string', format: 'uri' } }), annotations: { readOnlyHint: true } },
   { name: 'delete_all', description: 'Delete every record.', inputSchema: obj({ confirm: { type: 'boolean' } }), annotations: { destructiveHint: true } },
 ];
 const answers = {
@@ -39,6 +39,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     // A record_id that isn't one: a readable tool error, as the spec asks.
     if (m.params?.name === 'get_record' && !/^rec_[0-9]+$/.test(m.params?.arguments?.record_id ?? '')) {
       send({ id: m.id, result: { isError: true, content: [{ type: 'text', text: `Record not found: ${m.params?.arguments?.record_id}` }] } });
+      return;
+    }
+    // rec_1 only breaks format. Other valid IDs omit structuredContent.
+    if (m.params?.name === 'get_record' && m.params.arguments.record_id === 'rec_1') {
+      send({ id: m.id, result: { content: [], structuredContent: { url: 'not a uri' } } });
       return;
     }
     send({ id: m.id, result: answers[m.params?.name] ?? { isError: true, content: [{ type: 'text', text: 'no such tool' }] } });

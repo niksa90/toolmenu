@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `session/output-schema` now reports an error if a later call to the same tool
+  omits or breaks structured content after an earlier result failed only a format check.
+
 ## 0.33.2
 
 The first release of the changes below. The `v0.33.0` and `v0.33.1` tags were published on

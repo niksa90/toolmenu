@@ -1,7 +1,7 @@
 // session/output-schema and --call-everything, on test/fixtures/output-server.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { invent, synthesizeArgs, INVENTED } from '../dist/args.js';
 import { autoScenario } from '../dist/auto.js';
@@ -81,4 +81,22 @@ test('outputCheck: a result failing only format checks is marked formatOnly (man
   const schema = { type: 'object', properties: { url: { type: 'string', format: 'uri' }, n: { type: 'number' } }, required: ['url'] };
   assert.equal(outputCheck(schema, { structuredContent: { url: 'not a uri' } }).formatOnly, true);
   assert.equal(outputCheck(schema, { structuredContent: { url: 'not a uri', n: 'x' } }).formatOnly, false);
+});
+
+test('session/output-schema keeps the first hard failure even when a format warning came first', async () => {
+  for (const [ids, severity, step] of [
+    [[1, 1], 'warn', 1],
+    [[1, 2, 2], 'error', 2],
+    [[2, 1], 'error', 1],
+  ]) {
+    const scenario = join(tempDir(), 'records.json');
+    const steps = ids.map((id) => ({ call: 'get_record', args: { record_id: `rec_${id}` } }));
+    writeFileSync(scenario, JSON.stringify({ steps }));
+    const result = await run(['session', '--scenario', scenario, '--format', 'json', '--processes', '1', ...SERVER]);
+    const finding = JSON.parse(result.stdout).findings.find((x) => x.rule === 'session/output-schema');
+    assert.equal(finding.severity, severity);
+    assert.equal(finding.step, step);
+    assert.equal(finding.detail.length, 1);
+    assert.match(finding.detail[0], severity === 'error' ? /no structuredContent/ : /format/);
+  }
 });

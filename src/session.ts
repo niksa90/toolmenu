@@ -502,9 +502,16 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
             const result = call.result;
             record.outcome = result.isError ? 'tool-error' : 'answered';
             // A tool that declares an outputSchema promises its successful results (2025-06-18 on).
-            if (!result.isError && tool?.outputSchema && (conn.protocolVersion ?? '') >= OUTPUT_SCHEMA_SINCE && !outputs.some((o) => o.tool === step.tool)) {
-              const checked = outputCheck(tool.outputSchema, result);
-              if (checked) outputs.push({ step: index, tool: step.tool, ...checked });
+            if (!result.isError && tool?.outputSchema && (conn.protocolVersion ?? '') >= OUTPUT_SCHEMA_SINCE) {
+              // Keep one example per tool. A format warning can still give way to an error.
+              const previous = outputs.findIndex((o) => o.tool === step.tool);
+              if (previous === -1 || outputs[previous].formatOnly) {
+                const checked = outputCheck(tool.outputSchema, result);
+                if (checked && (previous === -1 || !checked.formatOnly)) {
+                  if (previous !== -1) outputs.splice(previous, 1);
+                  outputs.push({ step: index, tool: step.tool, ...checked });
+                }
+              }
             }
             if (call.input.rounds && !result.isError) record.note = inputNote(call.input, answer);
             if (step.creates) {
