@@ -45,7 +45,8 @@ test('scan an MCP client config: every server a row; one not read makes the exit
 });
 
 test('scan: 0 when every server is checked and nothing reaches --fail-on, 1 when something does', async () => {
-  const { file } = write('servers.txt', `# two servers\nhandles\t${process.execPath} ${handles}\n${process.execPath} '${clients}'\n`);
+  // Paths quoted: a checkout path can hold spaces. Single quotes, so a Windows path's backslashes stay.
+  const { file } = write('servers.txt', `# two servers\nhandles\t'${process.execPath}' '${handles}'\n'${process.execPath}' '${clients}'\n`);
   const ok = await run(['scan', file]);
   assert.equal(ok.code, 0, ok.stdout + ok.stderr);
   assert.match(ok.stdout, /\n {2}handles /);
