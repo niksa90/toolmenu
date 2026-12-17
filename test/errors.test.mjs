@@ -36,7 +36,9 @@ test('errors: a crash gives the exit code, the stage and the stderr', async () =
 });
 
 test('errors: a wrapper that keeps stderr open: the timeout is the cause, not toolmenu stopping it', async () => {
-  const r = await run(['snapshot', '--no-write', '--timeout', '800', '--env', 'MODE=silent', '--', 'sh', '-c', `${process.execPath} ${join(FIXTURES, 'broken-server.mjs')}; true`]);
+  // Quoted for sh: a checkout path can hold spaces.
+  const sh = (s) => `'${s.replaceAll("'", `'\\''`)}'`;
+  const r = await run(['snapshot', '--no-write', '--timeout', '800', '--env', 'MODE=silent', '--', 'sh', '-c', `${sh(process.execPath)} ${sh(join(FIXTURES, 'broken-server.mjs'))}; true`]);
   assert.equal(r.code, 2);
   assert.match(r.stderr, /^toolmenu: initialize timed out after [\d.]+ s: the server is running but never answered\./);
   assert.doesNotMatch(r.stderr, /killed by SIGTERM/);
