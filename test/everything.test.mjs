@@ -94,9 +94,11 @@ test('session/output-schema keeps the first hard failure even when a format warn
     writeFileSync(scenario, JSON.stringify({ steps }));
     const result = await run(['session', '--scenario', scenario, '--format', 'json', '--processes', '1', ...SERVER]);
     const finding = JSON.parse(result.stdout).findings.find((x) => x.rule === 'session/output-schema');
-    assert.equal(finding.severity, severity);
-    assert.equal(finding.step, step);
-    assert.equal(finding.detail.length, 1);
-    assert.match(finding.detail[0], severity === 'error' ? /no structuredContent/ : /format/);
+    const scenarioIds = JSON.stringify(ids);
+    assert.ok(finding, `${scenarioIds}: no session/output-schema finding`);
+    assert.equal(finding.severity, severity, scenarioIds);
+    assert.equal(finding.step, step, scenarioIds);
+    assert.equal(finding.detail.length, 1, scenarioIds);
+    assert.match(finding.detail[0], severity === 'error' ? /no structuredContent/ : /format/, scenarioIds);
   }
 });

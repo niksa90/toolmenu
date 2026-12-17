@@ -1,8 +1,10 @@
 // A hand-rolled 2025-11-25 stdio server for session/output-schema and --call-everything.
 // good_shape answers as its outputSchema says; bad_shape doesn't; no_structured
-// declares one and returns only text. delete_all is a destructive write, and
-// get_record needs an ID nothing in its schema gives: --auto calls neither,
-// --call-everything both. Every call is logged to CALL_LOG, when set.
+// declares one and returns only text. get_record declares one too. For rec_1 it
+// returns a URL that fails the format check. Other valid IDs omit structuredContent.
+// delete_all is a destructive write, and get_record needs an ID its schema doesn't
+// supply. --auto calls neither and --call-everything calls both. Every call is
+// logged to CALL_LOG, when set.
 import { appendFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 
