@@ -128,3 +128,26 @@ export function editDistance(a: string, b: string): number {
   }
   return row[b.length];
 }
+
+/**
+ * Whether a parameter's name reads as a secret or personal data (spec/x-mcp-header-secret):
+ * the 2026-07-28 tools page names "passwords, API keys, tokens, PII". Matched on the name's
+ * words only. Not: pagination tokens (page_token), token counts (max_tokens), and names or
+ * ids of a secret (secret_name). A heuristic: findings from it are marked unsure.
+ */
+export function secretParam(name: string, format?: unknown): string | undefined {
+  if (format === 'email' || format === 'idn-email') return 'an email address (format: email)';
+  const w = words(name);
+  const last = w.at(-1);
+  // Names, ids and counts of a secret, and a crypto token's public values (token_address).
+  if (last && ['name', 'names', 'id', 'ids', 'arn', 'path', 'ref', 'count', 'limit', 'budget', 'usage', 'type', 'url', 'address', 'symbol', 'mint', 'decimals', 'supply', 'price', 'balance', 'contract'].includes(last)) return undefined;
+  for (const [i, word] of w.entries()) {
+    if (['password', 'passwd', 'passphrase'].includes(word)) return 'a password';
+    if (word === 'secret' || word === 'secrets') return 'a secret';
+    if (word === 'apikey' || (word === 'api' && w[i + 1] === 'key')) return 'an API key';
+    if (word === 'token' && !['page', 'next', 'continuation', 'cursor', 'sync', 'resume', 'max'].includes(w[i - 1] ?? '')) return 'a token';
+    if (word === 'authorization' || word === 'credential' || word === 'credentials') return 'a credential';
+    if (word === 'ssn') return 'a social security number';
+  }
+  return undefined;
+}

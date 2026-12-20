@@ -15,6 +15,9 @@ import { autoNextStep, neededValues, writeSign, type AutoSummary } from './auto.
 import { LOOKUP_VERBS, singular, VERBS, verbOf, words, WRITE_VERBS } from './words.js';
 import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
+import { codeFinding, type SeenCode } from './error-codes.js';
+import { headerFaults, headerShapes } from './rules/headers.js';
+import { declaredExtensionIds } from './rules/spec.js';
 import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
 export type Step =
@@ -230,6 +233,10 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
   const unflagged: { step: number; tool: string; said: string }[] = [];
   // Successful results that break the tool's own outputSchema (session/output-schema).
   const outputs: { step: number; tool: string; problem: string; formatOnly: boolean }[] = [];
+  // HeaderMismatch (-32020) answers to calls over HTTP, by tool (session/header-mismatch).
+  const mismatches: { step: number; tool: string; args: Record<string, unknown>; message: string; steps: number[] }[] = [];
+  // Every JSON-RPC error code a call got, for 2026-07-28's error-code policy (spec/error-code).
+  const codes: SeenCode[] = [];
   // --auto's calls with a made-up handle that got a protocol error back (session/handle-error).
   const handleErrors: { step: number; tool: string; probe: import('./rules/handles.js').HandleProbe; value: unknown; message: string; code: number }[] = [];
   // The main process runs with a pinned hash seed, and so does every scope probe:
@@ -461,6 +468,9 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
         const real = step.probe?.fromCreated ? created.get(step.probe.kind) : undefined;
         const args = real && step.probe ? { ...step.args, [step.probe.param]: real.value } : step.args;
         if (real) record.label = stepLabel({ ...step, args });
+        // Where the wire stood before the call: spec/error-code reads the code the server sent,
+        // not the SDK's reading of it (-32002 with data.uri comes back as -32602).
+        const callMark = conn.wire.responses.length;
         if (record.status === 'ok') try {
           // Sent again after a refusal only when that repeats nothing: the transport's
           // 429 means the server never ran it; a tool that says it was rate-limited,
@@ -576,14 +586,25 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
             break;
           }
           const code = (error as { code?: unknown }).code;
+          // The server's JSON-RPC error code, as sent (the SDK's own errors carry string codes): spec/error-code.
+          const wired = conn.wire.since(callMark, 'tools/call').filter((r) => r.error).at(-1)?.error?.code;
+          const serverCode = typeof wired === 'number' ? wired : code;
+          if (typeof serverCode === 'number') codes.push({ code: serverCode, where: `tools/call ${step.tool}`, step: index, tool: step.tool });
           // 2026-07-28's MissingRequiredClientCapabilityError says what it needed.
           if (code === -32021) {
             const needed = Object.keys(((error as { data?: { requiredCapabilities?: object } }).data?.requiredCapabilities ?? {}) as object);
             if (needed.length) record.note = `${record.note} (needs the client to support ${needed.join(', ')})`;
           }
           const probeFailure = step.probe ? classifyFailure(record.note, { code: typeof code === 'number' ? code : undefined, hadArguments: true }) : undefined;
-          // Not a setup failure (credentials, this machine, -32021): those never got as far as the handle.
-          if (step.probe && real && probeFailure && !SETUP_FAILURES.has(probeFailure)) {
+          if (code === -32020 && target.kind === 'http' && modern) {
+            // HeaderMismatch to a call the official SDK client built, headers and body from the
+            // same arguments: the server's header check is wrong (session/header-mismatch).
+            record.failure = 'header-mismatch';
+            const known = mismatches.find((m) => m.tool === step.tool);
+            if (known) known.steps.push(index);
+            else mismatches.push({ step: index, tool: step.tool, args: step.args, message: record.note, steps: [index] });
+          } else if (step.probe && real && probeFailure && !SETUP_FAILURES.has(probeFailure)) {
+            // Not a setup failure (credentials, this machine, -32021): those never got as far as the handle.
             roundtrips.push({ step: index, tool: step.tool, kind: step.probe.kind, creator: real.tool, problem: `failed: ${clip(record.note ?? '', 160)}` });
             record.note = `called with the ${step.probe.kind} ${real.tool} just created; it failed: ${clip(record.note ?? '', 120)}`;
           } else if (step.probe && typeof code === 'number' && probeFailure && !SETUP_FAILURES.has(probeFailure)) {
@@ -750,6 +771,9 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
       const refused = refusedFinding(listened, filter, breaches, timeoutMs);
       if (refused) raw.push(refused);
     }
+    raw.push(...mismatchFindings(mismatches, seen));
+    const badCodes = codeFinding(codes, era, declaredExtensionIds(conn.capabilities));
+    if (badCodes) raw.push({ rule: 'spec/error-code', severity: 'error', step: badCodes.step ?? 0, message: badCodes.message, ...(badCodes.detail ? { detail: badCodes.detail } : {}), fix: badCodes.fix });
     raw.push(...failureFindings(sameError([...failures.values()]), options.auto));
     raw.push(...inputFindings(inputs, answer));
     raw.push(...handleErrorFindings(handleErrors));
@@ -796,6 +820,43 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
   } finally {
     await conn.close().catch(() => {});
   }
+}
+
+/**
+ * session/header-mismatch: -32020 HeaderMismatch to a tool call over HTTP. The official SDK
+ * client builds the Mcp-Param-* headers and the body from the same arguments, so the
+ * server's own check is wrong: every client built on that SDK fails the same call.
+ */
+function mismatchFindings(mismatches: { step: number; tool: string; args: Record<string, unknown>; message: string; steps: number[] }[], seen: Map<string, MenuTool>): Raw[] {
+  return mismatches.map((m) => {
+    const tool = seen.get(m.tool);
+    // An annotation the SDK client finds invalid (spec/x-mcp-header): it sends no Mcp-Param-*
+    // header at all, and a server that checks them refuses the call for the missing one.
+    const faults = tool ? headerFaults(tool) : [];
+    if (faults.length) {
+      return {
+        rule: 'session/header-mismatch',
+        severity: 'error',
+        step: m.step,
+        ...(m.steps.length > 1 ? { steps: m.steps } : {}),
+        tool: m.tool,
+        message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”). Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid (${faults.map((f) => `${f.path}: ${f.problem}`).slice(0, 2).join('; ')}), so it sent no Mcp-Param-* header for the call, and the server refused it for the missing one. Every client built on that SDK fails this call.`,
+        detail: faults.map((f) => `${f.path}: ${f.problem}`),
+        fix: `Fix ${m.tool}'s x-mcp-header annotation (snapshot's spec/x-mcp-header says how): on a string, integer or boolean parameter reached through "properties" alone, with a header name that is an HTTP token (letters, digits and ! # $ % & ' * + - . ^ _ \` | ~), different from the tool's other header names ignoring case.`,
+      };
+    }
+    const shapes = tool ? headerShapes(tool, m.args) : [];
+    const sent = shapes.length ? ` It sent ${shapes.map((h) => `Mcp-Param-${h.header} for ${h.path}, ${h.shape}`).join('; ')}.` : ' The tool declares no x-mcp-header parameter, so the refusal is about the standard headers (Mcp-Method, Mcp-Name, MCP-Protocol-Version).';
+    return {
+      rule: 'session/header-mismatch',
+      severity: 'error',
+      step: m.step,
+      ...(m.steps.length > 1 ? { steps: m.steps } : {}),
+      tool: m.tool,
+      message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server's header check is wrong, and every client built on that SDK fails this call.${sent}`,
+      fix: 'Check the server\'s header comparison against the spec: decode =?base64?…?= values before comparing, compare integers numerically ("42" and 42 match), booleans as lowercase "true"/"false", and skip a header whose value is null or absent in the body.',
+    };
+  });
 }
 
 /**

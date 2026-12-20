@@ -338,8 +338,9 @@ async function callPatiently(conn: Connection, name: string, args: Record<string
 
 // ── What the read says ─────────────────────────────────────────────────────────
 
-// How a router's failure reads, by what its words suggest: [one router, several].
-type RouterFailure = FailureClass | 'unreadable';
+// How a router's failure reads, by what its words suggest: [one router, several]. Read from
+// the words alone (the code isn't kept), so never session's code-based header-mismatch.
+type RouterFailure = Exclude<FailureClass, 'header-mismatch'> | 'unreadable';
 const FAILED_AS: Record<RouterFailure, { what: [string, string]; fix: string }> = {
   auth: {
     what: ['wanted credentials before it would list its commands', 'wanted credentials before they would list their commands'],
@@ -387,6 +388,7 @@ const UNREADABLE = 'answered without a command list';
 function failureClass(error: string): RouterFailure {
   if (error.startsWith(UNREADABLE)) return 'unreadable';
   const c = classifyFailure(error);
+  if (c === 'header-mismatch') return 'other';
   return c === 'other' && CREDENTIALS.test(error) ? 'auth' : c;
 }
 

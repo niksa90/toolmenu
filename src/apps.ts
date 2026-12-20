@@ -116,6 +116,7 @@ export async function readAppResources(connection: Connection, tools: MenuTool[]
       out[i] = { uri, tools: names, notRead: true, error: `not read: the reads took longer than ${Math.round((2 * timeoutMs) / 1000)} s in all` };
       return;
     }
+    const mark = connection.wire?.responses.length ?? 0;
     try {
       const result = await connection.client.readResource({ uri }, { timeout: Math.min(timeoutMs, left) });
       const contents = Array.isArray(result?.contents) ? (result.contents as Record<string, unknown>[]) : [];
@@ -127,7 +128,10 @@ export async function readAppResources(connection: Connection, tools: MenuTool[]
         otherUris: contents.flatMap((c) => (typeof c.uri === 'string' && c.uri !== uri ? [c.uri] : [])),
       };
     } catch (error) {
-      const code = (error as { code?: unknown } | null)?.code;
+      // The code as the server sent it (by URI: reads run four at a time), not the SDK's
+      // reading of it: -32002 with data.uri comes back as -32602 (spec/error-code).
+      const sent = connection.wire?.since(mark, 'resources/read').filter((r) => r.uri === uri && r.error).at(-1)?.error?.code;
+      const code = typeof sent === 'number' ? sent : (error as { code?: unknown } | null)?.code;
       out[i] = { uri, tools: names, error: (error instanceof Error ? error.message : String(error)).split('\n')[0].trim(), ...(typeof code === 'number' ? { code } : {}) };
     }
   };

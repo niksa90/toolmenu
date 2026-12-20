@@ -1,4 +1,4 @@
-import { names, type Rule } from './rule.js';
+import { count, names, type Rule } from './rule.js';
 import type { MenuTool } from '../types.js';
 import { isAppOnly } from '../apps.js';
 
@@ -120,6 +120,43 @@ export const capabilityDependent: Rule = {
           overall === 'apps'
             ? 'Nothing to change if this is deliberate (a UI variant for Apps hosts). Keep a text-only variant that works without the UI, and say in the README which tools need an Apps host.'
             : 'Nothing to change if this is deliberate (a destructive tool that asks the user first, a UI variant for Apps hosts). Say in the README which tools need which client capability, so users of other clients know why they are missing.',
+      },
+    ];
+  },
+};
+
+/** The same tools, defined the same, in any order. */
+function sameTools(a: MenuTool[], b: MenuTool[]): boolean {
+  const key = (tools: MenuTool[]) => tools.map(definition).sort().join('\n');
+  return a.length === b.length && key(a) === key(b);
+}
+
+/**
+ * 2026-07-28 statelessness: "Servers MUST NOT rely on prior requests over the same
+ * connection to establish context (e.g., capabilities, protocol version, client
+ * identity)." When the menu depends on capabilities (menu/capability-dependent), snapshot
+ * lists twice on one process or client, first declaring them and then not
+ * (src/statelessness.ts). The second getting the first's menu, while a fresh client that
+ * declares none gets another, is the server keeping the first request's capabilities.
+ */
+export const capabilityInferred: Rule = {
+  id: 'spec/capability-inferred',
+  severity: 'error',
+  since: '2026-07-28',
+  summary: "A request that declares fewer capabilities doesn't get the menu of an earlier one that declared more",
+  run(ctx) {
+    const m = ctx.capabilityMemory;
+    const plain = ctx.plain?.tools;
+    if (!m?.declared || !m.bare || !plain) return [];
+    // The raw listing must give the main connection's menu, and a fresh bare client another.
+    if (!sameTools(m.declared, ctx.menu.tools) || sameTools(m.declared, plain)) return [];
+    if (!sameTools(m.bare, m.declared)) return [];
+    const extra = ctx.menu.tools.filter((t) => !plain.some((p) => p.name === t.name)).map((t) => t.name);
+    const where = ctx.transport === 'http' ? 'from one client, one request after another' : 'on one server process';
+    return [
+      {
+        message: `${where[0].toUpperCase()}${where.slice(1)}, tools/list declaring elicitation and MCP Apps got the full menu, and then tools/list declaring no capabilities got the same menu, although a fresh ${ctx.transport === 'http' ? 'client' : 'process'} that declares none gets ${count(plain.length, 'tool')}. The server kept the first request's capabilities: 2026-07-28 servers MUST NOT rely on prior requests to establish context, since each request carries its own.${extra.length ? ` A client without those capabilities is shown ${names(extra, 4)}, which the server lists only to clients that declare them.` : ''}`,
+        fix: "Read the client's capabilities from each request's _meta (io.modelcontextprotocol/clientCapabilities) when building the answer, never from an earlier request or from the process.",
       },
     ];
   },

@@ -7,15 +7,15 @@ import { authoredIds } from './ids.js';
 import { clientFeatures, clientLimit, clientName } from './clients.js';
 import { invalidCredential } from './auth.js';
 import { networkDependent } from './network.js';
-import { capabilityDependent } from './capabilities.js';
+import { capabilityDependent, capabilityInferred } from './capabilities.js';
 import { listSchema, listVariance, resourceReadSchema, resourceUnread, resourceUnreadable } from './lists.js';
 import { handleLifetime } from './handles.js';
 import { authVariance, cacheScopePublic } from './identities.js';
 import { route, sharedWord, vagueId } from './naming.js';
-import { cacheHints, deprecated, discover, discoverRefused, duplicateName, extensionId, schema, serverInfo, taskRequired, toolName, toolsCapability } from './spec.js';
+import { cacheHints, cacheScopePages, deprecated, discover, discoverRefused, duplicateName, errorCode, extensionId, schema, serverInfo, stdinExit, taskRequired, toolName, toolsCapability } from './spec.js';
 import { noDryRun, readOnlyMismatch, unannotated } from './write.js';
 import { gated } from './gated.js';
-import { xMcpHeader } from './headers.js';
+import { xMcpHeader, xMcpHeaderSecret } from './headers.js';
 import { schemaRef } from './refs.js';
 import { clientDifference, findable } from './search.js';
 // scan's rule across servers (search/outranked): run after a scan, on every server's tools.
@@ -53,6 +53,7 @@ export const MENU_RULES: Rule[] = [
   readOnlyMismatch,
   schema,
   xMcpHeader,
+  xMcpHeaderSecret,
   schemaRef,
   toolsCapability,
   discover,
@@ -64,10 +65,14 @@ export const MENU_RULES: Rule[] = [
   unknownMethod,
   deprecated,
   cacheHints,
+  cacheScopePages,
+  errorCode,
+  stdinExit,
   authVariance,
   invalidCredential,
   networkDependent,
   capabilityDependent,
+  capabilityInferred,
   listVariance,
   listSchema,
   resourceUnreadable,

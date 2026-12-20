@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { hasLogin, listLogins, login, LoginNeededError, logout, StoredOAuthProvider, unsafeAuthorizationUrl } from '../dist/auth.js';
 import { snapshot } from '../dist/snapshot.js';
@@ -9,8 +10,18 @@ import { CLI, run, tempDir, TIMEOUT_MS } from './helpers.mjs';
 
 // Every test stores its logins in its own directory, never the user's.
 const isolated = () => (process.env.TOOLMENU_AUTH_DIR = tempDir());
-let nextPort = 41000 + Math.floor(Math.random() * 2000);
-const port = () => nextPort++;
+// A port the OS says is free, for the login's redirect listener. A fixed range would sit
+// inside the ephemeral one (32768-60999 on Linux), where other test files' connections and
+// servers, running at the same time, can take it first.
+const port = () =>
+  new Promise((resolve, reject) => {
+    const s = createServer();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const { port: free } = s.address();
+      s.close(() => resolve(free));
+    });
+  });
 
 /** A "browser" that follows the authorization redirect back to toolmenu's loopback. */
 const browser = (tamper = (u) => u) => async (url) => {
@@ -23,7 +34,7 @@ test('auth login: register, authorize, exchange, and snapshot uses the login', a
   const dir = isolated();
   const server = await start();
   try {
-    const p = port();
+    const p = await port();
     // The SDK warns when a provider can't keep the discovery state (SEP-2352).
     const warnings = [];
     const warn = console.warn;
@@ -61,7 +72,7 @@ test('auth login: a server that speaks only 2026-07-28 logs in, and snapshot use
   isolated();
   const server = await start({ modernOnly: true });
   try {
-    const result = await login(server.url, { port: port(), open: browser() });
+    const result = await login(server.url, { port: await port(), open: browser() });
     assert.equal(result.authenticated, true);
     assert.equal(result.tools > 0, true);
     assert.equal(hasLogin(server.url), true);
@@ -76,7 +87,7 @@ test('auth: an expired token is refreshed; a revoked login says to log in again'
   isolated();
   const server = await start();
   try {
-    await login(server.url, { port: port(), open: browser() });
+    await login(server.url, { port: await port(), open: browser() });
     server.expireTokens();
     const { menu } = await snapshot({ kind: 'http', url: server.url }, { timeoutMs: TIMEOUT_MS, processes: 1 });
     assert.ok(menu.tools.length > 0);
@@ -96,7 +107,7 @@ test('auth: a callback with the wrong state is refused', async () => {
       u.searchParams.set('state', 'forged');
       return u;
     };
-    await assert.rejects(login(server.url, { port: port(), open: browser(tamper) }), /wrong state/);
+    await assert.rejects(login(server.url, { port: await port(), open: browser(tamper) }), /wrong state/);
   } finally {
     await server.close();
   }
@@ -107,7 +118,7 @@ test('auth: without a login, a 401 says how to log in; logout removes it; --no-a
   const server = await start();
   try {
     await assert.rejects(snapshot({ kind: 'http', url: server.url }, { timeoutMs: TIMEOUT_MS, processes: 1 }), /toolmenu auth login/);
-    await login(server.url, { port: port(), open: browser() });
+    await login(server.url, { port: await port(), open: browser() });
     await assert.rejects(snapshot({ kind: 'http', url: server.url, noAuth: true }, { timeoutMs: TIMEOUT_MS, processes: 1 }), /401|nauthorized/);
     assert.equal(await logout(server.url), true);
     assert.equal(hasLogin(server.url), false);
@@ -122,7 +133,7 @@ test('scan --no-auth skips stored logins; without it scan uses them', async () =
   isolated();
   const server = await start();
   try {
-    await login(server.url, { port: port(), open: browser() });
+    await login(server.url, { port: await port(), open: browser() });
     const list = join(tempDir(), 'servers.txt');
     writeFileSync(list, `api\t${server.url}\n`);
     const used = JSON.parse((await run(['scan', '--json', list])).stdout).servers[0];
@@ -154,7 +165,7 @@ test('auth: a server without dynamic registration says how to get in (GitHub\'s 
   isolated();
   const server = await start({ registration: false });
   try {
-    await assert.rejects(login(server.url, { port: port(), open: browser() }), (e) => /register an OAuth app/i.test(e.message) && /--client-id/.test(e.message) && /Authorization: Bearer/.test(e.message));
+    await assert.rejects(login(server.url, { port: await port(), open: browser() }), (e) => /register an OAuth app/i.test(e.message) && /--client-id/.test(e.message) && /Authorization: Bearer/.test(e.message));
   } finally {
     await server.close();
   }
@@ -162,7 +173,7 @@ test('auth: a server without dynamic registration says how to get in (GitHub\'s 
 
 test('auth: a pre-registered app (--client-id, --client-secret) logs in without registering', async () => {
   isolated();
-  const p = port();
+  const p = await port();
   const app = { client_id: 'toolmenu-app', client_secret: 's3cret', redirect_uris: [`http://127.0.0.1:${p}/callback`] };
   const server = await start({ registration: false, preRegistered: app });
   try {
@@ -193,7 +204,7 @@ test('auth: a login abandoned after registration is no login, not an expired one
   const server = await start();
   try {
     // The browser never comes back: the client is registered, no token is ever issued.
-    await assert.rejects(login(server.url, { port: port(), open: () => {}, timeoutMs: 300 }));
+    await assert.rejects(login(server.url, { port: await port(), open: () => {}, timeoutMs: 300 }));
     assert.equal(hasLogin(server.url), true, 'the registration is on disk');
     const e = await snapshot({ kind: 'http', url: server.url }, { timeoutMs: TIMEOUT_MS, processes: 1 }).catch((x) => x);
     assert.match(e.message, /no stored login for it: an earlier toolmenu auth login registered a client but didn't finish/);
@@ -208,7 +219,7 @@ test('auth: a refused refresh is said so on this run and the next; a login the s
   isolated();
   const server = await start();
   try {
-    await login(server.url, { port: port(), open: browser() });
+    await login(server.url, { port: await port(), open: browser() });
     server.revokeAll();
     for (let i = 0; i < 2; i++) {
       const e = await snapshot({ kind: 'http', url: server.url }, { timeoutMs: TIMEOUT_MS, processes: 1 }).catch((x) => x);
@@ -217,7 +228,7 @@ test('auth: a refused refresh is said so on this run and the next; a login the s
     }
     // invalidateCredentials('all') deletes the file: the message says the login was
     // rejected and removed, not that there never was one.
-    await login(server.url, { port: port(), open: browser() });
+    await login(server.url, { port: await port(), open: browser() });
     const provider = new StoredOAuthProvider(server.url);
     assert.ok(await provider.tokens());
     await provider.invalidateCredentials('all');
@@ -237,7 +248,7 @@ test('auth login --no-browser: the address the browser ends on, pasted back, fin
   isolated();
   const server = await start();
   try {
-    const p = port();
+    const p = await port();
     let shown;
     // The "other device": follows the authorization redirect but never reaches 127.0.0.1;
     // the user copies the address it ended on.
@@ -278,7 +289,7 @@ test('auth login --no-browser: stdin that ends says nothing can be pasted, and w
   const server = await start();
   try {
     const { spawn } = await import('node:child_process');
-    const p = port();
+    const p = await port();
     const child = spawn(process.execPath, [CLI, 'auth', 'login', '--no-browser', '--port', String(p), server.url], { env: process.env });
     child.stdin.end();
     let stderr = '';
@@ -305,7 +316,7 @@ test('auth login --no-browser: a bad line, then the address, piped in: the secon
   const server = await start();
   try {
     const { spawn } = await import('node:child_process');
-    const child = spawn(process.execPath, [CLI, 'auth', 'login', '--no-browser', '--port', String(port()), server.url], { env: process.env });
+    const child = spawn(process.execPath, [CLI, 'auth', 'login', '--no-browser', '--port', String(await port()), server.url], { env: process.env });
     let stderr = '';
     let sent = false;
     child.stderr.on('data', async (d) => {
@@ -341,14 +352,14 @@ test('auth login: a login address that is not https is never opened or printed',
     try {
       let opened = false;
       // A short timeout: if the check ever regressed, this fails at once instead of waiting for a callback.
-      await assert.rejects(login(server.url, { port: port(), timeoutMs: 2000, open: () => (opened = true) }), (e) => /won't open/.test(e.message) && /https/.test(e.message));
+      await assert.rejects(login(server.url, { port: await port(), timeoutMs: 2000, open: () => (opened = true) }), (e) => /won't open/.test(e.message) && /https/.test(e.message));
       assert.equal(opened, false, endpoint);
       // --no-browser prints the address instead: refused before that too.
       const err = process.stderr.write;
       let printed = '';
       process.stderr.write = (chunk, ...rest) => ((printed += chunk), true);
       try {
-        await assert.rejects(login(server.url, { port: port(), noBrowser: true, timeoutMs: 2000, paste: async () => 'never' }), /won't open/);
+        await assert.rejects(login(server.url, { port: await port(), noBrowser: true, timeoutMs: 2000, paste: async () => 'never' }), /won't open/);
       } finally {
         process.stderr.write = err;
       }
@@ -364,12 +375,12 @@ test('auth login: a server that never asks for credentials is not a login, and n
   const { start: open } = await import('./fixtures/http-server.mjs');
   const server = await open();
   try {
-    const result = await login(server.url, { port: port() });
+    const result = await login(server.url, { port: await port() });
     assert.equal(result.authenticated, false);
     assert.equal(result.tools > 0, true);
     assert.equal(hasLogin(server.url), false);
     assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.json')), []);
-    const cli = await run(['auth', 'login', server.url, '--port', String(port())]);
+    const cli = await run(['auth', 'login', server.url, '--port', String(await port())]);
     assert.equal(cli.code, 0);
     assert.match(cli.stdout, /^No login made for .*without asking for credentials, so nothing was stored\./);
     assert.doesNotMatch(cli.stdout, /Logged in/);
@@ -386,10 +397,10 @@ test('auth login: a token stored earlier, sent to a server that never asks for o
   const server = await open();
   try {
     await new StoredOAuthProvider(server.url).saveTokens({ access_token: 'stored-earlier', token_type: 'Bearer' });
-    const result = await login(server.url, { port: port() });
+    const result = await login(server.url, { port: await port() });
     assert.equal(result.authenticated, true);
     assert.equal(result.withoutLogin, result.tools);
-    const cli = await run(['auth', 'login', server.url, '--port', String(port())]);
+    const cli = await run(['auth', 'login', server.url, '--port', String(await port())]);
     assert.equal(cli.code, 0, cli.stderr);
     assert.match(cli.stdout, /^Logged in to /);
     assert.match(cli.stdout, /The server didn't ask for this login: it used the token stored earlier, and it lists \d+ tools? without one too\./);

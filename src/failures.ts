@@ -5,7 +5,7 @@
  * as a finding.
  */
 
-export type FailureClass = 'auth' | 'payment' | 'environment' | 'network' | 'not-found' | 'client' | 'invalid-arguments' | 'other';
+export type FailureClass = 'auth' | 'payment' | 'environment' | 'network' | 'not-found' | 'client' | 'invalid-arguments' | 'header-mismatch' | 'other';
 
 /** Failures of the setup (credentials, this machine, the network), not of the server. */
 export const SETUP_FAILURES = new Set<FailureClass>(['auth', 'payment', 'environment', 'network', 'not-found', 'client']);
@@ -210,6 +210,7 @@ export const FAILURE_LABELS: Record<FailureClass, string> = {
   'not-found': 'a 404 on a call that named nothing (usually the account or site behind the credentials)',
   client: "a client capability the request didn't declare",
   'invalid-arguments': 'the arguments',
+  'header-mismatch': "the server's header check (-32020)",
   other: 'other errors',
 };
 
