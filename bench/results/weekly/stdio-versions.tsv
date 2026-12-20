@@ -1,47 +1,51 @@
 123skills-mcp	1.1.0		
-1c-odata-mcp	1.4.0	2026-12-13	
+1c-odata-mcp	1.5.0	2026-12-20	
 2d-assets-mcp	0.1.4		
 3dassets-mcp	1.0.0		
 3dstreet-mcp	0.2.2		
 47620-evm-mcp	1.0.0		
-@0x0contact/c0x0	1.4.2	2026-12-13	mcp
-@0xinsider/mcp	3.29.5	2026-12-13	
+@0x0contact/c0x0	1.5.3	2026-12-20	mcp
+@0xinsider/mcp	3.30.0	2026-12-20	
 @1claw/mcp	0.56.3	2026-12-06	
 @1ly/mcp-server	0.1.7		
 @21e14/mcp-server	1.0.1		
 @2kw/ai-mcp-server	8.5.3	2026-12-06	
-@2mw/mcp	0.1.12	2026-12-13	
-@2sheep/mcp	1.0.6	2026-12-13	
-@2sio/mcp	1.84.0	2026-12-06	
+@2mw/mcp	0.1.14	2026-12-20	
+@2sheep/mcp	1.0.12	2026-12-20	
+@2sio/mcp	1.85.0	2026-12-20	
 @3dpacking/mcp-server	0.3.0		
-@4da/mcp-server	6.7.1	2026-12-13	
+@4da/mcp-server	6.7.2	2026-12-20	
 @50heads/mcp	2026.1013.2		
 @636865636b73756d/mcp-v1	1.0.1		
 @a1-x-tech/mcp-google-calendar	1.2.0		
 @a1-x-tech/mcp-google-sheets	1.1.2		
-@a11ychk/mcp	0.2.5		
-@aaa-sentinel/mcp-server	0.34.0	2026-12-13	
+@a11ychk/mcp	0.3.0	2026-12-20	
+@aaa-sentinel/mcp-server	0.39.0	2026-12-20	
 @aaronsb/google-workspace-mcp	4.11.0	2026-12-13	
 @aaronsb/salesforce-cloud-mcp	0.8.2		
 @aaronsb/slack-mcp	2.8.1		
 @aartiq/servicenow-mcp	1.0.2	2026-12-13	
 @aarwitz/tapp	0.35.16	2026-12-13	
 @aaryanbindage/omnicontext	0.4.1		
-@abap2ui5/mcp-server	1.5.0	2026-12-06	
+@abap2ui5/mcp-server	1.6.1	2026-12-20	
 @abhishekmcp/files	0.2.0		
 @abhishekmcp/github	0.2.0		
-@aborruso/ckan-mcp-server	0.4.150	2026-12-13	
-@acepaste/ingress-mcp	0.13.0	2026-12-13	
+@aborruso/ckan-mcp-server	0.4.153	2026-12-20	
+@acepaste/ingress-mcp	0.16.1	2026-12-20	
 @acertijosapps/electron-viewer	1.1.0		
 @acuris-geo/mcp-server	0.1.1		
 @adamblansett/ai-workforce-mcp	1.0.2	2026-12-13	--mcp
 @adamblansett/env-guard-mcp	1.0.2	2026-12-13	--mcp
 @adarsh.ba/bitbucket-mcp	0.3.2	2026-12-13	
 @adeu/mcp-server	1.7.1	2026-12-06	
+@admigo/mcp	1.0.0-beta.2	2026-12-20	
+@adrien1212balitrand/auros-mcp	1.4.6	2026-12-20	
+@adrkit/mcp	0.20.0	2026-12-20	
 @aegiskit/mcp	0.3.2	2026-12-13	
 @aernoud/facetimemcp	0.1.1		
 @aernoud/remindersmcp	0.2.0		
 @aetherpush/mcp	0.7.3	2026-12-13	
+@aetherwave-studio/mcp	0.5.7	2026-12-20	
 @afterfault/openbase	0.3.6	2026-12-13	mcp
 @agenium/mcp-server	0.1.5		
 @agent-idx/client	0.4.5		
@@ -75,22 +79,27 @@
 @agentutility/mcp-model-router	0.1.1		
 @agentutility/mcp-statline	0.1.3		
 @agentutility/mcp-web-probe	0.32.1		
+@agentvalet/mcp-server	1.22.1	2026-12-20	
 @agentvault/mcp-server	0.2.1		
 @agentwares/agentguard	0.1.9		
 @agonx402/protocol-mcp	0.4.2		
 @ahmaddioxide/mcp-image-resolver	0.2.0		
 @ai-capabilities-suite/mcp-debugger-server	1.1.8		
 @ai-capabilities-suite/mcp-screenshot	1.0.3		
+@ai-dossier/mcp-server	1.0.4	2026-12-20	
 @ai-hub-open/yandex-direct-mcp	0.5.0		
 @ai-watercolor-generator/mcp	0.1.0		
 @aibtc/mcp-server	1.17.0		
-@aicommander/mcp	1.6.9	2026-12-13	
+@aichildhood/visit-mcp	0.1.1	2026-12-20	
+@aicommander/mcp	1.7.2	2026-12-20	
 @aidemd-mcp/aidemd	0.24.0	2026-12-06	
 @aidemd-mcp/server	0.20.5	2026-12-06	
 @aiganak/llm-cost-mcp	2026.11.5		
 @aigentrica/mcp	1.1.0	2026-12-06	
-@aikdna/kdna-mcp-server	0.8.11	2026-12-13	
-@aimarket/warden	0.43.0	2026-12-13	
+@aijacob/baseload	0.1.1	2026-12-20	mcp
+@aikdna/kdna-mcp-server	0.9.0	2026-12-20	
+@aikitstudio/agul-mcp	0.1.1	2026-12-20	
+@aimarket/warden	0.43.5	2026-12-20	
 @aimino/fast-html-mcp-server	0.1.2		
 @ainative/browser-mcp	1.1.2		
 @ainative/gtm-mcp	0.4.2		
@@ -98,14 +107,17 @@
 @aio-geo/mcp-server	0.3.7		
 @aioproductoscom/mcp	0.19.3	2026-12-06	
 @aioproductoscom/mcp-studio	0.2.6	2026-12-06	
+@aipages/mcp	1.1.1	2026-12-20	
+@air-security/skilltotal	0.3.0	2026-12-20	mcp
 @aivolution/isitdone	0.11.0		
 @aiwerk/mcp-server-vault	0.2.1		
 @aiworkdeck/mcp-stdio-bridge	0.1.2	2026-12-13	
-@ajsmonty/adobe-mcp	1.1.1	2026-12-06	
+@ajsmonty/adobe-mcp	1.5.2	2026-12-20	
 @akoskomuves/appstoreconnect-mcp	1.0.1		
 @akr1166org/rules-mcp	0.3.1		
 @akutishevsky/lunchmoney-mcp	4.0.1		
 @alchm/mcp-server	1.6.0		
+@alexlaway/casemanager	0.5.1	2026-12-20	
 @algorismus/elementor-ultra-mcp	1.0.1		
 @algovoi/mcp-server	1.1.3		
 @aliasmode/anyfetch	0.8.4		
@@ -116,19 +128,20 @@
 @allratestoday/central-bank-mcp	0.3.2		
 @almostjacked/fitness-tools-mcp	0.3.4		
 @aloth/cred1	2026.11.10		
-@aloth/olcli	1.2.1	2026-12-13	olcli-mcp
+@aloth/olcli	1.3.0	2026-12-20	olcli-mcp
 @alpacacloud/mcp	1.4.2		
 @altronis/sgdata-mcp	0.5.2		
 @alvincrave/gtasks-mcp	0.2.0		
 @alxpark/propresenter-mcp	1.0.1		
-@amcharts/amcharts5-mcp	1.11.3	2026-12-13	
-@amerged/ohmyhost-mcp	0.1.108	2026-12-13	
-@anaella/mcp	0.17.4	2026-12-06	
+@amcharts/amcharts5-mcp	1.14.0	2026-12-20	
+@amerged/ohmyhost-mcp	0.1.119	2026-12-20	
+@anaella/mcp	0.17.5	2026-12-20	
 @andezdev/tokenlite-mysql-mcp	5.0.0		
 @andreymudri/vault-mcp	0.6.0		
 @angelscript-tools/mcp	0.1.2	2026-12-06	
 @angrydad67/fabric-mcp-server	1.0.0		
-@ankimcp/anki-mcp-server	0.28.0	2026-12-06	
+@aniron/mcp	0.1.2	2026-12-20	
+@ankimcp/anki-mcp-server	0.28.1	2026-12-20	
 @anmezing/lce-cloud	1.6.9	2026-12-13	
 @ansvar/austrian-law-mcp	1.0.3		
 @ansvar/belgian-law-mcp	1.0.0		
@@ -162,50 +175,59 @@
 @anurag134/nexusmcp	1.0.5	2026-12-06	
 @anyforge/mcp-server	3.31.0	2026-12-13	
 @anyproto/anytype-mcp	1.0.7		
-@apex-inc/mcp-server	0.84.4	2026-12-13	
-@apideck/mcp	0.1.13		
+@aparte/docs-mcp	1.1.2	2026-12-20	
+@apex-inc/mcp-server	0.87.0	2026-12-20	
+@apideck/mcp	1.0.0	2026-12-20	start
 @apifreaks/mcp	2.6.0		
 @apireno/domshell	2.0.12	2026-12-06	
 @apiwings/mcp	0.2.2	2026-12-13	
-@apparelhub/mcp-server	0.29.0	2026-12-13	
+@apparelhub/mcp-server	0.32.0	2026-12-20	
 @appcraft-io/mcp-server	0.1.2		
 @appdeploy/mcp	0.3.1	2026-12-13	
 @appfigures/cli	4.0.0		
+@appgain.io/connectgain-mcp-server	0.2.0	2026-12-20	
 @applied-manifold/spatial-compiler	0.1.14	2026-12-06	
-@applistinglab/mcp	0.1.7	2026-12-13	
+@applistinglab/mcp	0.1.8	2026-12-20	
 @applitools/mcp	0.11.1	2026-12-13	
 @appmonster/mcp-coupang	0.2.0		
 @appmonster/mcp-landed-cost	0.1.0		
 @appmonster/mcp-naver-commerce	0.3.0		
 @appmonster/mcp-world-calendar	0.1.0		
-@appsoftwareltd/etherpk-mcp	1.17.0	2026-12-13	serve
+@appsoftwareltd/etherpk-mcp	1.22.0	2026-12-20	serve
 @appteck/agent-firewall-mcp	0.1.4	2026-12-13	
-@apso/cli	0.59.7	2026-12-13	mcp serve
+@apso/cli	1.4.5	2026-12-20	mcp serve
+@aqb-foundation/trade-mcp	2.5.0	2026-12-20	
 @aqentra/datum	0.1.4	2026-12-13	mcp
-@aquex/reasonbook	4.18.1	2026-12-13	
+@aquex/reasonbook	4.19.0	2026-12-20	
 @arcade1v1/mcp	0.13.0	2026-12-13	
-@arcadia-finance/mcp-server	0.9.0	2026-12-13	
+@arcadia-finance/mcp-server	0.10.0	2026-12-20	
 @arcangel.ai/mcp	0.2.0		
 @archform/mcp	0.2.2		
 @archipelagodex/archipelago-x402-mcp	0.1.1		
+@archseed/cli	0.3.3	2026-12-20	mcp
+@archwayai/action-ledger	0.2.1	2026-12-20	mcp
+@archwayai/connections-mcp	0.2.0	2026-12-20	
 @arcxs-protocol/mcp-server	1.0.3		
+@ardacankyaa/chalko	2.0.3	2026-12-20	mcp
 @argosvix/mcp-server	1.1.2		
 @arielbk/anki-mcp	2.1.2	2026-12-13	
 @arikusi/deepseek-mcp-server	2.5.1	2026-12-06	
-@arkwarden/mcp	0.1.1	2026-12-13	
+@arkwarden/mcp	0.2.1	2026-12-20	
 @artymclabin/gmail-mcp	1.2.4		
 @arxo/mcp-charter	0.1.8		
 @arxo/mcp-picc	0.3.11		
 @aryam/fixmap	0.9.26	2026-12-13	mcp
+@aryaminus/controlkeel	0.2.29	2026-12-20	
 @aryanbv/pdf-toolkit-mcp	0.3.1		
 @ascentws/sytecheck-mcp	0.1.4		
-@ash_j1997/ffmpeg-mcp-server	0.7.3	2026-12-06	
+@asecret/cli	0.2.0	2026-12-20	mcp
+@ash_j1997/ffmpeg-mcp-server	0.8.0	2026-12-20	
 @asjackson/androidbuild-mcp	0.1.1		
 @ask-llm/antigravity-mcp	0.8.1		
 @ask-llm/claude-mcp	0.2.0		
 @ask-llm/codex-mcp	0.9.0		
 @ask-llm/gemini-mcp	2.0.0		
-@ask-llm/mcp	1.11.1	2026-12-13	
+@ask-llm/mcp	1.12.0	2026-12-20	
 @ask-llm/ollama-mcp	0.7.0		
 @astralchemist/matchstick	0.1.0-alpha.4		
 @astramindapp/mcp-server	0.32.3	2026-12-13	
@@ -215,12 +237,14 @@
 @astudioplus/tempera-mcp	0.4.29		
 @asyntai/mcp	1.0.1		
 @ataraxy-labs/sem	0.30.1	2026-12-13	mcp
-@ateam-ai/mcp	0.4.135	2026-12-13	
+@ateam-ai/mcp	0.4.141	2026-12-20	
 @athenode/cli	0.10.7		
-@atlassian-dc-mcp/bitbucket	0.44.0	2026-12-13	
-@atlassian-dc-mcp/jira	0.44.0	2026-12-13	
+@atlassian-dc-mcp/bitbucket	0.46.0	2026-12-20	
+@atlassian-dc-mcp/jira	0.46.0	2026-12-20	
 @atomicmail/mcp-modelcontextprotocol	0.3.37	2026-12-13	
 @attestwire/mcp	1.2.2		
+@attocash/marketplace-mcp	1.7.0	2026-12-20	
+@attocash/mcp	1.7.0	2026-12-20	
 @attrove/mcp	0.6.0		
 @audiolabtools/mcp-server	0.5.5		
 @audivo/mcp	0.4.2		
@@ -230,28 +254,33 @@
 @automatelab/ai-seo-mcp	0.1.1		
 @automatelab/n8n-mcp	0.3.0		
 @autopo/mcp	0.6.16	2026-12-13	
-@autorag/librarian	2.16.4	2026-12-13	
+@autorag/librarian	2.17.5	2026-12-20	
 @autostackup/marketing	0.1.7		
 @autostackup/sales	0.1.6		
 @av-leschinskiy/moodle-mcp	0.6.0	2026-12-06	
-@avakit/mcp	0.3.0		
+@avakit/mcp	0.4.0	2026-12-20	
 @avclabs.ai/media-mcp	0.2.0		
 @awareness.market/local	0.21.1		
 @axint/compiler	0.6.0		
 @azure/mcp	3.0.0-beta.48		
 @azure/mcp-template	0.0.12-alpha.5932986		
-@b3iq/mcp	0.3.4	2026-12-13	
+@b3iq/mcp	0.3.5	2026-12-20	
+@babylonjs/flow-graph-mcp-server	9.40.0	2026-12-20	
+@babylonjs/npe-mcp-server	9.40.0	2026-12-20	
+@backblaze-labs/b2-mcp	0.2.4	2026-12-20	
 @backwrite/mcp	0.3.5	2026-12-13	
+@badgebeacon/mcp	2.0.2	2026-12-20	
 @barissozudogru/release-intel-mcp	0.7.2		
 @basementuniverse/jsonpad-docs-mcp	0.1.0		
 @basementuniverse/jsonpad-mcp	0.1.0		
 @basis1/mcp	0.3.2		
-@baytekdev/agile-analytics-mcp	6.90.0	2026-12-13	
+@baytekdev/agile-analytics-mcp	6.91.0	2026-12-20	
 @bayway/janusmcp	0.6.2		
 @beacio/mcp	1.0.1		
 @bekirdag/pigeonpost	0.7.21		
 @benchboss/mcp-client	0.3.1		
-@bicharts/chart-mcp	0.6.148	2026-12-13	
+@beremaran/godot-agent-loop	3.0.3	2026-12-20	
+@bicharts/chart-mcp	0.6.155	2026-12-20	
 @bilig/workpaper	1.1.0		
 @billnobill/trello-mcp-server	1.1.0		
 @binaryandthread/mcp	0.4.7		
@@ -259,10 +288,12 @@
 @bitcompare/mcp-server	1.2.0		
 @bitget-ai/bitget-agent-mcp	3.0.2		
 @bitpal/mcp	0.1.5		
+@bivelio/savings-layer	1.2.12	2026-12-20	mcp
 @black-duck/mcp-server	1.1.8		
 @blackforge-so/mcp	0.5.0		
-@blackwell-systems/agent-lsp	0.28.0	2026-12-13	
+@blackwell-systems/agent-lsp	0.30.0	2026-12-20	
 @blackwell-systems/knowing	0.16.0		
+@blinkdotnew/blinkvm-mcp	1.0.4	2026-12-20	
 @blockrun/mcp	0.60.3	2026-12-13	
 @blogautomation/mcp-server	1.0.1		
 @bolthub/mcp	0.7.2		
@@ -276,16 +307,16 @@
 @braincloud/mcp-helper	6.0.0		
 @braynexservices/nigeria-mcp-grid3-boundaries	0.1.1		
 @braynexservices/nigeria-mcp-trade-intel	0.3.6		
-@brightdata/mcp	5.0.0	2026-12-13	
-@browsa/mcp	0.16.0	2026-12-13	
-@browserless.io/mcp	1.55.0	2026-12-13	
+@brightdata/mcp	5.1.0	2026-12-20	
+@browsa/mcp	0.20.0	2026-12-20	
+@browserless.io/mcp	1.57.0	2026-12-20	
 @brunopompeo/brazil-ai-x402-mcp	2.7.2		
 @buddygeo/mcp-server	1.3.3	2026-12-06	
 @budna-marketplace/mcp	0.9.0		
 @bugmojo/mcp-server	0.2.1		
 @buildinternet/uploads	0.65.0	2026-12-13	mcp
 @buildtree/mcp	0.1.2		
-@bukdesk/cloud-mcp	1.4.0	2026-12-13	
+@bukdesk/cloud-mcp	2.0.0	2026-12-20	
 @bullrundata/market-intelligence	0.1.2		
 @buoy-gg/mcp	7.0.41		
 @burtthecoder/mcp-shodan	1.0.22	2026-12-06	
@@ -293,42 +324,45 @@
 @busca-agentes/mcp	0.3.0	2026-12-06	
 @businesskit/agent	1.0.11	2026-12-13	
 @buzzr/mcp	5.1.0		
-@bytebase/dbhub	2.2.0	2026-12-13	
+@bytebase/dbhub	2.3.0	2026-12-20	
 @cablate/mcp-google-map	0.0.69	2026-12-06	
-@cachly-dev/mcp-server	0.14.49	2026-12-13	
+@cachly-dev/mcp-server	0.14.67	2026-12-20	
 @cadence-os/mcp	0.2.0	2026-12-13	
 @caelaralabs/mcp	1.3.4	2026-12-06	
 @caelaralabs/open-edge-mcp	1.1.2	2026-12-13	
-@caelo-cms/mcp-server	0.12.32	2026-12-13	
+@caelo-cms/mcp-server	0.12.37	2026-12-20	
+@caliper-io/edgar-lens	0.1.2	2026-12-20	
+@caliper-io/web-trust	0.1.2	2026-12-20	
 @callmarcus/securityscorecard-mcp	2.0.0		
-@calypsohq/elephant-mcp-server	1.8.1	2026-12-06	
+@calypsohq/elephant-mcp-server	2.1.0	2026-12-20	
 @cancelyoursaas/publishr-mcp	0.1.3	2026-12-13	
+@cancelyoursaas/seo-mcp	0.3.2	2026-12-20	
 @cancelyoursaas/x-mcp	0.1.3	2026-12-13	
-@canonry/canonry	7.147.3	2026-12-13	canonry-mcp
+@canonry/canonry	7.167.0	2026-12-20	canonry-mcp
 @cap-js/mcp-server	0.1.0	2026-12-06	
 @capawesome/capacitor-mcp	0.0.1		
-@capgo/cli	8.124.0	2026-12-13	mcp
-@cappz/market	16.10.3	2026-12-13	mcp
+@capgo/cli	8.129.1	2026-12-20	mcp
+@cappz/market	16.21.1	2026-12-20	mcp
 @captain_americka/tsiky-mcp	1.0.2		
-@carbium/mcp	0.1.6	2026-12-06	
-@cargo-ai/cli	1.0.167	2026-12-13	mcp
+@carbium/mcp	0.1.8	2026-12-20	
+@cargo-ai/cli	1.0.168	2026-12-20	mcp
 @carlwr/zshref-mcp	0.1.0-alpha.5		
 @carrierllc/mcp	0.13.97	2026-12-06	
 @cashfreepayments/cashfree-mcp	1.0.1		
 @catalystdesk/mcp-server	1.5.0	2026-12-13	
 @catscan/mcp	1.0.10	2026-12-06	
 @cenogram/mcp-server	0.6.0		
-@ceraph/react-native-mcp	1.2.3	2026-12-13	
+@ceraph/react-native-mcp	1.2.4	2026-12-20	
 @certnode/mcp-server	1.2.2		
 @cesteral/cm360-mcp	1.3.0		
 @cesteral/dbm-mcp	4.0.0		
-@cesteral/dv360-mcp	5.2.1	2026-12-13	
+@cesteral/dv360-mcp	6.0.0	2026-12-20	
 @cesteral/gads-mcp	1.4.0		
-@cesteral/meta-mcp	5.2.1	2026-12-13	
+@cesteral/meta-mcp	6.0.0	2026-12-20	
 @cesteral/msads-mcp	1.3.0		
 @chandra14/facet-check	0.1.0		
-@chanmeng666/archlang-mcp	0.2.61	2026-12-13	
-@chappibunny/repolens	1.19.2	2026-12-13	
+@chanmeng666/archlang-mcp	0.2.62	2026-12-20	
+@chappibunny/repolens	1.20.3	2026-12-20	
 @checkbox-site/mcp	0.4.16	2026-12-06	
 @checkview/mcp-server	1.1.26	2026-12-13	
 @chieflab/mcp-server	0.1.0		
@@ -341,7 +375,8 @@
 @chrischall/office-outlook-mcp	0.13.0		
 @chrischall/skill-mcp	1.2.3		
 @chrischall/therapyportal-mcp	0.5.0		
-@chrischall/warapp-mcp	0.42.3	2026-12-13	
+@chrischall/warapp-mcp	0.47.0	2026-12-20	
+@cieltan/oss-guard	1.1.0	2026-12-20	
 @cirdanops/cli	0.9.0		
 @cite42/mcp	0.12.0	2026-12-13	
 @claimseed/mcp	0.8.0		
@@ -350,28 +385,29 @@
 @clawcall/mcp	0.1.0		
 @clawwork/mcp	0.1.3		
 @clean-tools/mcp	0.1.1		
-@cleanlanguage/mcp	0.33.198	2026-12-06	
+@cleanlanguage/mcp	0.33.249	2026-12-20	
 @cleanor/mcp	0.6.1		
 @clearlist/mcp-server	0.10.2		
 @cleocode/cleo	2026.3.35	2026-12-13	--mcp-server
-@clipform/mcp-server	6.9.5	2026-12-13	
+@clipform/mcp-server	6.16.0	2026-12-20	
 @cliping2077/somnia	1.3.6	2026-12-13	
-@clipwright/mcp-server	0.97.0	2026-12-13	
+@clipwright/mcp-server	0.99.0	2026-12-20	
 @clipy/mcp	0.18.0		
 @cloakedagent/sdk	0.2.0		
-@cloudbase/cloudbase-mcp	2.38.4	2026-12-13	
+@cloudbase/cloudbase-mcp	2.39.1	2026-12-20	
 @cloudinary/analysis-mcp	0.5.3		
 @cloudinary/environment-config-mcp	0.6.4		
 @clusteragent/cluster-mcp	1.0.12	2026-12-13	
 @cmpose/mcp	4.0.1	2026-12-06	
-@cmssy/mcp-server	0.155.1	2026-12-13	
+@cmssy/mcp-server	0.159.0	2026-12-20	
 @coaspe/sap-abap-mcp	2.3.0	2026-12-13	serve
 @cocaxcode/devflow-mcp	0.1.8		
-@codedroid/mcp	0.1.53	2026-12-13	
+@codapult/guard	0.14.2	2026-12-20	
+@codedroid/mcp	0.1.59	2026-12-20	
 @codefuturist/email-mcp	0.6.0	2026-12-06	
 @codehabits/mcp	0.1.4		
 @codeledger/cli	0.10.82	2026-12-13	mcp start
-@codescene/codehealth-mcp	0.3.1	2026-12-06	
+@codescene/codehealth-mcp	1.5.27	2026-12-20	
 @codespar/mcp-amazon	0.2.0-alpha.3		
 @codespar/mcp-bind-erp	0.2.2		
 @codespar/mcp-btg	0.1.0-alpha.3		
@@ -401,8 +437,9 @@
 @codesys/mcp-toolkit	2.16.1	2026-12-13	
 @codyklim/godot-mcp	0.2.0	2026-12-13	
 @coherenceos/mcp-server	0.2.3		
-@cohorra/mcp	0.3.10	2026-12-13	
+@cohorra/mcp	0.3.12	2026-12-20	
 @coldleads/mcp-server	1.0.2		
+@collhub/mcp	1.9.2	2026-12-20	
 @commenteme/vtex-io-mcp	0.2.0		
 @commerceforai/mcp	0.1.11		
 @commonlyai/mcp	0.3.69	2026-12-13	
@@ -411,6 +448,7 @@
 @complyedge/mcp	0.2.4		
 @compressor-app/cli	1.0.2	2026-12-13	mcp
 @conarium-ai/core	0.3.11	2026-12-13	
+@concord-ai/concord-mcp	0.29.1	2026-12-20	
 @conduitai-app/mcp-server	1.299.1		
 @configcat/mcp-server	0.1.3	2026-12-06	
 @conformo/mcp-server	0.2.5		
@@ -418,20 +456,21 @@
 @connorbritain/mssql-mcp-reader	0.3.1	2026-12-06	
 @connorbritain/mssql-mcp-server	0.4.5		
 @conorbronsdon/op3-mcp	0.2.0		
-@conorbronsdon/postlint-mcp	1.1.1	2026-12-06	
-@conorbronsdon/substack-mcp	1.4.0	2026-12-06	
+@conorbronsdon/postlint-mcp	1.2.0	2026-12-20	
+@conorbronsdon/substack-mcp	1.7.0	2026-12-20	
 @contentasoft/cad-converter-mcp	1.0.2		
 @contentasoft/contenta-converter-mcp	1.0.2		
 @contentasoft/videorecompress-mcp	1.0.2		
 @contentrain/mcp	3.12.3		
 @contextlayer/mcp	0.0.3		
-@contextstream/mcp-server	1.0.167	2026-12-13	
+@contextstream/mcp-server	1.0.179	2026-12-20	
+@conto_finance/mcp-server	0.15.0	2026-12-20	
 @contrie/mcp	0.2.3	2026-12-13	
 @convai/analytics-mcp	0.2.5		
-@convertcom/mcp-server	0.0.1-beta.29	2026-12-13	
+@convertcom/mcp-server	0.0.1-beta.31	2026-12-20	
 @coo-quack/calc-mcp	2.1.7		
 @coolicons/mcp	5.4.0		
-@copado/agentia-cli	1.22.0	2026-12-13	mcp start
+@copado/agentia-cli	1.26.0	2026-12-20	mcp start
 @copilot-datagate/cli	0.4.0		
 @copperline/rendex-mcp	1.8.2		
 @coppica/persuasion-mcp	1.0.7		
@@ -446,7 +485,7 @@
 @crabcrop/mcp	0.16.0		
 @crabeye-ai/crabeye-mcp-bridge	1.3.0		
 @craftsamo/git-tools	0.5.0		
-@craftsamo/writing-tools	0.2.1	2026-12-13	
+@craftsamo/writing-tools	0.2.2	2026-12-20	
 @creditsync-pro/mcp	1.20.1		
 @crela/mcp	1.5.0		
 @crewone/mcp-server	0.2.0		
@@ -454,12 +493,17 @@
 @crossly/mcp	0.3.1	2026-12-06	
 @cryptoapis-io/mcp-simulate	0.5.0		
 @cryptoapis-io/mcp-x402-accept	0.1.1		
+@cryptoslip/mcp	1.2.0	2026-12-20	
+@ctrlswing/bing-ads-mcp	1.3.4	2026-12-20	
+@ctrlswing/google-ads-mcp	1.2.1	2026-12-20	
 @cubibasehq/mcp	0.2.9	2026-12-13	
 @cubiczan/agent-conductor	0.1.0		
 @cubiczan/chp-mcp	0.1.2		
+@cuehuman/mcp	1.0.4	2026-12-20	
 @currencyfreaks/mcp	1.0.1		
 @custoden/mcp	0.3.0	2026-12-06	
-@cutoptim/mcp	0.1.0		
+@cutoptim/mcp	0.1.7	2026-12-20	
+@cvil/deepchart-mcp	0.2.0	2026-12-20	
 @cyanheads/art-institute-chicago-mcp-server	0.3.2		
 @cyanheads/arxiv-mcp-server	1.8.3		
 @cyanheads/attack-surface-mcp-server	0.6.2		
@@ -482,7 +526,7 @@
 @cyanheads/fcc-broadband-mcp-server	0.5.1		
 @cyanheads/first-epss-mcp-server	0.2.0		
 @cyanheads/gbif-biodiversity-mcp-server	0.8.0		
-@cyanheads/git-mcp-server	3.0.1	2026-12-13	
+@cyanheads/git-mcp-server	3.0.3	2026-12-20	
 @cyanheads/grantsgov-mcp-server	0.2.0		
 @cyanheads/guardian-mcp-server	0.3.0		
 @cyanheads/iana-registries-mcp-server	0.3.0		
@@ -490,7 +534,7 @@
 @cyanheads/inaturalist-mcp-server	0.3.2		
 @cyanheads/interpro-mcp-server	0.2.0		
 @cyanheads/macos-mcp-server	0.5.0		
-@cyanheads/mcp-ts-core	0.13.26	2026-12-06	
+@cyanheads/mcp-ts-core	0.13.27	2026-12-20	
 @cyanheads/met-museum-mcp-server	0.10.1		
 @cyanheads/noaa-cdo-mcp-server	0.1.15		
 @cyanheads/noaa-spaceweather-mcp-server	0.5.0		
@@ -528,7 +572,7 @@
 @czagents/isir	0.2.3		
 @czagents/sanctions	0.1.4		
 @daghis/teamcity-mcp	2.16.1	2026-12-06	
-@dangahagan/weather-mcp	1.74.30	2026-12-13	
+@dangahagan/weather-mcp	1.91.2	2026-12-20	
 @dannyphan190/anti-rea-mcp	3.3.6	2026-12-13	
 @darkhorseone/mcp-server-uk-parliament-commonsvotes	1.0.1		
 @darkhorseone/mcp-server-uk-parliament-interests	1.0.1		
@@ -539,7 +583,7 @@
 @darkmatterhub/mcp-server	0.3.1		
 @dashiro/tacitus-mcp-server	0.1.3		
 @databasin/mcp-client	0.2.3		
-@databrainhq/mcp-server	0.3.1	2026-12-13	
+@databrainhq/mcp-server	0.3.2	2026-12-20	
 @davesheffer/hunch	1.38.1	2026-12-13	mcp
 @davidfuchs/mcp-uptime-kuma	0.18.0	2026-12-13	
 @davidweb3-ctrl/mcp-git-enhanced	1.0.0		
@@ -547,8 +591,9 @@
 @dbhawk/mcp	0.4.2		
 @dbx-app/mcp-server	0.1.3	2026-12-06	
 @debridge-finance/debridge-mcp	0.1.5		
-@debugbundle/mcp	1.31.1	2026-12-13	
-@debugmcp/mcp-debugger	0.27.0	2026-12-13	stdio
+@debugai/mcp	2.11.0	2026-12-20	
+@debugbundle/mcp	1.35.0	2026-12-20	
+@debugmcp/mcp-debugger	0.27.2	2026-12-20	stdio
 @decantr/mcp-server	3.11.5		
 @decionis/mcp	0.6.0		
 @decodo/mcp-server	1.7.0		
@@ -566,21 +611,22 @@
 @dexmond/mcp-server	2.7.1	2026-12-13	
 @dexun/adwhiz-mcp	0.2.0		
 @dfm-fi/agent	0.2.2549	2026-12-13	
-@diagrammo/dgmo-mcp	0.29.22	2026-12-13	
+@diagrammo/dgmo-mcp	0.29.23	2026-12-20	
 @diagrams-so/mcp	1.4.7		
 @dicepdf/mcp	0.1.0		
-@diffci.com/diffci	0.3.92	2026-12-13	mcp
+@diffci.com/diffci	0.3.102	2026-12-20	mcp
 @digestseo/mcp-geo	0.3.30		
-@digital-lake/modelcanon	0.4.1	2026-12-13	
+@digital-lake/modelcanon	0.4.2	2026-12-20	
 @dinesh-nalla-se/chrome-devtools-mcp	0.10.2		
 @dinesh-nalla-se/playwright-mcp	0.0.47		
-@dinglebear/labby	2.10.0	2026-12-13	mcp
+@dinglebear/labby	2.11.0	2026-12-20	mcp
 @dir-ai/voyager	1.4.0		
 @dir-ai/voyager-agent	0.22.0		
 @disane-dev/weishaupt-wem-mcp-server	0.2.0		
-@discourse/mcp	0.3.1	2026-12-06	
+@discourse/mcp	0.4.1	2026-12-20	
 @dishui/motion-mcp	1.0.1		
 @diwan-ai/mcp	0.2.0	2026-12-13	
+@dmytro-prototypes/cad-control-mcp-server	0.1.28	2026-12-20	
 @dmytro-prototypes/control-mcp-server	0.1.16		
 @dmzagent/skill-builder-mcp	1.0.1		
 @dnsdoctor/mcp	1.21.1		
@@ -597,24 +643,25 @@
 @documentero/mcp	0.1.2		
 @docupipe/mcp	0.1.0		
 @docweave/mcp	0.2.0		
-@dollhousemcp/mcp-server	2.0.45	2026-12-06	
+@dollhousemcp/mcp-server	2.1.3	2026-12-20	
 @domainkits/mcp	2.1.3		
 @dominion525/familiar-mcp	0.1.2		
 @doomscrollr/mcp-server	1.1.2		
+@dos.ai/law	0.16.0	2026-12-20	mcp-proxy
 @dotworkout/mcp	0.8.0	2026-12-13	
 @dpantani/tdmcp	0.13.2		
 @dpesch/mantisbt-mcp-server	1.19.1	2026-12-06	
 @drantoniou/uploadcheck-mcp	0.1.1		
-@drawio/mcp	1.13.2	2026-12-06	
+@drawio/mcp	1.15.1	2026-12-20	
 @dreamworkhq/mcp	1.12.0	2026-12-06	
-@driftwest/mcp-server	1.20.0	2026-12-13	
+@driftwest/mcp-server	1.29.0	2026-12-20	
 @droidagentkit/launcher	0.3.2-alpha		
 @drop2run/mcp	1.5.1		
-@dropspot/mcp	1.3.1	2026-12-06	
+@dropspot/mcp	1.5.1	2026-12-20	
 @dryplate/mcp	0.1.2		
 @dsbissett/office-addin-mcp	0.8.0		
 @dudko.dev/baton-mcp	0.2.0		
-@duom/cli	1.3.1	2026-12-13	mcp
+@duom/cli	1.4.1	2026-12-20	mcp
 @duongkhuong/mcp-redmine	1.1.3		
 @dustinhansen/plex-mcp	0.12.0	2026-12-13	
 @dxpert/mcp	0.2.1		
@@ -627,22 +674,22 @@
 @e-labus/mcp	1.0.6		
 @easyi18n.com/cli	1.3.0		
 @easylabs/mcp-server	0.5.0		
-@eat-pray-ai/yutu	0.11.1		
+@eat-pray-ai/yutu	0.11.2	2026-12-20	mcp --mode stdio
 @echosaw/mcp-server	2.2.0		
 @echothread/mcp	0.1.0		
 @ecocitizenz/ecz-id-mcp-verifier	0.9.0		
 @edgecasehuman/droidsight	1.0.0		
-@edgegap/mcp	0.23.0	2026-12-06	
+@edgegap/mcp	0.26.0	2026-12-20	
 @edicodes/lifeos-mcp	2.0.0		
 @edititall/mcp	0.2.1		
 @edks/mcp	0.6.1		
-@edubase/mcp	2.0.23	2026-12-13	
+@edubase/mcp	2.1.1	2026-12-20	
 @eigenart/agentshield-mcp	0.1.3		
 @eilodon/calm-mcp	0.8.0		
 @ekwo-ai/mcp	0.29.0	2026-12-06	
-@electron-stagewright/core	0.11.0	2026-12-13	--tool-profile essential
+@electron-stagewright/core	0.12.0	2026-12-20	--tool-profile essential
 @elisym/elisym-mcp	0.8.9		
-@elitedcs/ghl-mcp	3.97.33	2026-12-13	
+@elitedcs/ghl-mcp	3.97.37	2026-12-20	
 @ellamaxine/actual-budget-mcp	1.0.3	2026-12-13	
 @ellul-estate/abutly-com-abutly-tools-mcp	1.0.0		
 @ellul-estate/amortlane-com-amortlane-worksheets-mcp	1.0.0		
@@ -651,11 +698,12 @@
 @ellul-estate/clientvo-com-clientvo-tools-mcp	1.0.0		
 @ellul-estate/consentvia-com-consentvia-tools-mcp	1.0.0		
 @ellul-estate/diningco-co-uk-shop-mcp	1.0.0		
-@emergent-wisdom/meaning-model-mcp	0.19.0		
-@enclaus/mcp	0.11.0	2026-12-13	
+@email-love/cli	0.1.0	2026-12-20	mcp
+@emergent-wisdom/meaning-model-mcp	0.24.0	2026-12-20	
+@enclaus/mcp	0.12.0	2026-12-20	
 @energio/holded-mcp	1.5.1		
 @entyrix/mcp	0.2.2		
-@erayendes/asc-mcp	3.6.0	2026-12-13	
+@erayendes/asc-mcp	3.6.3	2026-12-20	
 @erikirby/brand-monitor	1.0.0		
 @erikirby/domain-intel	1.0.0		
 @erikirby/web-network-tools	1.0.0		
@@ -663,15 +711,16 @@
 @esaio/esa-mcp-server	0.15.2	2026-12-06	
 @etchv-labs/mcp-server	1.6.0		
 @ethersflow/mcp-server	0.3.3		
-@eusend_dev/mcp	0.18.2	2026-12-13	
+@eusend_dev/mcp	0.18.4	2026-12-20	
 @event4u/agent-config	20.13.0	2026-12-13	mcp-server
 @everformat/mcp-server	1.1.0	2026-12-13	
 @evidinvest/mcp-server	1.2.2		
 @evonx/mcp	0.2.0	2026-12-06	
 @exerciseapi/mcp-server	1.0.10	2026-12-06	
 @exeris/ai-bridge	0.8.0		
-@exhaustive-ui/mcp	22.22.1	2026-12-13	
-@extension.dev/mcp	12.3.1	2026-12-13	--features local,platform
+@exhaustive-ui/mcp	22.23.0	2026-12-20	
+@expensebot/mcp-server-auth	0.6.28	2026-12-20	
+@extension.dev/mcp	12.4.0	2026-12-20	--features local,platform
 @extentos/mcp-server	0.11.63	2026-12-13	
 @externalsoftware/recount-mcp	1.0.0		
 @extremely-agency/mcp	0.1.1		
@@ -682,36 +731,37 @@
 @fabiocv/mcp	0.6.4	2026-12-06	
 @fabioov/moodle-mcp	0.1.1		
 @fablenator/tiled-mcp	1.0.3		
-@facthouse/mcp	0.52.0	2026-12-13	
+@facthouse/mcp	0.60.1	2026-12-20	
 @facultiai/mcp-server	1.0.7		
 @fairseal/mcp-server	0.2.4		
 @faqai/mcp-server	0.5.1		
 @fascia-run/mcp-server	0.1.1		
 @faviovazquez/showtime-mcp	0.4.6		
-@feimacode/open-design-agent-kit-mcp	0.5.0	2026-12-06	
-@ferscloud/fers-mcp	2.136.0	2026-12-13	
-@ffschrattenecker/tm1-mcp-server	11.5.1	2026-12-13	
+@feimacode/open-design-agent-kit-mcp	0.6.3	2026-12-20	
+@ferscloud/fers-mcp	2.144.0	2026-12-20	
+@ffschrattenecker/tm1-mcp-server	12.0.1	2026-12-20	
 @file-kiwi/filekiwi-mcp-server	1.0.10		
 @filearchitect/blankfiles-mcp	1.0.1		
-@filelayer/core	0.37.2	2026-12-13	-p @filelayer/core -p pg -p @modelcontextprotocol/sdk -p zod filelayer-mcp
+@filelayer/core	0.38.1	2026-12-20	-p @filelayer/core -p pg -p @modelcontextprotocol/sdk -p zod filelayer-mcp
 @filooapp/mcp-server	0.2.0		
-@firfi/huly-mcp	0.57.0	2026-12-06	
+@firfi/huly-mcp	0.57.1	2026-12-20	
 @firfi/voila-mcp	0.3.0		
 @first-ch/tools-mcp	0.77.0	2026-12-13	
 @firsthandapi/mcp-server	0.3.1		
+@fkadev/prompts.chat-mcp	1.0.9	2026-12-20	
 @flarelink/mcp	0.1.2		
 @flarewatch/mcp	0.1.5		
-@fleetloom/mcp	0.6.0	2026-12-13	
+@fleetloom/mcp	0.8.0	2026-12-20	
 @flightradar24/fr24api-mcp	1.0.1		
 @flisk-sh/flisk	1.4.85	2026-12-13	mcp
 @florianbruniaux/dep-scope	0.4.2		
 @flowrelay/mcp-server	1.10.3	2026-12-06	
-@flydocs/cli	1.3.48	2026-12-13	mcp
+@flydocs/cli	1.3.49	2026-12-20	mcp
 @focusgts/aep-mcp-server	0.11.1		
 @fonteum/mcp	0.2.2		
 @forestrie/mcp-verify	0.10.0	2026-12-13	
-@foreverlearning/conversations-mcp	0.1.21	2026-12-13	
-@foreverlearning/learn-mcp	0.1.21	2026-12-13	
+@foreverlearning/conversations-mcp	0.1.22	2026-12-20	
+@foreverlearning/learn-mcp	0.1.22	2026-12-20	
 @foreverworks/mcp-eas	0.1.3		
 @foreverworks/mcp-home-assistant	0.1.2		
 @forgemeshlabs/aso-audit-mcp	0.4.6		
@@ -721,24 +771,27 @@
 @formatika/mcp	0.1.2		
 @formatix-ai/mcp	0.1.1		
 @formfeed/mcp	0.3.36	2026-12-13	
-@formio/mcp	1.0.1	2026-12-06	
+@formio/mcp	1.0.2	2026-12-20	
+@fortitude-omnis/humanizer-mcp	1.1.0	2026-12-20	
 @forwardemail/mcp-server	1.0.7		
 @fouradata/mcp	0.12.3	2026-12-13	
 @frame-relay/cli	0.1.0-beta.0		
-@frase/mcp-server	0.32.0	2026-12-13	
+@frase/mcp-server	0.37.0	2026-12-20	
 @freevectoricons/mcp	0.3.0-beta.3		
 @furrowforms/mcp	1.0.1		
 @fusionauth/mcp-api	0.1.14		
 @fuwang/mcp-upload	0.1.3	2026-12-13	
-@g-digital/mcp-gocertius	2.1.3	2026-12-06	
-@gaiventures/pilotfish-mcp	0.1.165	2026-12-13	
-@gaiventures/pilotfish-mcp-managed	0.1.67	2026-12-13	
+@fyio/buildfyio-mcp	0.6.0	2026-12-20	
+@g-digital/mcp-gocertius	2.3.0	2026-12-20	
+@gaiventures/pilotfish-mcp	0.1.166	2026-12-20	
+@gaiventures/pilotfish-mcp-managed	0.1.68	2026-12-20	
+@galatrix/cli	0.1.2	2026-12-20	mcp
 @galaxy-stack/nebula-mcp	1.0.2		
 @gamaze/hicortex	0.29.9	2026-12-06	
-@gangfun/cli	0.57.0	2026-12-13	mcp
+@gangfun/cli	0.59.0	2026-12-20	mcp
 @gattycheng/gatty-agent-mcp	1.3.0	2026-12-13	
 @gdhub/character-forge-mcp	0.3.8		
-@gehdoc/svg-to-video	0.48.2	2026-12-13	mcp
+@gehdoc/svg-to-video	0.49.7	2026-12-20	mcp
 @gently/mcp-server	0.1.22		
 @geosynk/12dsynergy-mcp	0.1.2	2026-12-13	
 @gera-services/mcp-gera-market	0.1.1		
@@ -752,21 +805,23 @@
 @gera-services/mcp-gerasure	0.1.1		
 @gera-services/mcp-geratools	1.0.1		
 @gessa/mcp-server	1.0.0		
-@get-technology-inc/jamf-docs-mcp-server	6.2.0	2026-12-13	
+@get-technology-inc/jamf-docs-mcp-server	6.3.0	2026-12-20	
 @getabrain/mcp-server	0.3.1	2026-12-06	
 @getaccord/mcp	0.13.0	2026-12-06	
 @getcadcraft/mcp	0.9.1	2026-12-13	connect
-@getdevintern/code	2.47.0	2026-12-13	mcp
+@getdevintern/code	2.51.0	2026-12-20	mcp
 @gethangar/mcp	0.2.2	2026-12-13	
 @getholdings/mcp	0.2.0		
-@getmarrow/mcp	3.9.124	2026-12-13	
+@getkibi/mcp	3.32.0	2026-12-20	
+@getmarrow/mcp	3.9.133	2026-12-20	
 @getmcpads/bing-ads-mcp-server	1.0.2		
 @getmcpads/google-ads-mcp-server	2.1.2		
 @getmcpads/x-ads-mcp-server	1.1.2		
-@getmcpm/cli	0.54.10	2026-12-13	
+@getmcpm/cli	0.54.12	2026-12-20	
 @getmikie/cli	1.1.166	2026-12-13	mcp
 @getvari/mcp	1.0.1		
 @ghostfacemodz/android-use	0.2.0		
+@ghostpaw/telegram	0.7.10	2026-12-20	mcp
 @giftcardshop/mcp	0.1.1		
 @gildara/mcp-server	0.8.0		
 @gilware/bumpwise	1.2.0	2026-12-13	mcp
@@ -774,9 +829,9 @@
 @gitkraken/gk	3.1.77	2026-12-13	mcp
 @gitwand/mcp	3.15.2	2026-12-13	
 @gjlmotea/blockhand-mcp	0.1.1		
-@glazyr/mcp	0.3.4		
-@glittering0717/ai-browser	3.0.0	2026-12-13	mcp
-@gloamtrade/mcp	0.16.0	2026-12-13	
+@glazyr/mcp	0.3.9	2026-12-20	
+@glittering0717/ai-browser	3.4.0	2026-12-20	mcp
+@gloamtrade/mcp	0.17.0	2026-12-20	
 @globalchatadsapp/mcp-server	0.2.6		
 @globestudio/mcp	0.2.5		
 @gmpsignal/mcp-server	1.3.0		
@@ -789,14 +844,14 @@
 @gpuai/mcp	0.9.2	2026-12-13	
 @granoflow/mcp-server	0.1.16		
 @grape-dev/grape-kit	0.5.2	2026-12-13	
-@grethel-labs/excaliplant	1.15.0	2026-12-13	mcp
+@grethel-labs/excaliplant	1.15.2	2026-12-20	mcp
 @gridinsoft/mcp-inspector	1.1.1		
-@grindfree/agent-security-mcp	0.13.1	2026-12-06	
+@grindfree/agent-security-mcp	0.14.0	2026-12-20	
 @gripforgeai/mcp	0.1.168	2026-12-06	
-@growsurfteam/growsurf-mcp	0.19.44	2026-12-13	
-@growthbook/mcp	2.2.0	2026-12-06	
+@growsurfteam/growsurf-mcp	0.19.45	2026-12-20	
+@growthbook/mcp	2.3.0	2026-12-20	
 @grulex/grpc-invoke-mcp	0.1.5		
-@gruntas/mcp	2026.12.17	2026-12-13	
+@gruntas/mcp	2026.12.25	2026-12-20	
 @gsep/mcp	1.0.2		
 @gstcranes/mcp-server	0.1.1		
 @guardbee/mcp-a2a-auditor	0.1.1		
@@ -818,8 +873,9 @@
 @hamzaamin221/get-joke-mcp	0.1.1		
 @hana-one/cli	0.1.5	2026-12-13	mcp
 @handset/mcp	0.1.1		
+@hanna84/mcp-writing	3.29.3	2026-12-20	
 @hanoak/pixabay-mcp-server	1.0.0		
-@hanoilab/figma-bridge-mcp	2.10.6	2026-12-06	
+@hanoilab/figma-bridge-mcp	2.10.7	2026-12-20	
 @harie/mcp	0.9.1		
 @harrybin/visuals-mcp	1.6.0		
 @harusame64/desktop-touch-mcp	2.4.5	2026-12-06	
@@ -827,7 +883,7 @@
 @hasdata/yellowpages-mcp	1.0.2		
 @hasdata/yelp-mcp	1.0.2		
 @hatang/mcp	0.4.0	2026-12-13	
-@haymon-ai/dbmcp	0.17.0		
+@haymon-ai/dbmcp	0.25.0	2026-12-20	
 @hayodev/crystallize-mcp	0.2.0		
 @heardraft/mcp	0.1.0		
 @hearthbyte/ensemble-mcp	1.0.0		
@@ -837,6 +893,7 @@
 @hellouchit/mcp-regulated-ai-compliance	0.2.3		
 @helm-protocol/ttt-mcp	0.3.4		
 @helmdeck/mcp-bridge	0.29.10		
+@heossihq/saar-mcp	1.1.3	2026-12-20	
 @hermitsh/shrimp-mcp	1.0.7		
 @hey-research-lab/mcp	0.3.5		
 @heyife/siftdata	0.14.0	2026-12-13	
@@ -844,12 +901,14 @@
 @high5ventures/apple-reminders-mcp	1.2.1		
 @himalayas/mcp	0.1.0		
 @hiveforge/hivemind-mcp	3.6.3		
+@hiveship/mcp-server	0.11.0	2026-12-20	
 @hlix/mcp	0.2.1		
 @hol-org/hashnet-mcp	1.0.24		
 @homespunapps/mcp	1.6.98		
 @hookmetry/mcp	0.1.4	2026-12-13	
 @hookwarden/mcp	0.9.5		
-@hostinger/mcp	10.5.3	2026-12-13	
+@hospinteltech/tukonta-mcp	0.2.2	2026-12-20	
+@hostinger/mcp	12.4.2	2026-12-20	
 @houst-com/front-mcp	1.0.1		
 @houtini/amazon-creators-mcp	0.4.3		
 @houtini/gemini-mcp	2.10.1	2026-12-06	
@@ -862,17 +921,18 @@
 @humanity4ai/mcp-servers	1.0.6		
 @hundredeuk2/kipu-mcp	0.2.3	2026-12-06	
 @hwip/mcp-server	0.1.7		
+@hydradb/mcp	1.11.4	2026-12-20	
 @hypelens/hypelens-agent-rail	0.1.16		
 @hyperprobe/mcp-server	1.2.33	2026-12-13	
 @hypothesi/tauri-mcp-server	0.13.3	2026-12-06	
 @i18n-agent/mcp-client	1.16.3	2026-12-06	
 @i4ctime/q-ring	0.19.0		
-@iamem/amem	0.21.1	2026-12-13	mcp
+@iamem/amem	0.21.2	2026-12-20	mcp
 @ibrahimkhaled19/backgen	1.14.0		
 @iconmind/mcp	0.8.4		
 @iconsouk/cli	1.0.3		
 @identitate-md/mcp	1.0.7		
-@idosgames/mcp	0.1.75	2026-12-13	
+@idosgames/mcp	0.1.76	2026-12-20	
 @igniteui/mcp-server	16.0.1	2026-12-06	
 @ilinxa/mcp	0.3.0		
 @imba_wallet/agent-mcp	0.1.4		
@@ -880,12 +940,13 @@
 @imjaineel-dev/sn-mcp-server	2.2.22		
 @immersive-media-technologies/aftereffects-mcp-imt	1.1.1		
 @immit/mcp	0.1.2		
+@impractical-ai/motion	0.1.24	2026-12-20	mcp
 @inbin/mcp	0.4.0		
 @indiamcp/razorpay-mcp	0.1.0		
 @indigoprotocol/indigo-mcp	0.5.1	2026-12-06	
 @inferensys/contextful	0.1.0		
-@inferrail/ai-sdk-tools	0.4.0	2026-12-06	
-@infino-ai/mcp-server	0.26.0	2026-12-13	
+@inferrail/ai-sdk-tools	0.5.0	2026-12-20	
+@infino-ai/mcp-server	0.27.0	2026-12-20	
 @influensea/mcp	0.1.0		
 @infoinlet/mcp-clickhouse	0.1.1		
 @infoinlet/mcp-data	0.1.1		
@@ -906,6 +967,7 @@
 @insightsentry/mcp	1.4.60		
 @intelagent/mcp-enrichment	0.1.1		
 @intelagent/mcp-file-processor	0.1.1		
+@intelligentelectron/universal-netlist	2.0.2	2026-12-20	
 @intellmedia/basecoat-ui-mcp	1.8.0		
 @intencion/mcp	0.1.1		
 @intended-inc/mcp-server	0.1.1		
@@ -913,13 +975,15 @@
 @invapi/mcp-server	1.0.5		
 @invaro/opentax	0.2.1		
 @ioserviceslabs/searchio-mcp	0.1.1		
-@ironflowsh/mcp	0.23.0	2026-12-13	
+@iron_adamant/atlas	0.2.0	2026-12-20	mcp
+@iron_adamant/mnema	0.1.1	2026-12-20	mcp
+@ironflowsh/mcp	0.23.1	2026-12-20	
 @ismalicious/mcp-server	0.8.0		
 @ismsdirectory/mcp-server	1.3.0		
 @isokron/mcp-check	1.4.0	2026-12-13	serve
 @iterx/cli	0.7.0		
 @itunified.io/mcp-postgres	2026.4.10-1		
-@iwe-org/mcp	0.38.0	2026-12-13	
+@iwe-org/mcp	0.39.1	2026-12-20	
 @ixo/asks-mcp	2.2.3		
 @j0hanz/code-assistant	2.0.0		
 @j0hanz/fetch-url-mcp	3.0.1		
@@ -929,6 +993,7 @@
 @jayjex/pdfcheck-mcp	0.1.1		
 @jcode.labs/ragmir	6.20.0	2026-12-13	serve-mcp
 @jigyasudham/veto	3.11.0		
+@jiho.ko/agentmux	0.12.0	2026-12-20	
 @jikida/mcp	0.3.6		
 @jimothy-snicket/gemini-image-mcp	0.6.2		
 @jmrp.io/gitlab-mcp-server	3.7.0		
@@ -936,16 +1001,17 @@
 @joberhr/jober-mcp	0.6.1		
 @jonathanhefner/hello-mcp-registry	0.1.1		
 @joomshaper/helix-mcp-server	1.1.0		
-@jovie/cli	26.12.8	2026-12-13	mcp
+@jovie/cli	26.12.10	2026-12-20	mcp
 @jperelli/graylog-mcp	1.3.0		
 @jshookmcp/jshook	0.4.6		
 @jsonfabrica/mcp-server	0.3.2		
-@jtalk22/slack-mcp	5.7.0	2026-12-13	
+@jtalk22/slack-mcp	5.7.1	2026-12-20	
 @juscribe/mcp	0.2.9		
 @justice8096/sagemath-mcp-server	1.0.1		
 @k8ika0s/mcp-tmux	0.1.7		
 @kadam-net/mcp-server	0.3.4		
 @kaeawc/auto-mobile	0.0.67		
+@kaneo/mcp	0.1.14	2026-12-20	
 @kansei-link/mcp-server	1.3.0		
 @kaptionai/mcp-extension	0.5.11	2026-12-06	
 @karashiiro/my-cool-proxy	1.5.4		
@@ -956,13 +1022,13 @@
 @keepstateai/cli	0.1.57	2026-12-13	mcp
 @kerb-trade/mcp-server	0.2.0	2026-12-13	
 @kevinrabun/judges	3.129.9	2026-12-06	
-@keyban/cli	0.11.0	2026-12-13	mcp
+@keyban/cli	0.12.0	2026-12-20	mcp
 @keyhalve/verify-mcp	0.1.0		
 @keyrook/passhold-cli	0.6.0	2026-12-13	mcp
 @khalidsaidi/a2abench-mcp	1.0.1		
 @khavion/architecture-review-mcp	0.1.1		
 @kimen/mcp-server	0.13.0	2026-12-13	
-@kinti/a11y-toolkit	5.66.0	2026-12-13	-y -p @kinti/a11y-toolkit a11y-toolkit-mcp
+@kinti/a11y-toolkit	5.80.0	2026-12-20	-y -p @kinti/a11y-toolkit a11y-toolkit-mcp
 @kiraautonoma/agent-memory-mcp	0.1.3		
 @kirbah/mcp-youtube	1.1.17	2026-12-06	
 @kiwiclaw/mcp-server	0.1.1		
@@ -971,12 +1037,15 @@
 @kopachelli/x402-mcp	0.1.1	2026-12-06	
 @korala/mcp	0.9.0		
 @korgg/recall-mcp	0.1.1		
-@krovacloud/mcp	0.6.8	2026-12-13	
+@krffl/tododdle-mcp	3.24.1	2026-12-20	
+@krovacloud/mcp	0.7.1	2026-12-20	
 @kryptosai/mcp-observatory	1.36.1		
 @krystiangw/zen-mcp	0.1.1		
 @ksystemnotifications/werkbank-mcp	0.5.1	2026-12-13	
 @kubently/cli	2.3.1		
-@kumoproductions/mcp-aftereffects	0.3.1	2026-12-06	
+@kuguai/cli	1.3.2	2026-12-20	mcp
+@kumoproductions/mcp-aftereffects	0.3.3	2026-12-20	
+@kumply/mcp	0.1.1	2026-12-20	
 @kunwarshah/claudex	1.3.4		
 @kurox_real/x402-sniper-bot	1.0.10	2026-12-06	
 @kyanitelabs/epoch	0.5.2		
@@ -984,7 +1053,7 @@
 @larsbaunwall/unlinked	2.0.0		
 @lastehr/mcp	0.5.4		
 @lattis-dev/cli	0.4.0		
-@layervai/qurl-mcp	0.11.7	2026-12-06	
+@layervai/qurl-mcp	0.12.2	2026-12-20	
 @ldclabs/kip-mcp-server	1.0.1		
 @leafwright/mcp	0.2.4		
 @leakferret/mcp	0.1.13		
@@ -992,14 +1061,15 @@
 @ledgenter/mcp	0.1.1		
 @leewinder/mcp-tcgdex	1.0.0		
 @letmepost/mcp	0.2.1		
-@letoribo/mcp-graphql-enhanced	5.1.4	2026-12-13	
+@letoribo/mcp-graphql-enhanced	5.4.4	2026-12-20	
 @levnikolaevich/hex-ssh-mcp	1.9.2		
 @lexapi/mcp	0.5.1		
-@lexq/cli	3.2.1	2026-12-13	serve
+@lexq/cli	3.3.5	2026-12-20	serve
 @licklider/nomue-mcp	0.2.0-rc.1		
 @licklider/nomue-verifier-mcp	0.2.0-rc.1		
 @lightning-tools/mcp-server	0.3.3		
 @likerts/mcp	0.1.0		
+@limetry/mcp	1.2.134	2026-12-20	
 @lineandstone/icons-mcp	1.0.0	2026-12-13	
 @linkedapi/mcp	2.3.21	2026-12-13	
 @linqapp/sdk-mcp	0.82.2		
@@ -1010,7 +1080,8 @@
 @locli/cli	0.1.11		
 @logicnodez/mcp-bridge	1.0.5		
 @logly-uk/mcp	1.0.2		
-@lookhere/cli	0.1.2	2026-12-13	mcp
+@lookhere/cli	0.3.1	2026-12-20	mcp
+@loomark/mcp	1.0.0	2026-12-20	
 @loopgantt/mcp-server	1.4.0		
 @lovepivix/mcp-weather-server	1.0.1		
 @lubab/madar	0.40.0-beta.1		
@@ -1021,6 +1092,7 @@
 @machinegrade/validate	0.1.2		
 @madezmedia/acmi-mcp	1.4.0		
 @madhan-g-p/devdocs-mcp-server	1.0.0		
+@madhavsharmaofficial/design-guard-mcp	0.2.2	2026-12-20	
 @mag-cie/mcp-microsoft-todo	1.2.2		
 @magelegal/cli	0.8.1	2026-12-13	mcp
 @magic-resume-kit/mcp	1.0.2		
@@ -1030,7 +1102,7 @@
 @mailsink/mcp	0.1.5		
 @mainwp/mcp	1.10.0	2026-12-13	
 @makeaivideo/mcp	1.2.0		
-@makemyclip/editor	0.7.1	2026-12-13	mcp
+@makemyclip/editor	0.7.7	2026-12-20	mcp
 @makerportal/mcp	0.1.1		
 @mambalabsdev/mcp-account-hiring-watch	1.0.2		
 @mambalabsdev/mcp-api-change-monitor	1.0.1		
@@ -1040,6 +1112,7 @@
 @mambalabsdev/mcp-eventbrite-events-scraper	1.0.2		
 @mambalabsdev/mcp-facebook-reels-scraper	1.0.3		
 @mambalabsdev/mcp-funding-investor-record	1.2.1		
+@mambalabsdev/mcp-github-repo-search	1.0.5	2026-12-20	
 @mambalabsdev/mcp-google-flights-fares	1.0.3		
 @mambalabsdev/mcp-icp-fit-scorer	1.3.1		
 @mambalabsdev/mcp-launch-directory-list-builder	1.0.0		
@@ -1048,6 +1121,7 @@
 @mambalabsdev/mcp-news-media-mention-monitor	1.0.1		
 @mambalabsdev/mcp-newsletter-sponsor-tracker	1.0.1		
 @mambalabsdev/mcp-partner-member-directory-extractor	1.0.1		
+@mambalabsdev/mcp-podcast-ratings-chart-ranks	1.0.5	2026-12-20	
 @mambalabsdev/mcp-semrush-domain-metrics	1.0.2		
 @mambalabsdev/mcp-shopify-app-store-chrome-web-store-listings	1.0.1		
 @mambalabsdev/mcp-substack-scraper	1.0.1		
@@ -1059,7 +1133,7 @@
 @manansiingh/figma-react-mcp-server	1.0.3		
 @mandatefi/mcp	0.1.1		
 @mapbox/mcp-devkit-server	0.10.2	2026-12-13	
-@mapbox/mcp-docs-server	0.4.0		
+@mapbox/mcp-docs-server	0.4.1	2026-12-20	
 @maple-kit/mcp	0.17.1		
 @mapmira/mcp	0.1.2	2026-12-13	
 @maproll/mcp	0.2.7	2026-12-06	
@@ -1073,19 +1147,19 @@
 @mashware/domain-memory-server	0.2.4		
 @maskera/mcp	0.5.3	2026-12-06	
 @maskrail/mcp	0.5.3	2026-12-13	
-@masonator/coolify-mcp	3.10.1		
+@masonator/coolify-mcp	3.10.2	2026-12-20	
 @massrelayai/comparegraph	0.1.3		
 @matematicsolutions/mcp-eu-compliance	0.4.1		
 @matematicsolutions/mcp-eureka	0.2.0		
 @matematicsolutions/mcp-nsa	1.4.0		
-@mattering/mcp	0.4.1	2026-12-13	
-@matthiasnordwig/matrix-mcp	0.2.13	2026-12-06	
-@maviapi/mcp	0.2.11	2026-12-06	
+@mattering/mcp	0.4.2	2026-12-20	
+@matthiasnordwig/matrix-mcp	0.2.14	2026-12-20	
+@maviapi/mcp	0.2.12	2026-12-20	
 @maxkle1nz/m1nd	1.5.0		
 @mbeato/apimesh-mcp-server	1.8.2		
-@mcp-abap-adt/compact	23.1.0	2026-12-06	
+@mcp-abap-adt/compact	26.5.14	2026-12-20	
 @mcp-abap-adt/compact-ro	20.0.0	2026-12-13	
-@mcp-abap-adt/core	23.1.0	2026-12-06	
+@mcp-abap-adt/core	26.5.14	2026-12-20	
 @mcp-abap-adt/core-ro	20.0.0	2026-12-13	
 @mcp-guardian/server	2.3.21	2026-12-06	
 @mcp-z/mcp-drive	2.6.3	2026-12-13	
@@ -1093,11 +1167,13 @@
 @mcp-z/mcp-outlook	2.2.3		
 @mcp-z/mcp-pdf	1.0.3		
 @mcpassure/mcp-tuss	0.1.2		
+@mcpfinder/server	2.0.7	2026-12-20	
 @mcpgrade/mcp	0.1.1		
+@mcptoolshop/sensor-dramaturg	0.3.0	2026-12-20	
 @mcpwp.net/mcpwp	3.0.1		
 @md-musaraf/sentinal-mcp	1.0.5		
 @mdzip/mcp-server	0.5.1	2026-12-13	
-@mearl/mcp-server	3.7.4	2026-12-13	
+@mearl/mcp-server	3.11.1	2026-12-20	
 @measurespace/measure-space-mcp-server	0.1.0		
 @meetlark/mcp-server	1.0.3		
 @meloduo/mcp	0.4.4	2026-12-13	
@@ -1106,31 +1182,36 @@
 @memofs/mcp-server	1.3.0-beta.3		
 @mercuriolabs/app-shots-mcp	1.2.2	2026-12-06	
 @merill/lokka	2.2.0	2026-12-06	
-@mermaid-lint/mcp	0.76.0	2026-12-13	
+@mermaid-lint/mcp	0.82.0	2026-12-20	
+@meta-quest/metavr	1.12.1	2026-12-20	mcp server
+@metainvestment/mcp	1.0.0	2026-12-20	
 @metalift/mcp	1.0.15		
 @metataro/zumen-mcp	0.7.0		
 @meterapp/car-image	1.29.2	2026-12-13	mcp
 @meterapp/glossa	0.8.1	2026-12-13	mcp
 @meterapp/skillhook	0.14.7	2026-12-13	mcp
-@mgantlett/nomos	4.46.1	2026-12-13	mcp
-@mgcrea/mcp-apple-mail	1.46.0	2026-12-13	
-@mgcrea/mcp-apple-maps	1.46.0	2026-12-13	
+@mgantlett/nomos	4.50.3	2026-12-20	mcp
+@mgcrea/mcp-apple-mail	1.47.0	2026-12-20	
+@mgcrea/mcp-apple-maps	1.47.0	2026-12-20	
 @mgcrea/mcp-apple-messages	1.43.0		
 @mgcrea/mcp-apple-safari	1.39.0		
 @mguttmann/hetzner-cloud-mcp	0.2.0		
+@mhrj/contextengine-mcp	0.1.3	2026-12-20	
 @microcharts/mcp	0.1.17		
-@microlink/mcp	2.9.1	2026-12-06	
-@micropage-sh/mcp	0.6.0	2026-12-13	
+@microlink/mcp	2.22.0	2026-12-20	
+@micropage-sh/mcp	0.7.0	2026-12-20	
 @microsoft/copilot-studio-mcp	1.0.4	2026-12-06	
 @microsoft/esrp-release-test-integration	26.226.123504		
 @microsoft/fabric-mcp	1.4.0	2026-12-13	server start
 @midas-aem/client	1.4.2	2026-12-13	mcp
+@migalabs/mcp	1.2.4	2026-12-20	
 @mikusnuz/meta-mcp	2.2.2		
 @mikusnuz/npm-mcp	1.4.0		
 @mikusnuz/umami-mcp	2.1.1		
 @milos106/ares-mcp	0.1.2		
 @mindjack/mcp	1.4.5		
-@mindstone/mcp-server-browser-automation	0.2.6		
+@mindmax/cruxmind-mcp	0.4.0	2026-12-20	
+@mindstone/mcp-server-browser-automation	0.4.3	2026-12-20	
 @mindstone/mcp-server-email-imap	0.3.4		
 @mindstone/mcp-server-google-analytics	0.2.1		
 @mindstone/mcp-server-google-workspace	0.5.14	2026-12-06	
@@ -1138,7 +1219,7 @@
 @mindstone/mcp-server-microsoft-teams	0.3.4		
 @mindstone/mcp-server-napkin	0.4.1		
 @mindstone/mcp-server-office	0.4.10	2026-12-13	
-@mindstone/mcp-server-runway	0.7.0		
+@mindstone/mcp-server-runway	0.8.1	2026-12-20	
 @mindstone/mcp-server-slack	0.3.8		
 @mindstone/mcp-server-vanta	0.3.1		
 @mindstone/mcp-server-wise	0.1.1		
@@ -1155,23 +1236,25 @@
 @mmvv1638/404-directory-mcp	0.10.3		
 @mnema/code	0.1.5		
 @mnemodb/mcp	0.1.22		
-@mnemopay/sdk	1.18.0	2026-12-06	
-@mnemoverse/mcp-memory-server	0.18.1	2026-12-13	
-@mobilenext/mobile-mcp	1.0.22	2026-12-13	
+@mnemopay/sdk	1.19.1	2026-12-20	
+@mnemoverse/mcp-memory-server	0.21.0	2026-12-20	
+@mobilenext/mobile-mcp	1.0.23	2026-12-20	
 @mockherodev/mcp-server	0.2.0		
-@modelcontextprotocol/server-everything	2.4.1	2026-12-06	
-@modelcontextprotocol/server-memory	2.2.3	2026-12-06	
+@modelcontextprotocol/server-everything	2.5.0	2026-12-20	
+@modelcontextprotocol/server-memory	2.2.4	2026-12-20	
 @modelcontextprotocol/server-sequential-thinking	2.2.1	2026-12-13	
 @modisign/mcp	0.7.0		
 @modootoday/datalab-extension-mcp	1.19.0	2026-12-06	
 @mojomo/mcp-server	1.4.4		
 @molio/cli	0.1.2		
+@moltmentions/mcp-server	1.0.1	2026-12-20	
 @monikaskorykow/mcp-workshops	1.0.0		
 @monnet/mcp	0.9.14	2026-12-06	
+@montbaga/proof-pr	1.5.0	2026-12-20	mcp
 @morous-dev/engram-cc	0.1.4		
 @mosadd/voice-truthgate-mcp	0.1.1		
 @mostajs/net	2.0.42		
-@mostra/cli	1.0.1	2026-12-13	mcp
+@mostra/cli	1.0.3	2026-12-20	mcp
 @motorical/mcp	1.31.0	2026-12-06	
 @mozilla/firefox-devtools-mcp	0.10.7	2026-12-13	--tool-preset developer
 @mozilla/firefox-mcp	0.11.2	2026-12-13	--tool-preset developer
@@ -1302,6 +1385,7 @@
 @mrfentmen/electrical-diy-outlet-swap-safe-compare-mcp	1.0.0		
 @mrfentmen/electrical-diy-outlet-swap-safe-sim-mcp	1.0.0		
 @mrfentmen/energy-charts-mcp	1.0.0		
+@mrfentmen/enka-mcp	1.0.1	2026-12-20	
 @mrfentmen/epa-echo-mcp	1.0.2		
 @mrfentmen/ergoscript-mcp	1.0.0		
 @mrfentmen/erlang-mcp	1.0.0		
@@ -1641,6 +1725,7 @@
 @mrfentmen/tarot-mcp	1.0.0		
 @mrfentmen/tcgdex-mcp	1.0.1		
 @mrfentmen/tea-storage-guide-mcp	1.0.0		
+@mrfentmen/telegram-mcp	1.1.0	2026-12-20	
 @mrfentmen/theses-fr-mcp	1.0.0		
 @mrfentmen/thrift-mcp	1.0.0		
 @mrfentmen/tla-plus-mcp	1.0.0		
@@ -1707,6 +1792,7 @@
 @mrstudio/mcp	0.88.0	2026-12-13	
 @msantagiulianab/x402-mcp-server	1.0.7		
 @mscode-pl/email-lint	0.2.3	2026-12-13	mcp
+@mscode-pl/feed-lint	0.1.3	2026-12-20	mcp
 @msgmesh/mcp-server	0.1.11		
 @muggleai/works	5.35.0	2026-12-13	serve
 @muhammetali/asc-mcp-server	1.2.0		
@@ -1724,8 +1810,9 @@
 @munition/mcp	0.0.16		
 @muqian/xiangsu-mcp-plus	0.11.1	2026-12-13	
 @mushan_bit/freesound-mcp	1.3.2	2026-12-06	
-@mushi-mushi/mcp	0.36.2	2026-12-13	
-@muvon/octofs	0.30.0	2026-12-13	mcp
+@mushi-mushi/mcp	0.38.0	2026-12-20	
+@muvon/octocode	0.30.3	2026-12-20	mcp
+@muvon/octofs	0.31.0	2026-12-20	mcp
 @mux/mcp	12.8.0	2026-12-06	
 @mypivots/mcp	0.1.2		
 @mysocial.io/intelligence	0.1.4		
@@ -1734,46 +1821,52 @@
 @n24q02m/notion	2.42.0	2026-12-06	
 @nabrila/mcp	0.1.6	2026-12-06	
 @nagora/mcp	0.1.0		
+@narrowband/proxy	0.1.1	2026-12-20	
 @nats-trail/mcp	0.6.1		
 @ndhkaeru/codeloupe-mcp	1.1.2		
-@neat.is/mcp	0.12.6	2026-12-13	
+@neat.is/mcp	0.13.4	2026-12-20	
 @needanai/mcp	0.1.3		
 @neiltron/apple-health-mcp	1.4.5		
 @nekzus/mcp-server	1.26.1		
 @nemesis-shield-autogon/mcp	0.2.7		
 @nerdydata/mcp	1.0.8		
-@neuledge/context	2.0.3	2026-12-06	
+@nestr/mcp	0.2.16	2026-12-20	
+@neuledge/context	2.0.4	2026-12-20	
 @neural-ng/mcp-server	1.0.1		
 @nevarn/mcp	0.2.0		
 @neverinfamous/postgres-mcp	1.0.2		
-@newrelic/preflight	1.81.0	2026-12-13	
+@newrelic/preflight	1.83.0	2026-12-20	
+@nexform/clean-core-readiness-mcp	1.1.0	2026-12-20	
 @next-ai-drawio/mcp-server	0.4.15	2026-12-06	
-@nextoolsolutions/mcp-glpi	3.13.0	2026-12-13	
+@nextoolsolutions/mcp-glpi	3.15.0	2026-12-20	
 @nextorainsight/mcp	5.2.0	2026-12-06	
 @nexus-legal/mcp	0.6.3		
 @nexusforgetools/eu-finance	1.0.4		
-@nexusfox88/iso-topology	0.24.0	2026-12-13	
+@nexusfox88/iso-topology	0.25.0	2026-12-20	
 @nhiascode/mcp-server	1.1.0	2026-12-06	
 @ni-c/carddav-mcp	0.1.4		
 @ni-c/freshrss-mcp	0.3.2		
 @ni-c/imap-mcp	0.9.0	2026-12-06	
 @nicktcode/swissgroceries-mcp	0.1.2		
 @nimblework/sk-cli	0.1.5		
-@nithin554/code-crawler	0.1.108	2026-12-13	
+@niroai/niro	2.6.1	2026-12-20	mcp serve
+@nithin554/code-crawler	0.1.114	2026-12-20	
 @nitish800/x402-web-tools-mcp	1.1.1	2026-12-13	
-@nodatachat/mcp	1.6.203	2026-12-13	
+@nitpique/mcp	0.4.1	2026-12-20	
+@nodatachat/mcp	1.6.281	2026-12-20	
 @nodemint/projectmind	0.6.0		
 @nodeproxy/vectorcache	0.1.1		
-@nodesify/astria	1.11.0	2026-12-13	
-@nofly/agent	0.3.62	2026-12-13	mcp serve
+@nodesify/astria	1.11.2	2026-12-20	
+@nofly/agent	0.3.68	2026-12-20	mcp serve
 @nograai/mcp	1.0.3		
-@nonimo/mcp	0.2.6	2026-12-13	
+@nonimo/mcp	0.2.12	2026-12-20	
 @noodlrstudio/mcp	0.2.2		
 @nooticr/mcp	1.26.19		
 @nopilot/media-meta-mcp	1.0.1		
 @nor-data/nabolag-mcp	0.2.2		
+@normahub/1c-copilot-mcp	2.0.0	2026-12-20	
 @noticed/cli	0.4.0		
-@nowline/mcp	0.15.0	2026-12-13	
+@nowline/mcp	0.16.2	2026-12-20	
 @nskylabs/protondrive-cli	0.4.5	2026-12-13	mcp
 @nslookup-io/mcp-server	1.6.0		
 @nubiia/mcp-freematica	0.11.2		
@@ -1785,7 +1878,7 @@
 @ocoya-com/mcp	0.1.3	2026-12-06	
 @octri/cli	1.0.6		
 @octri/mcp	1.4.2		
-@oddessentials/agent-guild	1.35.0	2026-12-13	mcp
+@oddessentials/agent-guild	1.36.0	2026-12-20	mcp
 @odingard/guardian-mcp	0.5.2		
 @officectrl/officectrl	1.3.1	2026-12-13	mcp
 @okaneland/mcp	0.1.1		
@@ -1793,7 +1886,7 @@
 @olano/mcp-singapore	0.4.3		
 @omarei/hush	0.13.2		
 @omnicoreos/planka-mcp	0.3.0		
-@omnidim-ai/mcp-server	0.36.2	2026-12-13	
+@omnidim-ai/mcp-server	0.37.1	2026-12-20	
 @omnisocials/mcp-server	1.66.0	2026-12-06	
 @once-agent/mcp	0.2.1		
 @onlyoffice/docspace-mcp	3.4.1		
@@ -1803,6 +1896,7 @@
 @open-agreements/contract-templates-mcp	0.10.2		
 @open-pencil/mcp	0.18.0	2026-12-13	
 @open-qr/mcp	1.0.2		
+@openanysi/ai-search-visibility-mcp	0.1.6	2026-12-20	
 @openbnb/mcp-server-airbnb	0.4.0	2026-12-13	
 @opencovers/mcp	0.8.0	2026-12-13	
 @openfate/bazi-mcp	0.8.0	2026-12-06	
@@ -1813,12 +1907,12 @@
 @openmbee/sysml-mcp	0.13.0	2026-12-13	-root .
 @openmep/mcp	0.2.0		
 @openplan/mcp	0.1.22		
-@openscout/scout	0.8.4	2026-12-13	mcp
+@openscout/scout	0.10.1	2026-12-20	mcp
 @openserp/mcp	0.1.12		
 @openswissdata/mcp	0.1.2		
 @opentrain-ai/mcp	0.2.2		
 @opentweet/mcp-server	1.1.3		
-@openvancamp/mcp-server	0.15.2	2026-12-13	
+@openvancamp/mcp-server	0.15.6	2026-12-20	
 @opsconduit/jobber-mcp	0.1.3		
 @opsmaxx/mcp	0.1.3		
 @opticell/drawpad-mcp	2.0.0		
@@ -1826,24 +1920,29 @@
 @oraclaw/mcp-server	1.5.1		
 @orbit-tools/cli	0.19.0	2026-12-13	mcp serve
 @orderly.network/mcp-server	1.5.8		
+@ordinarykai/magpie-audio	1.0.6	2026-12-20	
 @orgtp/mcp-server	0.1.2		
+@oriancy/stackguard	0.4.3	2026-12-20	
+@oriancy/us-tax-2026	1.0.3	2026-12-20	
 @oryanomer/whoop-mcp	1.0.3		
-@orygn/opa-mcp	0.12.0	2026-12-06	
+@orygn/opa-mcp	0.13.0	2026-12-20	
 @oscarmarin/mcp-devtools	1.0.1		
 @ostico/bruno-mcp	2.6.0	2026-12-06	
 @otakit/cli	1.12.0	2026-12-13	mcp
-@otpilot/mcp	0.3.16	2026-12-13	
-@otterolie/shipcard	0.6.2	2026-12-13	mcp
+@otpilot/mcp	0.3.17	2026-12-20	
+@ottawamcp/server	0.6.2	2026-12-20	
+@otterolie/shipcard	0.8.1	2026-12-20	mcp
 @overpod/mcp-telegram	1.49.0	2026-12-13	
 @p-l-ta/calendar-mcp	1.0.0		
 @p31ca/cli	3.1.6		
 @p31ca/govern	0.1.3		
 @p7ntech/mcp	0.3.4		
-@page2ai/mcp	0.13.1	2026-12-13	
+@page2ai/mcp	0.14.0	2026-12-20	
 @pagerender/mcp	1.2.0		
 @paidfor/mcp	0.7.7		
 @paigy/mcp	0.40.42		
 @pandanpc/mcp-server	0.1.108	2026-12-13	
+@papermark/mcp-server	0.14.2	2026-12-20	
 @paretools/bun	0.24.2		
 @paretools/docker	0.8.0		
 @paretools/go	0.7.1		
@@ -1857,30 +1956,34 @@
 @pasympa/discord-mcp	2.7.1	2026-12-13	
 @patrizzos/stylesafe	0.1.9		
 @patrizzos/stylespeak	1.2.0		
+@paxiom/x402-guard	0.9.0	2026-12-20	--mcp
+@payam-resan/mcp	0.3.1	2026-12-20	
 @payclaw/mcp-server	0.1.4		
 @payments-ai/mcp	1.1.3		
 @paymos/mcp	1.11.1	2026-12-13	connect
+@paystage/auth-watch	0.2.0	2026-12-20	
 @paystage/mcp	0.8.4	2026-12-13	
 @paystage/preflight	0.6.2	2026-12-13	
-@paystage/x402-guard	0.5.1	2026-12-06	
+@paystage/x402-guard	0.5.2	2026-12-20	
 @paywithtender/mcp	0.1.12	2026-12-06	
 @pedra-ai/mcp	0.8.0		
 @pedrot95dev/twitterapi.mcp	0.1.2		
 @peekdev/mcp	0.1.0-alpha.24		
+@peerfoundry/mcp	0.3.0	2026-12-20	
 @perceptdot/github	0.1.5		
 @percher/mcp	1.4.0		
 @perf-engineer/web	0.2.0	2026-12-06	
 @perfonext/render-mcp	0.5.2		
-@perpbrain/sdk	0.3.1	2026-12-13	
+@perpbrain/sdk	0.3.2	2026-12-20	
 @perspectask/mcp	1.0.0		
 @pexbot/mcp	3.0.0		
-@pharaoh-so/mcp	0.3.121	2026-12-13	
+@pharaoh-so/mcp	0.3.138	2026-12-20	
 @pharmatools/pubcrawl	2.11.1	2026-12-13	
-@phil65/demoreel	1.0.0	2026-12-13	mcp
+@phil65/demoreel	1.2.0	2026-12-20	mcp
 @philmingdao/anno	0.4.0		
-@photon-ai/mcp	0.1.26	2026-12-13	
+@photon-ai/mcp	0.1.32	2026-12-20	
 @pidgeon-ai/mcp	1.4.0		
-@piotr-agier/google-drive-mcp	2.15.0	2026-12-13	
+@piotr-agier/google-drive-mcp	2.16.0	2026-12-20	
 @pipeworx/mcp-42matters	0.2.1		
 @pipeworx/mcp-abn-lookup	0.2.1		
 @pipeworx/mcp-activecampaign	0.2.1		
@@ -2435,49 +2538,57 @@
 @pipeworx/mcp-zoho_crm	0.3.2		
 @piprail/mcp	0.10.0		
 @pixeldojo/mcp	0.49.0	2026-12-13	
+@pixelsandclicks_/mcp-server	1.0.17	2026-12-20	
 @piyapi/mcp-server	2.4.0	2026-12-06	
-@pkmnprices/mcp	0.1.5	2026-12-13	
+@piyush01singh/skillpick	1.0.0-preview.3	2026-12-20	serve
+@pkmnprices/mcp	0.1.6	2026-12-20	
 @planit-tech/primamcp	0.2.1		
 @plugforms/mcp	0.2.2	2026-12-13	
 @plune-ai/cli	0.39.8	2026-12-13	mcp serve
 @plur-ai/mcp	0.24.1	2026-12-06	
-@plur-ai/plur	0.25.0	2026-12-13	mcp
-@pnp/cli-microsoft365-mcp-server	0.1.29	2026-12-13	
+@plur-ai/plur	0.25.1	2026-12-20	mcp
+@pnp/cli-microsoft365-mcp-server	0.1.30	2026-12-20	
 @pofky/appstore-connect-mcp	0.2.1		
-@pofky/asc-mcp	1.14.3	2026-12-13	
+@pofky/asc-mcp	1.15.1	2026-12-20	
 @polyrank/mcp	0.5.1		
 @polytest/mcp	0.2.0		
+@polyweathertoday/mcp-server	1.0.2	2026-12-20	
 @pondlog/mcp-ebird	0.1.5		
 @ponzu_app/mcp	1.1.0		
 @poof-bg/mcp	1.5.2		
-@porkbunllc/mcp-server	0.65.24	2026-12-06	
+@porkbunllc/mcp-server	0.65.32	2026-12-20	
 @postfleet/mcp	0.1.4		
 @postquickai/mcp	0.1.5		
 @postsider/mcp	1.0.0		
-@pracht/cli	1.18.1	2026-12-13	dev-mcp
+@pracht/cli	1.19.0	2026-12-20	dev-mcp
 @pranavboddupalli1/mcp-weather-server	1.0.2		
 @praveenc/mcp-docs-server	0.1.0		
+@predictefy/mcp	1.0.0-beta.20	2026-12-20	
 @pressa/mcp	0.13.0	2026-12-06	
 @priceof/mcp-server	0.1.2		
 @printr/mcp	0.4.1		
 @printyourduck/mcp	0.1.1		
-@priors/mcp	0.22.1	2026-12-13	
-@privacyscrubber/mcp-server	2.5.7	2026-12-06	
+@priors/mcp	0.25.0	2026-12-20	
+@privacyscrubber/mcp-server	2.5.9	2026-12-20	
 @prized/mcp	0.2.0		
 @probeops/mcp-server	1.2.3		
 @productflow/autopm	4.0.1		
-@professional-wiki/mediawiki-mcp-server	0.25.0	2026-12-13	
+@professional-wiki/mediawiki-mcp-server	0.26.0	2026-12-20	
+@profullstack/nichedb	0.1.0	2026-12-20	mcp --api https://nichedb.dev
+@profullstack/qryptchat	0.14.4	2026-12-20	mcp
 @programinglive/dev-workflow-mcp-server	1.4.6		
 @progress/kendo-angular-mcp	1.12.2	2026-12-13	
 @project-bourne/mcp	0.6.0		
-@promptaudit/mcp	0.2.1	2026-12-06	
+@promptaudit/mcp	0.2.2	2026-12-20	
 @prompteden/mcp-server	0.4.1		
 @promptibus/mcp	0.9.0		
 @promptpartner/bexio-mcp-server	2.7.1	2026-12-13	
 @proof-layer/mcp	1.0.1		
 @proofslip/mcp-server	0.2.3		
+@protocolis/engine	1.0.13	2026-12-20	mcp
 @provartesting/provardx-cli	1.6.5	2026-12-13	
-@provian/mcp	1.8.4	2026-12-13	
+@provian/mcp	1.14.2	2026-12-20	
+@prune-day/mcp	0.5.4	2026-12-20	
 @pseolint/mcp	0.6.4		
 @pshetye/sandy	0.6.0	2026-12-13	mcp
 @psraghuveer/memento	0.9.2		
@@ -2493,25 +2604,32 @@
 @putervision/state-memory-mcp	1.4.1		
 @putput/mcp	0.0.3		
 @pvpwire/mcp-server	1.0.2		
-@pyai/mcp	0.5.34	2026-12-13	
+@pyai/mcp	0.5.36	2026-12-20	
+@pymodel/antigravity-mcp	2.13.0	2026-12-20	
 @pymodel/claude-agy-mcp	1.0.3		
 @pyunto/tm-mcp	0.4.0		
-@qase/mcp-server	4.1.0	2026-12-13	
+@qase/mcp-server	4.2.0	2026-12-20	
 @qmediat.io/cursor-mcp	1.2.3		
 @qmediat.io/ideogram-mcp	2.0.0		
 @qmmughal/mcp-server-template	1.0.0		
 @qr-branding/mcp-server	0.2.7		
 @qr-maker/mcp-server	0.1.1		
 @qrcode-ai-com/qrcode-barcode-scanner-mcp	0.3.7	2026-12-13	
+@qrindo/mcp	0.2.3	2026-12-20	
+@quadfile/mcp-server	0.3.0	2026-12-20	
+@quadnix/octo-mcp	0.2.4	2026-12-20	
 @qualixar/antigravity-studio	0.3.3	2026-12-13	mcp
+@quantaseal/mcp-server	1.1.3	2026-12-20	
+@quantset/mcp	0.1.9	2026-12-20	
 @quantustik/mcp-server	1.0.1		
-@quidli/connect-mcp	0.6.41	2026-12-13	
+@quidli/connect-mcp	0.6.59	2026-12-20	
+@qulib/mcp	0.15.2	2026-12-20	
 @qutpay/mcp	0.1.2		
 @ragionex/memory-mcp	0.9.1		
 @rajsir/mcp-server-terraform	0.2.1		
 @rakshasar/xsignal	0.2.1		
 @ramp-kit/mcp	0.1.9		
-@rankcli/mcp-server	0.0.34	2026-12-06	
+@rankcli/mcp-server	0.0.38	2026-12-20	
 @ranklancer/pihole-mcp	0.2.0		
 @rankrush.ai/mcp	0.1.117	2026-12-13	
 @ratesspot/mcp	0.42.0	2026-12-06	
@@ -2567,17 +2685,21 @@
 @readystack/vvt-pruefer-art-30-dsgvo	1.0.3		
 @readystack/webfont-license-audit	1.0.1		
 @rebasepro/mcp	0.38.1	2026-12-06	
-@reclaimprotocol/agent	0.2.12	2026-12-13	
+@reclaimprotocol/agent	0.2.17	2026-12-20	
+@redactmark/mcp	0.2.2	2026-12-20	
+@redirectninja/mcp	0.1.4	2026-12-20	
+@redmine-ts/mcp	0.25.0	2026-12-20	
 @reelfinery/mcp	1.0.4	2026-12-13	
 @refgrow/mcp	1.3.0		
-@refract-org/cli	0.12.2	2026-12-13	mcp
+@refract-org/cli	0.14.0	2026-12-20	mcp
 @refreshagent/mcp	0.1.1		
 @registryhound/mcp	0.1.3	2026-12-13	
 @reinconsole/mcp	0.8.0		
 @rel-time/mcp-server	2.6.3	2026-12-06	
-@reliantlabs/forge	1.33.0	2026-12-13	mcp
-@remem-ai/remem	0.7.18	2026-12-13	mcp
+@reliantlabs/forge	1.42.0	2026-12-20	mcp
+@remem-ai/remem	0.7.21	2026-12-20	mcp
 @remem/mcp-server	2.0.1		
+@remotefirstjobs/mcp	1.1.0	2026-12-20	
 @renanlido/tia-openness-mcp	1.13.1	2026-12-06	
 @rendercheck/sdk	0.6.0	2026-12-13	mcp
 @reneturcios/abandoncheck	0.1.0		
@@ -2713,6 +2835,7 @@
 @reneturcios/viewdaily	0.1.0		
 @reneturcios/wattindex	0.1.0		
 @reneturcios/weatherport	0.1.0		
+@rentometer/rentometer-mcp	0.6.0	2026-12-20	
 @renzo.johnson/bigquery-mcp	26.11.14		
 @renzo.johnson/google-drive-mcp	26.11.14		
 @renzo.johnson/google-slides-mcp	26.11.14		
@@ -2720,19 +2843,20 @@
 @renzo.johnson/youtube-mcp	26.11.14		
 @repo-prism/mcp-server	1.1.1		
 @respawn-app/tool-filter-mcp	0.4.2	2026-12-06	
-@respira/wordpress-mcp-server	8.9.10	2026-12-13	
+@respira/wordpress-mcp-server	8.9.14	2026-12-20	
 @retain-so/mcp-server	0.1.2		
 @retentioncheck/mcp-server	0.6.2		
-@reticlehq/server	4.2.0	2026-12-13	mcp
+@reticlehq/server	4.3.0	2026-12-20	mcp
 @revclamp/google-ads-transparency-mcp	1.0.17		
 @revclamp/google-ads-transparency-mcp-actor	1.0.7		
 @reworkdigital.io/rework-proof-mcp	1.2.1		
 @rhiea/musictomidi-mcp	0.1.3	2026-12-06	
 @rigel-protocol/solana-mcp	1.2.4		
 @rightnow/forge-mcp-server	1.0.2		
-@rigour-labs/mcp	7.4.2	2026-12-13	
-@ritualdev-lab/ctxguard	0.1.1	2026-12-13	mcp
-@ritualdev-lab/poly	0.7.0	2026-12-13	
+@rigour-labs/mcp	7.5.1	2026-12-20	
+@rine-network/mcp	0.19.1	2026-12-20	
+@ritualdev-lab/ctxguard	0.1.7	2026-12-20	mcp
+@ritualdev-lab/poly	0.7.4	2026-12-20	mcp
 @rlabs-inc/gemini-mcp	0.7.1	2026-12-06	
 @roadraven/mcp	0.9.2		
 @roamzy/mcp-server	1.6.9		
@@ -2764,7 +2888,7 @@
 @runapi.ai/gpt-image-mcp	0.2.1		
 @runapi.ai/happyhorse-mcp	0.2.2		
 @runapi.ai/kling-mcp	0.4.1		
-@runapi.ai/mcp	0.19.0	2026-12-13	
+@runapi.ai/mcp	0.19.1	2026-12-20	
 @runapi.ai/midjourney-mcp	0.4.1		
 @runapi.ai/qwen-2-mcp	0.2.1		
 @runapi.ai/qwen-image-mcp	0.2.1		
@@ -2778,40 +2902,43 @@
 @russellshen1992/2o-mcp	1.0.0		
 @ryamgoh/terminal-mcp	0.1.0		
 @sailsync/mcp	0.6.38	2026-12-06	
+@sakimyto/kiku	0.1.16	2026-12-20	mcp
 @samik081/mcp-adguard-home	0.11.0	2026-12-06	
 @sampuli/mcp	0.1.2		
 @samuraizer/mcp-server	0.1.7		
 @sanctumai/mcp-server	0.3.2		
 @sankaku1128/x402-precheck-mcp	0.1.3	2026-12-13	
 @santori/station	0.9.16	2026-12-13	mcp
-@sap-ux/fiori-mcp-server	1.18.14	2026-12-13	
+@sap-ux/fiori-mcp-server	1.18.17	2026-12-20	
 @sap/mdk-mcp-server	0.3.7	2026-12-06	
 @saperly/mcp	0.1.2		
 @saroday/mcp-server	0.2.0		
 @sarutobi-sasuke/credential-broker-mcp	0.1.2		
 @sarveshsea/memoire	0.16.1		
+@sashido/mcp-server	0.9.0	2026-12-20	
 @satelliteoflove/godot-mcp	4.3.0	2026-12-06	
 @sathergate/notifykit	0.1.0		
 @satohub/kit	0.1.0		
 @savantoai/mcp-server	0.2.1		
 @sbroenne/mcp-server-excel	2.6.13	2026-12-06	
-@scavio/mcp-server	0.127.0	2026-12-13	
+@scavio/mcp-server	0.135.0	2026-12-20	
 @schelling/mcp-server	3.0.1		
 @sciground/mcp	0.1.0		
 @scopeblind/verify-mcp	0.1.3		
 @scrapio/mcp	1.10.0		
 @seameet/mcp	0.5.1	2026-12-13	
 @seamless-engineering/datev-extf-mcp	0.1.0		
-@seanhogg/builderforce-memory-mcp	2026.10.99	2026-12-06	
+@seanhogg/builderforce-memory-mcp	2026.10.112	2026-12-20	
 @secforge/chrome-devtools-mcp	1.10.1004		
 @secondlayer/mcp	12.2.0	2026-12-13	
 @seedbase/client	0.2.2		
-@seekrit/mcp	0.21.1	2026-12-13	
+@seekrit/mcp	0.22.2	2026-12-20	
 @seidl-family/ncrypted-mcp	0.2.2		
 @seldonframe/mcp	1.59.2		
 @selfagency/beans-mcp	0.1.4		
 @semore/mcp-commerce	0.4.2		
-@sendora/mcp	3.0.5	2026-12-13	
+@sendmq/mcp	1.2.1	2026-12-20	
+@sendora/mcp	3.0.16	2026-12-20	
 @sendpookie/mcp	2.0.1		
 @sendsoon/mcp	0.3.8		
 @sensaiio/gsc	0.7.0	2026-12-13	
@@ -2825,14 +2952,15 @@
 @serena-ai/mcp-server	0.1.0	2026-12-06	
 @serpstat/llm-brand-monitor-mcp	1.0.1		
 @servelink/serve	0.8.8		
-@sess.si/mcp	0.9.0	2026-12-13	
-@setell/mcp	0.18.1	2026-12-13	
-@sharp-api/mcp-server	0.3.0	2026-12-06	
-@sharpe-terminal/mcp-server	5.0.0	2026-12-13	
+@sess.si/mcp	0.11.1	2026-12-20	
+@setell/mcp	0.19.0	2026-12-20	
+@sharp-api/mcp-server	0.4.0	2026-12-20	
+@sharpe-terminal/mcp-server	5.0.1	2026-12-20	
 @shashwatgtmalpha/craft-gtm-mcp	2.2.23		
 @shawnwollenberg/walletlens-mcp	0.1.2		
 @sheepit-ai/mcp	0.13.1	2026-12-13	
 @sheetrender/mcp	0.5.4		
+@shibbirweb/mcp-bitbucket-read-only	1.1.0	2026-12-20	
 @shibbirweb/mcp-db-read-only	1.1.0		
 @shibbirweb/mcp-mysql-read-only	1.1.6		
 @shield-agent/kya	0.35.8	2026-12-13	serve-mcp --stdio
@@ -2841,13 +2969,17 @@
 @shingou-io/mcp-stdio	0.4.2		
 @shinobiapps/shinobi	0.23.0	2026-12-13	
 @shipatmidnight/mockanything	0.2.2		
+@shippo/shippo-mcp	3.0.4	2026-12-20	
 @shirbarzur/planform-mcp-server	1.0.7		
+@shirodune/neodb-mcp-server	0.8.1	2026-12-20	
 @shmindmaster/agenthub	0.5.0	2026-12-13	mcp
+@shopware-ag/sw-dev-knowledge-base-mcp	0.1.11	2026-12-20	
 @shotik/mcp	0.2.7	2026-12-06	
 @shownform/mcp	0.2.0	2026-12-13	
 @shuji-bonji/houki-nta-mcp	0.27.1		
-@shuji-bonji/pdf-reader-mcp	0.23.0		
+@shuji-bonji/pdf-reader-mcp	0.42.0	2026-12-20	
 @shuji-bonji/s1000d-reader-mcp	0.27.0	2026-12-13	
+@shuji-bonji/s1000d-verify-mcp	0.20.0	2026-12-20	
 @shuji-bonji/s1000d-writer-mcp	0.21.0	2026-12-13	
 @shukashake/agent	2.2.1		
 @shuotao/revit-mcp-server	1.6.0		
@@ -2859,9 +2991,9 @@
 @sima-prime/mcp-server	0.1.6		
 @simple-lang/lsp-mcp-server	0.9.8		
 @simplifierag/simplifier-mcp	0.11.5		
-@sinfallas/mcp-mikrotik-rest	1.4.0	2026-12-13	
-@sinfallas/mcp-qa-11x	3.19.0	2026-12-13	
-@sinogate/mcp	0.1.0	2026-12-06	
+@sinfallas/mcp-mikrotik-rest	2.0.0	2026-12-20	
+@sinfallas/mcp-qa-11x	3.24.0	2026-12-20	
+@sinogate/mcp	0.2.24	2026-12-20	
 @sirmacke/adsense-mcp	0.2.0		
 @sisense/mcp-server	0.2.2		
 @sivanesan90007/vanjar	0.8.4	2026-12-13	mcp
@@ -2870,43 +3002,50 @@
 @skillfm/llm-cost-optimizer-mcp	0.1.0		
 @skills-hub-ai/mcp	0.1.11		
 @skillsmith/mcp-server	0.8.1	2026-12-13	
-@slicevm/mcp	0.17.1	2026-12-13	
+@slatesvideo/mcp-server	0.6.25	2026-12-20	
+@slicevm/mcp	0.18.2	2026-12-20	
 @slingshot-fyi/brand-kit	0.1.0		
-@smallwebco/tinypivot-mcp	0.9.37	2026-12-13	
-@smartbear/mcp	0.45.0	2026-12-06	
+@smallwebco/tinypivot-mcp	0.9.38	2026-12-20	
+@smartbear/mcp	0.48.0	2026-12-20	
 @smartmemory/compose-mcp	0.7.2		
 @smartmemory/stratum	0.7.3		
-@smnpm1/prism-mcp	0.10.0	2026-12-13	
-@sniptide/mcp	0.8.0	2026-12-13	
+@smnpm1/prism-mcp	0.11.0	2026-12-20	
+@sniptide/mcp	0.8.1	2026-12-20	
 @snowmead/oxcode-mcp	0.4.1		
 @socialgummy/mcp	1.0.2	2026-12-13	
 @socialit/mcp	1.0.0		
 @socialneuron/mcp-server	3.0.0	2026-12-06	
-@softeria/ms-365-mcp-server	0.205.0	2026-12-13	
+@softeria/ms-365-mcp-server	0.207.1	2026-12-20	
+@solanodz/mgv	0.3.2	2026-12-20	
 @solentic/mcp-server	1.1.1		
 @solinkify/mcp	0.3.3		
 @sonenta/mcp	0.57.0		
+@sonnevhq/mcp-proxy	0.2.4	2026-12-20	
+@sonnevhq/zrea	0.1.3	2026-12-20	mcp
 @sonpiaz/watch-cli-mcp	0.3.1		
+@sontoriyama/mcp-code-mode	1.2.2	2026-12-20	--serve-mcp
 @sophiacave/mcp-shield	1.0.7		
 @soulfield/lens-mcp	1.1.1		
 @spanlens/mcp-server	0.3.0		
 @spatialpack/mcp	0.1.0		
 @spazio-genesi/attest-mcp	0.4.1		
-@speakai/mcp-server	2.4.3	2026-12-13	
-@spec-family/spec-guard	0.36.0	2026-12-13	mcp
+@speakai/mcp-server	2.5.1	2026-12-20	
+@spec-family/spec-guard	0.37.0	2026-12-20	mcp
 @spec-family/spec-harness	0.26.0		
-@spicrawl/mcp	0.7.0	2026-12-13	
+@speedscale/proxymock	2.5.1649	2026-12-20	mcp
+@spicrawl/mcp	0.9.2	2026-12-20	
 @spideriq/mcp-gate	1.3.0		
 @spideriq/mcp-mail	1.4.0		
 @spines/mcp-server	1.1.0		
 @spmos/spm-mcp	0.3.3	2026-12-06	
 @spoolis/mcp	0.1.6		
 @sqlike/mcp	0.2.3		
-@squonkstack/ui-mcp	2.1.1	2026-12-13	
-@sriinnu/kosha-discovery	1.18.2	2026-12-13	
-@sriinnu/tokmeter-mcp	1.29.0	2026-12-13	serve
+@squonkstack/ui-mcp	2.2.4	2026-12-20	
+@sriinnu/kosha-discovery	1.19.0	2026-12-20	
+@sriinnu/tokmeter-mcp	1.29.3	2026-12-20	serve
+@srivarsank/glide	3.2.1	2026-12-20	mcp
 @ssavecc/mcp-server	0.1.1		
-@ssemble/mcp-server	1.1.32	2026-12-13	
+@ssemble/mcp-server	1.1.37	2026-12-20	
 @sstim/mcp	0.4.2	2026-12-13	
 @stackfiesta/mcp	0.1.2		
 @stackql/mcp-server	1.1.959		
@@ -2914,7 +3053,9 @@
 @standardbeagle/devtool-mcp	0.3.1		
 @starfetch-js/mcp	0.3.0		
 @starreel/mcp	0.1.363	2026-12-06	
+@stasnowaczyk/google-health-mcp	1.4.0	2026-12-20	
 @statable/mcp	0.1.0		
+@stateprove/cli	0.2.2	2026-12-20	
 @statuser/mcp	0.7.1		
 @steerflow/mcp	0.1.2	2026-12-13	
 @storybloq/agkit	0.6.0		
@@ -2929,7 +3070,7 @@
 @structured-world/gitlab-mcp	14.0.0	2026-12-13	
 @stsepelin/checktrail	0.1.0-alpha.5		
 @studiomeyer/mcp-video	1.0.4		
-@sugarcasino/mcp	1.0.0-beta.6	2026-12-06	
+@sugarcasino/mcp	1.0.0-beta.9	2026-12-20	
 @summit53/mcp-server	1.0.2		
 @super-log/mcp	0.4.1		
 @supericons/mcp	0.4.22	2026-12-06	
@@ -2942,15 +3083,17 @@
 @sveltejs/mcp	0.1.30		
 @svgrid/mcp	3.0.1	2026-12-06	
 @swarmwage/mcp	0.4.3		
+@swayashin/mcp	0.2.1	2026-12-20	
 @switchboard-mcp/cli	0.2.3		
-@swmansion/argent	0.38.0	2026-12-13	mcp
+@swmansion/argent	0.39.0	2026-12-20	mcp
 @syke1/mcp-server	1.5.4		
 @sylphx/anymd	8.5.19	2026-12-13	mcp
+@sylphx/citra	6.0.0	2026-12-20	
 @sylphx/lockdocs	0.7.5		
 @sylphx/lookout	0.3.3		
 @sylphx/pdf-reader-mcp	4.1.2		
 @sylphx/video-reader-mcp	0.1.0		
-@sync.so/mcp-server	0.3.46	2026-12-13	
+@sync.so/mcp-server	0.3.47	2026-12-20	
 @syncflowme/mcp-server	1.2.5		
 @synchronex/mcp-proxy	1.2.1		
 @synchronity/mcp-server	0.5.21		
@@ -2958,8 +3101,8 @@
 @synergic-apis/mcp	0.1.2		
 @synmerco/mcp-server	2.1.15		
 @synterai/mcp-server	1.4.6		
-@system-as-code/mcp-server	0.2.9	2026-12-13	
-@systemdox/mcp-server	0.1.70	2026-12-13	
+@system-as-code/mcp-server	0.2.11	2026-12-20	
+@systemdox/mcp-server	0.1.72	2026-12-20	
 @t2000/mcp	0.20.1		
 @t3ratech/mcp-session-bridge	1.4.1		
 @t4dhg/mcp-holded	4.0.0		
@@ -2972,14 +3115,19 @@
 @takescake/1password-mcp	2.5.0	2026-12-06	
 @talivia/agent	0.1.0		
 @talmbout/leviathan-mcp	1.1.1	2026-12-13	
-@talonic/mcp	0.1.116	2026-12-13	
+@talonic/mcp	0.1.165	2026-12-20	
+@tangle-network/agent-provider-tangle	5.0.42	2026-12-20	
+@tapin.io/tapin-mcp	0.4.0	2026-12-20	
 @taprun/cli	0.30.1		
 @tasklite/mcp	0.14.4	2026-12-06	
-@tday-com/mcp	0.4.48	2026-12-13	serve
+@tautsh/mcp	0.1.5	2026-12-20	
+@tday-com/mcp	0.4.52	2026-12-20	serve
 @team-monet/monet	1.12.0		
+@telegraphprotocol/telegraph-protocol-mcp	2.4.1	2026-12-20	
 @telitask/mcp-server	0.2.3		
-@temet-ai/ask-kit	0.9.15	2026-12-13	serve
+@temet-ai/ask-kit	0.11.0	2026-12-20	serve
 @templatefox/mcp-server	1.9.7		
+@templo/cli	0.9.0	2026-12-20	mcp
 @tengence/geo-mcp	0.1.2		
 @tenova/swt3-mcp	0.7.5		
 @tensor-cad/mcp	0.1.21		
@@ -2990,7 +3138,7 @@
 @testivai/mcp	0.9.4		
 @testorim/cli	0.4.1		
 @tethral/acr-mcp	2.14.0		
-@thalovant/mcp-server	0.10.4	2026-12-06	
+@thalovant/mcp-server	0.10.6	2026-12-20	
 @tharanabopearachchi/sql-server-mcp-macos	1.0.4		
 @thatapicompany/overture-maps-mcp	0.1.5		
 @the-rfp-hub/mcp	0.1.4		
@@ -3037,11 +3185,12 @@
 @thryx/contract-scanner-mcp-server	1.0.2		
 @thryx/defi-orchestrator-mcp-server	1.0.2	2026-12-06	
 @thryx/portfolio-mcp-server	1.0.0		
+@thunderbase/cli	0.2.4	2026-12-20	mcp
 @tideorg/mcp	1.9.37	2026-12-13	
 @tigerdata/tiger-skills-mcp-server	0.1.4		
 @timeprooflabs/truthspine-mcp	0.2.2		
 @tingyen/agent-cockpit	0.1.0		
-@tmhs/screencast-mcp	0.71.1	2026-12-13	
+@tmhs/screencast-mcp	0.72.0	2026-12-20	
 @tmhs/tailscale-mcp	0.4.0		
 @tocharianou/mcp-server-kibana	0.12.2	2026-12-06	
 @todrawn/scribe-mcp	0.6.1		
@@ -3049,9 +3198,11 @@
 @token-disrespector/mcp	1.0.1	2026-12-06	
 @tokenlabai/mcp-server	0.6.51	2026-12-06	
 @toktikhq/mcp	0.1.1		
+@toktokdata.live/mcp	0.3.1	2026-12-20	
 @toleno/mcp	1.0.6		
 @tollxyz/mcp	0.6.1		
 @tollylabs/x402-mcp	0.7.1		
+@toolbox24/mcp	0.5.1	2026-12-20	
 @toolc/cli	0.1.1		
 @toolprint/hypertool-mcp	0.0.42		
 @toolrator/toolconnector	0.5.8	2026-12-13	
@@ -3061,13 +3212,14 @@
 @topy-ai/cso-mcp	0.1.0		
 @toremlabs/proof-mcp	1.0.0		
 @tortastudios/proofmarks	0.1.6	2026-12-13	mcp
-@touchskyer/memex	0.1.8		
+@touchskyer/memex	0.4.3	2026-12-20	mcp
 @tradallo/reputation	0.3.3		
 @tradealmanac/mcp-server	2026.10.7		
 @tradecanvas/mcp	1.61.0	2026-12-06	
 @tradeos/tradeos-mcp	1.0.3		
 @transita/mcp-server	0.2.0		
-@transloadit/mcp-server	0.9.1	2026-12-13	stdio
+@transloadit/mcp-server	0.10.3	2026-12-20	stdio
+@traqt/mcp	1.0.1	2026-12-20	
 @trazum/mcp	2.7.7		
 @trishchuk/antigravity-mcp-server	0.3.0		
 @trishchuk/coolors-mcp	2.0.0		
@@ -3075,7 +3227,7 @@
 @truepathpdf/mcp-server	0.3.0		
 @truetick/mcp	0.1.1		
 @trustscoreagent/mcp-server	0.2.7		
-@trusty-squire/mcp	1.4.1-rc.3	2026-12-13	server
+@trusty-squire/mcp	1.4.1-rc.15	2026-12-20	server
 @tryvira/mcp	0.1.76	2026-12-06	
 @tthorstenson/juris	0.1.0		
 @ttpt-ai/ttpt	0.1.3	2026-12-13	mcp
@@ -3083,9 +3235,11 @@
 @turbosteed/cli	1.1.1		
 @tuteliq/mcp	4.2.6	2026-12-06	
 @tychilabs/tyi-mcp	1.0.0-beta.8		
-@typeroll/mcp-server	0.45.195	2026-12-13	
-@uarlouski/testrail-mcp-server	3.3.1	2026-12-06	
+@typeroll/mcp-server	0.45.211	2026-12-20	
+@uarlouski/testrail-mcp-server	3.4.0	2026-12-20	
 @ucm/mcp-server	0.3.3		
+@uge/nodh	0.3.0	2026-12-20	mcp
+@uglo/cli	0.3.1	2026-12-20	
 @ui5/mcp-server	0.3.3	2026-12-06	
 @ultimaps/mcp	0.2.1		
 @umarker/mcp	0.2.0	2026-12-06	
@@ -3116,22 +3270,28 @@
 @urlbox/screenshot-mcp	2.0.0		
 @us-all/google-drive-mcp	1.15.8	2026-12-06	
 @useclypt/mcp-server	0.1.5		
-@usegrade/mcp-server	0.4.1	2026-12-13	
+@usegrade/mcp-server	0.5.0	2026-12-20	
+@useopentab/cli	0.1.6	2026-12-20	mcp --seller https://meter.useopentab.com --open-limit 20000000
 @usercase/mcp	0.2.34	2026-12-13	
+@useshirley/guardian-mcp	0.2.4	2026-12-20	
 @usethoth/mcp-server	1.0.2		
 @usevyre/mcp-server	1.0.3		
 @utilix-tech/mcp	0.120.0	2026-12-13	
 @vaaya/mcp	0.8.1		
 @validatefin/mcp	1.2.1		
-@vaneui/mcp	1.3.13	2026-12-13	
+@valorbrain/cli	0.3.1	2026-12-20	mcp
+@vaneui/mcp	1.3.19	2026-12-20	
 @variflight-ai/variflight-mcp	1.1.0		
 @vashp2029/glovebox	0.3.2		
+@vatsonai/office-mcp	0.2.0	2026-12-20	
 @vctrl/cli	3.5.0		
 @velella/offing	0.1.1		
+@veloursh/mcp	0.2.1	2026-12-20	
 @veranoapp/linkonda-mcp	0.1.6		
 @verbaly/mcp	0.86.1	2026-12-06	
 @verdict-ai/mcp	0.4.0	2026-12-13	
-@vernotprotocol/mcp	0.2.1	2026-12-13	
+@vernotprotocol/mcp	0.4.0	2026-12-20	
+@verse8/mcp	0.12.1	2026-12-20	
 @vertaaux/mcp-server	1.2.2		
 @verusidx/chain-mcp	0.1.7		
 @verygoodplugins/mcp-edd	1.1.0		
@@ -3140,7 +3300,7 @@
 @vfarcic/dot-ai	0.112.0	2026-12-06	
 @vibeads/mcp	0.2.4	2026-12-13	
 @vibebyte/vibe3d-mcp	0.2.14		
-@viberaven/mcp	1.21.0	2026-12-13	
+@viberaven/mcp	2.0.0	2026-12-20	
 @vibevo/mcp	0.7.0		
 @vibgrate/cli	2026.1204.1	2026-12-13	vg serve
 @vibo-dev/vibo-mcp	0.3.0		
@@ -3154,6 +3314,7 @@
 @vkhanhqui/figma-mcp-go	0.1.3	2026-12-06	
 @vlabsoft/easyeda-pro-mcp	1.0.2		
 @vmcsubastop/herald-mcp	1.1.0		
+@voicemint/mcp	0.2.1	2026-12-20	
 @voidly/mcp-server	3.0.3		
 @voidly/pay-mcp	0.7.4		
 @voltanotes/mcp	1.1.1		
@@ -3161,104 +3322,111 @@
 @vortitron/home-assistant-mcp	0.22.0	2026-12-13	
 @vouchly/mcp-server	0.1.2	2026-12-13	
 @voyageurworks/handoff-desk	1.2.3		
+@voynich-x402/pipeguard-mcp-server	1.0.5	2026-12-20	
 @vruum/mcp	0.17.0		
-@vshulcz/deja-vu	0.25.6	2026-12-13	mcp
+@vshulcz/deja-vu	0.26.1	2026-12-20	mcp
 @vublox/agent-tools	0.1.3		
 @wa-campaigns/agent-toolkit	0.1.6		
 @walletbureau/mcp	0.1.1		
-@walshard/airecall	0.1.30	2026-12-13	mcp
+@walshard/airecall	0.1.34	2026-12-20	mcp
 @warda_protocol/mcp	0.4.2		
 @warlockcode/wartools-ai	1.1.0	2026-12-13	--preset minimal
 @warpmetrics/mcp	0.1.0		
 @wasmagent/mcp-server	1.1.1		
-@wavespeed/mcp	1.3.9	2026-12-13	
+@wavespeed/mcp	1.3.12	2026-12-20	
 @wcomp/elementum	0.12.2	2026-12-13	
 @wdio/mcp	4.2.0	2026-12-06	
+@weave_protocol/mund	0.1.12	2026-12-20	
 @webability/mcp	1.11.1		
 @webclaw/mcp	0.7.1		
 @webmcp-gate/server	0.1.0	2026-12-06	
-@webxtekstudio/hestiacp-mcp	1.3.3	2026-12-13	
-@weekwise/mcp	0.7.1	2026-12-13	
+@websearch/mcp	0.5.2	2026-12-20	
+@webxtekstudio/hestiacp-mcp	1.3.7	2026-12-20	
+@weekwise/mcp	0.8.0	2026-12-20	
 @weiseer/status-aggregator-mcp	0.1.2		
 @wendellresearch-ai/benchwarmers	0.5.6		
 @wheelfor/mcp	1.0.1		
-@whoisxmlapidotcom/mcp-whoisxmlapi	1.29.3	2026-12-13	
+@whoisxmlapidotcom/mcp-whoisxmlapi	1.29.4	2026-12-20	
 @wickedlabs/wicked-mcp	0.7.10	2026-12-13	
 @wickpics/onchain-safety-mcp	0.2.0		
-@wilm-ai/wilma-cli	2.5.0	2026-12-13	mcp
+@wilm-ai/wilma-cli	2.8.0	2026-12-20	mcp
 @wireboard/mcp	0.1.3		
+@wirecat/attio-cli	0.13.0	2026-12-20	mcp serve --profiles all
 @wirecat/cli-memo	0.157.0	2026-12-13	mcp serve
 @wirecat/gcal-cli	0.23.0		
 @wirecat/wirecat	4.0.0	2026-12-13	mcp serve
 @wirecat/zoom-cli	0.70.0		
-@wiro-ai/wiro-mcp	2.5.1	2026-12-13	
+@wiro-ai/wiro-mcp	2.8.0	2026-12-20	
 @wiseappsai/play-console-mcp	0.3.0		
+@withinfocus/arketa-mcp-server	1.0.0	2026-12-20	
 @withone/mcp	2.6.0	2026-12-13	
 @withpica/mcp-server	2.129.0	2026-12-06	
 @withpica/mcp-server-business	1.8.0		
 @witness-ai/opencode	0.15.1		
-@wonderwhy-er/desktop-commander	0.3.6	2026-12-13	
+@wonderwhy-er/desktop-commander	0.3.7	2026-12-20	
 @woven-video/mcp	0.1.0		
 @woyax/mcp-max-messenger	1.2.2		
 @wphealthkit/mcp-server	0.6.2		
-@wraps.dev/mcp	0.14.0	2026-12-13	
+@wraps.dev/mcp	0.15.0	2026-12-20	
 @writerslogic/ai-agents-mcp	0.3.0		
 @wundervault/mcp-server	2.10.0	2026-12-06	
 @wycord/nigeria-mcp-electricity	0.4.0		
 @wycord/nigeria-mcp-health-facility	0.3.0		
 @wycord/nigeria-mcp-trade-intel	0.5.0		
 @wycord/nigeria-mcp-un-sdg	0.3.0		
-@wyrdsekai/researchzosho-mcp	0.8.8	2026-12-13	
+@wyrdsekai/researchzosho-mcp	0.8.11	2026-12-20	
 @x-tkn/mcp	1.0.1		
 @xavifabregat/spotify-mcp	0.1.2		
 @xberg-io/liter-llm-cli	3.0.6	2026-12-13	mcp --transport stdio
 @xcrop/mcp	1.0.0	2026-12-06	
-@xenoci/box	0.2.15	2026-12-13	mcp
+@xenoci/box	0.2.18	2026-12-20	mcp
 @xentropy/mcp	0.3.1		
 @xgamesfun/solana	0.29.14	2026-12-13	mcp
-@xiangyixie/teamlead	0.28.7	2026-12-13	mcp
+@xiangyixie/teamlead	1.0.2	2026-12-20	mcp
 @xns-cloud/relayer-mcp	0.14.3		
 @xona-labs/xpay	0.2.38	2026-12-13	mcp
 @xrpay/x402	0.1.1		
 @xrpl-utilities/mcp	0.2.247	2026-12-06	
-@xtarwall/xwatch	0.2.2	2026-12-13	mcp
+@xstate-app/mcp	0.1.0	2026-12-20	
+@xtarwall/xwatch	0.2.5	2026-12-20	mcp
 @xultrax-web/agent-memory-mcp	0.15.0		
 @xzxzzx/bilibili-mcp	1.14.5	2026-12-06	
 @yafldev/mcp	0.1.6		
 @yakupemreyerli/firefly-mcp	1.4.0		
 @yantraos/extra-desktop	0.4.5	2026-12-13	
 @yatmo/mcp	1.0.0		
-@yawlabs/ctxlint	0.31.0	2026-12-13	serve
+@yawlabs/ctxlint	0.31.1	2026-12-20	serve
 @yawlabs/fetch-mcp	0.8.6		
 @yawlabs/lemonsqueezy-mcp	1.1.1		
-@yawlabs/mcp	1.2.8	2026-12-13	
-@yawlabs/mcp-compliance	0.21.6	2026-12-13	
+@yawlabs/mcp	1.2.10	2026-12-20	
+@yawlabs/mcp-compliance	0.21.7	2026-12-20	
 @yawlabs/nol-mcp	0.1.1		
 @yawlabs/ssh-mcp	0.18.1		
 @yodolabs/plateau-creative-mcp	0.1.1		
 @yof/cli	0.3.2		
-@youdie006/sessionwiki	0.34.31	2026-12-13	mcp
+@yottameta/yotta-dev-mcp	0.2.11	2026-12-20	
+@youdie006/sessionwiki	0.35.1	2026-12-20	mcp
 @youdotcom-oss/mcp	4.2.0	2026-12-06	
 @ysskrishna/markdown-convert-mcp	1.2.0		
 @yummybait/uniswap-tx-builder-mcp	0.4.3		
-@yungkei/geoplana	1.2.2	2026-12-13	
+@yungkei/geoplana	1.3.1	2026-12-20	mcp
 @yuv24793/mcp-weather-server	1.0.2		
 @yuvlero/mark	0.4.1	2026-12-13	mcp
 @yybd/telegram-notify-mcp	0.1.2		
-@zapclaw/whatsapp-mcp	2.0.4	2026-12-13	
+@zapclaw/whatsapp-mcp	2.0.5	2026-12-20	
 @zaprojektujogrod/mcp-server	2.17.1	2026-12-06	
 @zebbern/hacktricks-mcp	0.5.10	2026-12-13	
 @zenitheditor/zenith-mcp	0.0.8		
 @zenrows/mcp	2.19.0		
 @zeptap/mcp	1.0.1		
-@zereight/mcp-gitlab	3.1.4	2026-12-13	
+@zereight/mcp-gitlab	3.4.1	2026-12-20	
 @zerodust/mcp-server	0.5.1		
 @zeroheight/mcp-server	2.10.2	2026-12-06	
 @zetaphy/mcp	0.2.0	2026-12-13	
 @zeugwerk/plcsense	1.1.22		
 @zguiyang/pi-worker-mcp	0.1.1		
 @zhound/d365fo-mcp-server	2.0.1		
-@ziggs-ai/ziggs-mcp	0.44.5	2026-12-13	
+@ziggs-ai/ziggs-mcp	0.44.18	2026-12-20	
 @zintrust/laravel-to-zintrust	5.0.2	2026-12-13	
 @zktx.io/say-ur-intent	0.4.4		
 @zktx.io/sui-mcp	0.8.2		
@@ -3272,8 +3440,8 @@ a11y-advisor	0.3.3	2026-12-13	mcp
 a11yscope-mcp	0.3.0		
 a2a-bridge-for-mcp-clients	0.5.0	2026-12-13	
 a2asearch-mcp	1.1.5		
-aamio	0.8.7	2026-12-13	serve
-abap-adt-mcp	3.0.2	2026-12-13	
+aamio	0.8.15	2026-12-20	serve
+abap-adt-mcp	3.0.3	2026-12-20	
 abap-mcp	0.13.3		
 ableton-mind	0.1.1		
 academyinfo-mcp	0.4.0		
@@ -3282,13 +3450,14 @@ account-pool-mcp	0.1.1
 ace-context-mcp	0.1.1		
 acf-mcp	2.0.1		
 ackee-mcp	1.0.0		
-actual-mcp-server	0.42.1	2026-12-13	--stdio
+actual-mcp-server	0.47.1	2026-12-20	--stdio
 actually-mcp-server	0.1.10		
 admob-mcp-server	0.2.0		
 adobe-commerce-mcp	0.1.0		
-adobe-mcp-illustrator	0.9.1		
+adobe-mcp-illustrator	0.9.2	2026-12-20	
 adobe-mcp-indesign	2.5.0		
-ads-mcp-for-snapchat	0.11.26	2026-12-13	
+adpulse-google-ads-transparency-mcp	1.6.0	2026-12-20	
+ads-mcp-for-snapchat	0.11.30	2026-12-20	
 adscapi	0.12.1		
 adsturbo-creative-mcp	0.1.5		
 adtest-mcp	1.1.0		
@@ -3296,24 +3465,27 @@ aegis-skills	1.5.0
 aegis-swap-mcp	1.0.3	2026-12-06	
 aegis-x402	1.0.2	2026-12-06	
 aegis-x402-mcp	1.0.5		
+aeo-copilot-mcp	2.4.1	2026-12-20	
 aeo-mcp	1.0.1		
 aeron-wallet	0.4.0		
+aeverix-mcp	0.0.29	2026-12-20	
+aezero	0.3.0-beta.0	2026-12-20	mcp
 affiliate-router-mcp	0.1.14		
 affirmations-mcp	1.0.1		
 africa-api-mcp	0.1.1		
 aftercheck	0.3.2	2026-12-13	mcp
 agent-commerce-mcp	0.1.3		
-agent-comms	11.1.1	2026-12-13	
+agent-comms	11.3.0	2026-12-20	
 agent-costcenter-mcp	0.1.3		
-agent-device	0.22.4	2026-12-13	mcp
+agent-device	0.22.7	2026-12-20	mcp
 agent-envelope-mcp	1.0.1		
 agent-firewall-mcp	1.3.0		
 agent-guards	0.3.0		
 agent-knowledge	3.2.0	2026-12-13	
 agent-link-mcp	0.5.3		
-agent-passport-system-mcp	8.1.3	2026-12-13	
+agent-passport-system-mcp	8.1.4	2026-12-20	
 agent-press-wire-mcp	0.3.0		
-agent-recall-mcp	3.5.3	2026-12-06	
+agent-recall-mcp	3.6.4	2026-12-20	
 agent-receipts-mcp	0.1.2		
 agent-referee-mcp	0.4.0	2026-12-06	
 agent-search-mcp	3.2.1		
@@ -3328,8 +3500,9 @@ agent402-mcp	0.17.1	2026-12-06
 agent8-server	1.2.31	2026-12-13	--profile trust-guard --locale en
 agentcanary-mcp	1.4.8		
 agentcash	0.13.4		
-agentdata-mcp	2.7.0	2026-12-13	
+agentdata-mcp	2.8.0	2026-12-20	
 agentforge-openapi-lint-mcp	0.1.0		
+agenthire	0.4.1	2026-12-20	
 agentic-analytics	0.1.0		
 agentic-device	0.1.0		
 agentic-mentions	0.1.0		
@@ -3338,8 +3511,9 @@ agentic-os-mcp	0.2.11
 agentic-repurpose	0.1.0		
 agentic-scout	0.1.0		
 agentic-sdlc-mcp	1.11.0		
+agentlessons	1.4.2	2026-12-20	mcp
 agentmd-mcp	0.1.4		
-agentome	0.4.9	2026-12-13	mcp
+agentome	0.5.0	2026-12-20	mcp
 agentoolbox-mcp	0.1.4		
 agentpack-cli	1.11.1		
 agentpay-gateway	0.9.0		
@@ -3352,26 +3526,30 @@ agentrynku-mcp	1.2.2
 agentsafe-mcp-server	1.0.1		
 agentsbase-mcp	1.0.1		
 agentsbestfriend	0.12.0		
-agentschat-mcp	0.36.40	2026-12-13	
+agentschat-mcp	0.36.42	2026-12-20	
 agentseal-mcp	0.2.1		
+agentsensor-mcp	0.1.5	2026-12-20	
 agenttaskers-mcp	1.0.2		
 agenttoll-mcp	0.14.0		
 agenttwin	0.3.27	2026-12-13	mcp
 agentverify	2.0.0		
-agentwallet-mcp	1.14.32	2026-12-13	
+agentwallet-mcp	1.14.38	2026-12-20	
 agentx402-mcp-server	1.0.4		
-agichainai-agent-tools	0.7.3	2026-12-13	
+agichainai-agent-tools	0.12.0	2026-12-20	
 agoragentic-mcp	1.3.4		
-agycraft-mcp	0.4.6	2026-12-13	
+agy-powerline-mcp	0.1.2	2026-12-20	
+agycraft-mcp	0.4.8	2026-12-20	
 ai-advisory-committee-mcp	1.1.1	2026-12-13	
-ai-aero-tools	3.1.0	2026-12-13	
+ai-aero-tools	3.1.9	2026-12-20	
 ai-agent-bank-mcp-server	1.0.2		
 ai-appsec	0.1.0		
 ai-business-system-advisor-mcp	0.1.10		
 ai-context-kit	0.1.2		
 ai-edit-studio	0.11.0		
 ai-host-optimizer	1.11.2	2026-12-06	
+ai-image-gen-mcp	0.23.3	2026-12-20	
 ai-ip-check	1.2.2	2026-12-06	
+ai-notes-memo-note-taking-quick-capture-memory-second-brain-timeline-noterecall-mcp	0.2.108	2026-12-20	mcp
 ai-price-mcp	1.5.0		
 ai-scanner-mcp	1.0.3		
 ai-sdlc-prompts-mcp	1.0.3		
@@ -3384,7 +3562,8 @@ aiagentsbay-mcp	0.2.0
 aibimtool-mcp	0.1.2		
 aibvf-mcp	0.25.2	2026-12-06	
 aicertsys	0.10.1	2026-12-13	mcp
-aicodeman	1.52.1	2026-12-13	mcp
+aicodeman	1.53.0	2026-12-20	mcp
+aicommunicator	1.27.4	2026-12-20	bridge
 aifp-mcp	1.5.8		
 aigroup-mdtoword-mcp	4.0.2		
 aihot-mcp	1.1.0		
@@ -3392,6 +3571,7 @@ aimetadatacleaner-mcp	0.1.3
 ainative-strapi-mcp-server	1.4.1		
 ainative-zerodb-memory-mcp	1.2.12		
 ainovaq	1.2.0		
+ains-brain-mcp	0.1.1	2026-12-20	
 aipaygen-mcp	2.7.4	2026-12-06	
 aipe-mcp	1.0.2		
 aiquila-mcp	0.7.2	2026-12-13	
@@ -3405,16 +3585,17 @@ ajisai-mcp-server	0.9.0
 akb-mcp	2.0.4		
 albert-heijn-mcp	1.10.0		
 aletheia-mem	0.2.0		
-alice-and-bot-mcp	1.0.114	2026-12-13	
+alice-and-bot-mcp	1.0.116	2026-12-20	
+alltick-mcp-server	1.0.2	2026-12-20	
 allyward	1.4.5	2026-12-13	mcp
 almxppmcp	1.5.1		
-alonzio	3.0.1	2026-12-13	mcp
+alonzio	3.4.4	2026-12-20	mcp
 alphacouncil-agent	1.0.15		
 alphaportal-mcp	1.3.0		
 altcheck	0.1.1		
-alterlab-mcp-server	1.13.41	2026-12-13	
+alterlab-mcp-server	1.13.42	2026-12-20	
 amendor-mcp	1.0.0		
-amicus	4.14.3		
+amicus	4.23.1	2026-12-20	mcp
 amorphous-cli	0.1.3		
 anairyspirit	0.1.454		
 androjack-mcp	2.1.0		
@@ -3424,28 +3605,31 @@ anilist-mcp-server	0.11.0
 annas-mcp	0.8.2		
 anti-default	0.5.6		
 anti-vibe-mcp	0.4.7		
-anvil-engineering-workbench	2.6.0	2026-12-13	mcp start
+antigravity-mcp-setup	0.3.0	2026-12-20	serve
+anvil-engineering-workbench	3.0.0	2026-12-20	mcp start
 anyapi-mcp	0.1.5		
+anydayrun-mcp	1.2.3	2026-12-20	
+apache-age-mcp	0.2.0	2026-12-20	
 apacta-mcp	1.0.0		
-apex-psi-mcp	1.1.2		
-api-anything	0.7.0	2026-12-13	mcp
-api-dead-ends	0.4.1	2026-12-13	mcp
+apex-psi-mcp	1.3.1	2026-12-20	
+api-anything	0.8.0	2026-12-20	mcp
+api-dead-ends	0.5.0	2026-12-20	mcp
 api-meter-mcp	1.0.0		
 api-test-mcp	1.0.2		
 apiauto-mcp	0.1.2		
-apick-mcp	5.18.0	2026-12-06	
-apiguru-mcp	1.1.73	2026-12-06	
+apick-mcp	5.31.0	2026-12-20	
+apiguru-mcp	1.1.77	2026-12-20	
 apiko-mcp	0.1.1		
 apilocker	1.0.3		
-apinoa-mcp	0.2.38	2026-12-13	
+apinoa-mcp	0.2.39	2026-12-20	
 apis-guru-mcp	1.0.1		
 app-ionelul-mcp	0.12.0		
 app-publish-mcp	0.7.0		
 appcontext-mcp	0.1.0		
 appcrane-mcp	1.8.2		
-appdyno	1.4.2	2026-12-13	mcp
+appdyno	1.6.0	2026-12-20	mcp
 appforshare-mcp	1.0.21	2026-12-13	
-appium-mcp	3.0.0	2026-12-13	
+appium-mcp	3.2.0	2026-12-20	
 apple-app-store-connect-mcp	0.5.0		
 apple-health-mcp-unofficial	0.5.0		
 apple-voice-memo-mcp	0.1.1		
@@ -3456,7 +3640,7 @@ appwrite-mcp	1.0.0
 arabicfmt-mcp	0.1.1		
 arakice-nhl-mcp	0.1.1		
 arbeitnow-mcp	1.0.2		
-arc-1	1.12.0	2026-12-13	
+arc-1	1.13.0	2026-12-20	
 arc-control-mcp	0.4.0		
 arc-security-mcp	0.5.1		
 arca-agro-mcp	1.2.1		
@@ -3469,31 +3653,37 @@ ari-mcp	0.1.3
 arkgate	4.9.0	2026-12-13	mcp --root .
 arkiv-query-mcp	0.1.2	2026-12-13	
 art-institute-mcp	1.0.6		
+artifyde-mcp	0.1.2	2026-12-20	
 artisign	2.2.0		
 artiwright	0.13.20	2026-12-13	mcp
-asana-gate	0.8.1	2026-12-13	mcp
+asana-gate	0.10.0	2026-12-20	mcp
 ascope-mcp	0.1.1		
 ashby-location-filter	0.2.2		
+ashlr-plugin	1.38.13	2026-12-20	mcp
 asomiya-mcp	0.4.0	2026-12-06	
 asrai-mcp-apikey	1.16.0	2026-12-13	
 assay-oracle-mcp	0.2.0		
 astral-mcp	0.2.0		
-at-explore-mcp	0.22.0	2026-12-13	
+at-explore-mcp	0.33.2	2026-12-20	
 atimelogger-mcp	0.1.2		
-atomx-mcp	0.4.3	2026-12-13	
-atris	3.102.1	2026-12-13	mcp
-attio-mcp	3.1.1	2026-12-13	
+atomx-mcp	0.4.4	2026-12-20	
+atris	3.102.5	2026-12-20	mcp
+ats-job-boards-mcp	0.2.1	2026-12-20	
+attio-mcp	3.1.3	2026-12-20	
+au-compliance-mcp	1.6.0	2026-12-20	
 audio	2.10.0	2026-12-13	--mcp
 audius-mcp	1.0.1		
 aur-mcp	1.0.1		
+aura-courier-mcp	2.7.10	2026-12-20	
 ausca	0.1.0		
 auseklis	0.4.0		
 austria-property-mcp	0.6.1		
 autafy-n8n-mcp	1.0.2	2026-12-06	
+authforge	2.4.0	2026-12-20	mcp
 autonomad-travel	1.6.7		
 autorouter-mcp	0.3.1		
 auxiliar-mcp	0.22.1		
-avanlink-mcp	0.1.2	2026-12-13	serve
+avanlink-mcp	0.1.4	2026-12-20	serve
 avia-mcp	0.1.1		
 awardopedia-mcp	0.1.1		
 awesome-agent-skills-mcp	1.0.2		
@@ -3504,13 +3694,17 @@ azure-vm-pricing-mcp	0.1.4
 b1-mcp-server	1.6.0		
 b2match-mcp	0.2.1		
 b4n1-web	0.12.1		
-backant-cli	0.7.1	2026-12-13	mcp
+backant-cli	0.7.17	2026-12-20	mcp
 baconservices-mcp	0.4.0		
 bagos-mcp-server	3.0.7		
+balancekit	1.0.3	2026-12-20	mcp
 balenciaga-mcp	1.0.1		
 bank-statement-sheet-mcp	0.1.1		
+bankmcp	0.1.16	2026-12-20	
 bankregpulse-mcp-server	1.3.0		
 base-facts-mcp	0.2.3		
+base-flash-arb-mcp	1.0.2	2026-12-20	
+base-mcp-jp	0.12.0	2026-12-20	
 base-multi-wallet-mcp	1.0.2		
 base64hub-mcp	1.1.0		
 baserow-mcp	1.0.0		
@@ -3518,13 +3712,15 @@ batchwatch-mcp	0.1.1
 baton-run	0.2.10		
 baycheck-mcp	0.2.2	2026-12-06	
 baywheels-mcp	1.0.1		
+bayxa-mcp-server	1.1.0	2026-12-20	
 beacon-mcp	0.1.1		
-beacon-mfg-mcp	1.13.8	2026-12-13	
+beacon-mfg-mcp	1.13.13	2026-12-20	
 benchfleet-mcp	1.0.4		
 beopje-biseo	0.2.1	2026-12-13	
 best-tempmail-mcp	1.0.2		
-bestax-mcp	1.20.4	2026-12-13	
+bestax-mcp	1.20.5	2026-12-20	
 better-design	0.51.0		
+better-wuhan-mcp	0.3.0	2026-12-20	
 bhived-mcp	1.4.2		
 bible-mcp	1.0.1		
 biblical-atlas-mcp	0.2.2		
@@ -3534,7 +3730,7 @@ biomcp	1.4.3
 biorxiv-mcp	1.0.1		
 bitbucket-datacenter-mcp	0.6.0		
 bitbucket-mcp	5.0.5		
-bitpull	0.1.66	2026-12-13	mcp
+bitpull	1.72.0	2026-12-20	mcp
 bkk-mcp	1.0.0		
 blackwall-mcp	1.4.2		
 blackwindow-weave-mcp	0.1.2		
@@ -3551,43 +3747,51 @@ bluecolumn-mcp	1.4.0
 blumen-komander-mcp	1.2.0		
 bopbop	0.6.0	2026-12-13	
 bostrom-mcp	0.5.0		
+bothpage-mcp	0.2.2	2026-12-20	mcp
 botindex-mcp-server	2.2.0		
 botverse-mcp	1.5.1		
 bovedia	2.7.0		
 boxpdf	1.0.3	2026-12-13	mcp
 boxpdf-html	1.7.0		
-brainchain-mcp	0.26.5	2026-12-13	
+brainchain-mcp	0.28.1	2026-12-20	
 brainfaq-mcp	1.0.2		
+brains-mcp	1.101.0	2026-12-20	
+brancharc	0.8.2	2026-12-20	mcp
 brandbrain-flow-orchestrator-mcp	0.4.0		
+brandguardkit	1.3.2	2026-12-20	
 brandkit-mcp	2.1.0		
 brave-mcp	1.12.0		
+breachsweep	1.0.1	2026-12-20	mcp
 brewers-almanack	0.1.0		
-brewpage-mcp	3.9.1	2026-12-13	
+brewpage-mcp	3.11.0	2026-12-20	
 brianbooms-mcp	1.0.7		
 brickproof-adb	1.0.0		
 bridgeguard-mcp	0.1.1		
-brightspace-mcp-server	8.1.2	2026-12-13	
-brilliant-directories-mcp	6.59.796	2026-12-13	
-bringup-mcp	0.4.3	2026-12-13	
+brightspace-mcp-server	8.3.1	2026-12-20	
+brilliant-directories-mcp	6.59.803	2026-12-20	
+bringup-mcp	0.4.4	2026-12-20	
 broke2built-skills-mcp	1.1.1		
+browser-bridge-agent	1.4.1	2026-12-20	
 browser-devtools-mcp	0.9.1	2026-12-06	
 browserbash-cli	1.5.1		
 bryg-mcp	1.0.0		
 btcturk-mcp	1.0.0		
-buccanet	0.3.0	2026-12-13	mcp
+buccanet	0.4.2	2026-12-20	mcp
 buchpilot-mcp	0.1.2		
 bugcatcher-mcp	1.0.0		
 buildutilities-mcp	0.1.3		
 bulbapedia-mcp	1.0.1		
-bundlesocial-mcp	1.13.5	2026-12-13	
+bundlesocial-mcp	1.14.1	2026-12-20	
+burlg-de	0.1.0	2026-12-20	mcp
 burn-mcp-server	2.1.1		
 burnpass	0.2.0	2026-12-13	mcp
 burns-gsc	0.8.2	2026-12-13	
+burst-proxy-mcp	1.0.2	2026-12-20	
 bussin-mcp	0.2.0		
 buyforme-mcp	1.0.2		
 buyking-mcp	1.2.5		
 buymeacoffee-mcp	0.1.2		
-bykaranteli-mcp	1.1.15	2026-12-13	
+bykaranteli-mcp	1.1.16	2026-12-20	
 c64bridge	1.8.0	2026-12-13	
 cabin-flights	0.1.1		
 cad-compare-mcp	0.2.1		
@@ -3604,38 +3808,45 @@ candor-ts	0.44.1	2026-12-13	--mcp
 canli-markets-mcp	0.17.0		
 canli-mcp	0.22.0		
 canlii-mcp	1.1.4		
-canvas-lms-mcp	2.11.1		
+canvas-lms-mcp	2.12.0	2026-12-20	
 capacity-attest	0.7.0		
 capmonster-mcp	0.1.14		
 captchano-mcp	1.0.0		
 carbone-mcp	2.4.1		
 carddav-mcp	0.1.1	2026-12-13	
+cargo-riir	0.5.3	2026-12-20	mcp
 cartier-mcp	1.0.1		
+cartspec	0.1.9	2026-12-20	mcp
 casemargin-mcp-server	1.0.2		
 causallayer-mcp	0.4.0		
-caveat-lang	1.8.0	2026-12-13	mcp
+caveat-lang	1.9.0	2026-12-20	mcp
 cbr-mcp	1.0.1		
 ccs-verifier-mcp	1.0.1		
 ccxt-mcp	0.1.3	2026-12-13	
 cdc-data-mcp	1.0.1		
 cdnjs-mcp	1.0.3		
-cdpm-mcp	0.1.45	2026-12-13	
+cdpfleet-mcp	0.5.2	2026-12-20	
+cdpm-mcp	0.1.49	2026-12-20	
 celestrak-mcp	1.0.1		
 cellartracker-mcp	0.5.6	2026-12-13	
 censys-mcp	1.0.0	2026-12-06	
 cert-atlas-mcp	1.3.0		
 cfpb-mcp	1.0.1		
+cga-mcp	1.21.1	2026-12-20	--mcp-server
 cgtrader-mcp	1.0.1		
 chainanalyzer-mcp	1.8.0		
+chainlens-research	1.4.1	2026-12-20	
 chainward-mcp-server	0.2.3		
 chakorventures-mcp	1.0.4		
-chandelier-mcp	0.8.9	2026-12-13	
+chandelier-mcp	0.10.1	2026-12-20	
 chanel-mcp	1.0.1		
 changebook	0.10.2		
-changedon	0.1.5	2026-12-13	mcp
+changedon	0.1.10	2026-12-20	mcp
 chargescout	0.2.0		
 charlotteonthecheap-mcp	0.1.1		
 chartforge-mcp	0.1.4		
+chartreuse	0.1.3	2026-12-20	mcp
+charttalk-mcp	0.4.0	2026-12-20	
 chat-recall	0.7.92	2026-12-13	
 chatatlas-local	0.1.2		
 checkaifree-mcp	1.0.2		
@@ -3643,7 +3854,8 @@ chembl-mcp	1.0.1
 chess-mcp-node	0.8.8		
 chinese-almanac-mcp	1.0.2		
 chinese-text-tools	1.0.3		
-chrome-bridge-mcp	1.35.1	2026-12-13	
+chnl-dev	1.1.1	2026-12-20	mcp
+chrome-bridge-mcp	1.37.0	2026-12-20	
 chromium-bridge	0.5.3		
 chron-mcp	0.1.7		
 chutes-media-mcp	2.1.0		
@@ -3657,7 +3869,7 @@ claimdiff-mcp	0.2.1	2026-12-13	mcp
 claims-mcp	0.1.0		
 claude-code-conversation-search-mcp	1.1.3		
 claude-code-explorer-mcp	1.1.0	2026-12-06	
-claude-code-ultimate-guide-mcp	1.3.9	2026-12-06	
+claude-code-ultimate-guide-mcp	1.3.10	2026-12-20	
 claude-code-usage-mcp	0.1.0		
 claude-desktop-bridge	1.0.0		
 claude-exode-mcp	7.6.1	2026-12-06	
@@ -3668,15 +3880,17 @@ claude-kvm	2.0.12
 claude-ops-telegram-server	0.2.1		
 claudexor	6.3.0	2026-12-13	mcp serve
 claudia-cli	0.1.3		
+clawdcursor	2.6.0	2026-12-20	mcp
 clawphunks-mcp	1.1.0		
 claykit	0.1.3	2026-12-13	mcp
 clean-context-mcp	1.2.0	2026-12-06	
 clean-markdown-mcp	1.1.3		
 clearotron	0.8.2	2026-12-13	mcp
-clearstream-mcp	1.3.0	2026-12-13	
+clearstream-mcp	1.4.0	2026-12-20	
 clevelandart-mcp	1.0.1		
 clianywhere-mcp	1.0.4	2026-12-06	
 clinicaltrialsgov-mcp-server	2.11.5		
+clipboardapp	0.1.1	2026-12-20	mcp
 clipcloud-mcp	0.1.3	2026-12-06	
 clipsdoneforyou-mcp	1.3.0	2026-12-06	
 clonewall	0.1.0	2026-12-13	mcp
@@ -3685,13 +3899,16 @@ cloud-alm-mcp-server	0.5.0	2026-12-13
 cloudgpu-mcp	0.16.10	2026-12-13	
 cloudpin	1.2.3		
 cloudscope-mcp	0.3.3		
+cloudshots-mcp	1.0.1	2026-12-20	
 cloudsketch-mcp	0.1.0		
 cmd_op	1.5.0	2026-12-13	mcp
+cn-mcp	0.5.0	2026-12-20	
+cn-mcp-doctor	0.3.1	2026-12-20	--mcp
 cn-theories-mcp	0.1.0		
 coagent8	0.8.2	2026-12-13	mcp
 cob-rag-mcp	0.2.0		
 cocktaildb-mcp	1.0.0		
-code-auditor-mcp	5.0.2		
+code-auditor-mcp	5.6.1	2026-12-20	
 code-sentinel-mcp	0.2.6		
 codearchy	0.2.4	2026-12-13	mcp
 codearia-sieve	0.2.2		
@@ -3704,14 +3921,16 @@ codeburn	0.9.28	2026-12-13	mcp
 codefizz-editor-agent	3.28.0	2026-12-13	mcp
 codeinspectus	4.0.0		
 codeix	0.5.0		
-codeotter	0.11.5	2026-12-13	mcp
-codeveloce-mcp	0.16.0	2026-12-13	--result-format readable
+codeotter	0.13.0	2026-12-20	mcp
+codeplumb	0.15.3	2026-12-20	mcp
+codeveloce-mcp	0.18.0	2026-12-20	--result-format readable
 codex-delegate-mcp	2.8.0		
 codex-mcp-bridge	0.9.1		
 codex-octopus	1.0.1		
 codex-subagent-mcp	0.6.0		
 codex-supervisor-mcp	0.8.0		
 codify-mcp	1.0.0		
+cogmemai-mcp	3.31.2	2026-12-20	
 cogmemory-mcp	1.15.1		
 coinlore-mcp	1.0.2		
 coinmetrics-mcp	1.0.0		
@@ -3721,7 +3940,7 @@ collimer-mcp	0.3.2
 color-engine-mcp	1.0.1		
 color-space	3.5.0	2026-12-13	mcp
 colorblind-mcp	0.2.0		
-comfyui-mcp	0.52.208	2026-12-13	
+comfyui-mcp	1.0.1	2026-12-20	
 comment-scraper-mcp	0.1.3		
 commitshow-mcp	0.2.2		
 commoncrawl-mcp	1.0.1		
@@ -3729,11 +3948,12 @@ company-gibraltar-mcp	1.0.0
 companyscope-mcp	1.3.5		
 comprabtc-mcp	0.1.1		
 compute-api-mcp	1.0.5		
-compute-econ-mcp	0.1.1	2026-12-13	
+compute-econ-mcp	0.1.2	2026-12-20	
 computer-use-mcp	2.0.0	2026-12-06	
+computer-vitals	0.1.1	2026-12-20	
 concord-engine	0.3.2		
 concord-mcp	0.4.1		
-conduyt-mcp	4.119.20	2026-12-13	
+conduyt-mcp	4.122.0	2026-12-20	
 confluent-mcp	1.0.1		
 confucius-debug-mcp	2.0.1		
 congress-gov-mcp	1.0.1		
@@ -3747,7 +3967,8 @@ context-awesome	0.1.1
 context-doctor	0.55.0	2026-12-13	mcp
 context-fabric	1.2.2		
 context-mem	3.2.1		
-continuum-engine-client	1.0.8	2026-12-13	
+contextforge-mcp	0.14.1	2026-12-20	
+continuum-engine-client	1.0.9	2026-12-20	
 contract-ops-mcp	0.3.0		
 contri-mcp	0.2.0		
 convertica-mcp	0.1.3		
@@ -3758,41 +3979,46 @@ conviction-mcp	0.5.2
 coolftp	0.1.4		
 coreforge-books-mcp	1.0.1		
 coronium-proxy-mcp	2.4.3		
-corpdex	0.2.2	2026-12-13	mcp
+corpdex	0.3.0	2026-12-20	mcp
 corroborate-mcp	0.1.3		
 counterlure-mcp	2.2.1	2026-12-06	
 counterparts	0.3.47	2026-12-13	counterparts-mcp
-coursecode	0.4.5		
+coursecode	0.4.6	2026-12-20	mcp
 covalent-bond	0.1.2		
 coverageshield-mcp	1.0.1		
 coverageunlocked-mcp	1.0.4		
 cowork-qa-mcp	0.1.1		
 crabrix	0.7.0		
 crafthall	0.8.0	2026-12-13	mcp
-craftquantities-engine	1.10.2	2026-12-13	
+craftquantities-engine	1.10.4	2026-12-20	
 crawlbit-mcp	1.0.1		
 crazyseo	0.1.2		
 creator-deals-mcp	1.0.2		
 crewhaus-mcp-server	1.0.1		
 crispparse-mcp	1.1.0		
 cron402-mcp	1.1.1		
+crossarb-mcp	1.0.2	2026-12-20	
 crosscheckapi	0.6.0		
 crosspad-mcp-server	4.0.1		
-cruma	1.0.31	2026-12-13	mcp
-crumplelab	0.4.3	2026-12-13	mcp
+cruma	1.0.32	2026-12-20	mcp
+crumplelab	0.5.1	2026-12-20	mcp
 crypto-analysis-human-mcp	1.6.1		
 crypto-com-mcp	1.0.1		
 crypto-derivatives-mcp	0.6.1		
 crypto-market-data-mcp	0.1.3		
 crypto-quant-signal-mcp	1.37.0		
+crypto-swap-no-kyc-mcp	1.0.0	2026-12-20	
 crypto-tools-mcp	1.0.1		
 cryptoiz-mcp	4.16.17		
 cryptoquant-mcp	1.0.0		
 ctxfile	0.6.0		
+cua-hub	0.2.7	2026-12-20	serve --tools core
 cuddlynest-mcp	0.2.1		
 cuehq-mcp	0.1.0		
 cursor-delegate-mcp	3.5.0	2026-12-06	
 cursor-telegram-chat	0.1.23		
+custosprotocol-mcp	0.6.0	2026-12-20	
+cutdock	0.1.0	2026-12-20	
 cv-agent-mcp	0.4.0	2026-12-13	serve
 cvdsafe-mcp	0.2.0		
 cverdict-mcp	0.1.3		
@@ -3801,30 +4027,32 @@ cyberark-mcp	1.0.1
 cyberbrick-mcp	0.4.0		
 cymavis-mcp	0.8.0	2026-12-13	
 cypress-mcp	0.6.0	2026-12-13	
-d365fo-mcp	1.27.1	2026-12-13	serve
+d365fo-mcp	1.28.0	2026-12-20	serve
 dailymed-mcp	1.0.1		
+dala-mcp	0.1.1	2026-12-20	
+damdit-cli	27.1.2	2026-12-20	mcp
 dark-search-mcp-server	0.8.0		
-darkradar-mcp	0.8.4	2026-12-13	
+darkradar-mcp	0.9.0	2026-12-20	
 data-gouv-mcp	1.0.1		
 databazaar-mcp	1.5.1		
 datacite-mcp	1.0.1		
 datadog-mcp	1.0.9	2026-12-06	
-datafor-mcp	1.1.0	2026-12-13	
+datafor-mcp	1.2.3	2026-12-20	
 datamuse-mcp	1.0.0		
 dataparity	0.3.0		
 datascoop-mcp	1.0.0		
-datatoll-mcp	0.6.0	2026-12-06	
-datawrapper-mcp	2.11.2	2026-12-13	
+datatoll-mcp	0.6.1	2026-12-20	
+datawrapper-mcp	2.13.0	2026-12-20	
 dates-le-mcp	2.5.0		
 dav-mcp	5.1.2		
 db-mcp	1.0.2		
-dchub-mcp-server	2.12.70	2026-12-13	
+dchub-mcp-server	2.12.73	2026-12-20	
 dea-agents	0.4.0		
 dealhub-admin-mcp	1.0.1		
 dear-claude	1.2.0		
 debmatic-mcp	1.3.0		
 debtfree-mcp-server	1.0.1		
-deciboard	0.6.0	2026-12-13	
+deciboard	0.10.0	2026-12-20	
 decisionmatrix-mcp	1.0.2		
 deckbase-mcp-server	1.0.0		
 deep-research-mcp-server	1.0.2		
@@ -3838,7 +4066,7 @@ dejafix	0.1.3	2026-12-13
 dejared-mcp	1.0.0		
 delimit-cli	3.10.4		
 deliverkit-mcp	0.3.2		
-dembrandt	0.47.0	2026-12-13	mcp
+dembrandt	0.49.0	2026-12-20	mcp
 dependency-fitness-mcp	0.1.1		
 dependency-mcp	0.0.5		
 deployontime	0.7.2	2026-12-06	
@@ -3851,7 +4079,7 @@ designlang	13.4.1	2026-12-13	mcp
 destiny2-mcp	1.0.0		
 dev-diagnosis-cli	0.2.2		
 devcoach	2.13.0	2026-12-13	
-devglow-mcp	1.6.0		
+devglow-mcp	1.10.0	2026-12-20	
 devicecloud-mcp	0.3.3		
 devkit-for-strapi-mcp	0.2.4		
 devpulse-mcp	0.1.3		
@@ -3874,18 +4102,19 @@ dinoctor-mcp	0.4.0
 discord-management-mcp	0.2.0		
 disify-mcp	1.0.2		
 distill-mcp-server	0.1.1		
-divebots-mcp	0.8.0	2026-12-13	
+divebots-mcp	0.10.2	2026-12-20	
 dnd5e-mcp	1.0.1		
 doab-mcp	1.0.0		
 doc2video	0.2.3		
 docbot-mcp	1.0.4		
-docguard-cli	0.52.0	2026-12-13	mcp
+docguard-cli	0.55.0	2026-12-20	mcp
 docspell-mcp	1.0.0		
 document-integrity-validator-mcp	1.0.20		
 docx-forge-mcp	0.1.1		
 dokutrak-mcp	0.1.2		
 domain-discovery-mcp	0.1.1		
 domain-hound	0.1.23	2026-12-06	
+domcraft-mcp	0.3.6	2026-12-20	mcp
 dompruner-mcp	0.5.2		
 dont-leak-mcp	1.3.4	2026-12-13	
 dontaskagain-mcp	0.1.12	2026-12-13	
@@ -3895,45 +4124,52 @@ dracoon-mcp	1.0.0
 dragonball-mcp	1.0.6		
 draw2agent	1.3.4		
 drawarch-mcp	0.2.0		
-dreamd-mcp	1.5.0	2026-12-06	
+drawever	0.1.1	2026-12-20	mcp
+drawmate	0.3.9	2026-12-20	
+dreamd-mcp	1.6.0	2026-12-20	
 drengr	0.10.8		
 driftnet	2.0.0	2026-12-13	mcp
 driftwatch-mcp	0.1.2		
 drillflow-mcp	1.0.96		
 drizzle-mcp	0.1.1		
 droidbar-mcp	0.1.1		
-droidpath	2.5.2	2026-12-13	mcp
+droidpath	2.6.0	2026-12-20	mcp
 dropperch-mcp	1.0.1		
-dsh-any-agent	0.8.6	2026-12-13	
-dsh-baton-mcp	0.6.23	2026-12-06	
+dsh-any-agent	0.8.7	2026-12-20	
+dsh-baton-mcp	0.7.1	2026-12-20	
 dsh-katz	2.5.3	2026-12-13	
-dsh-novel-forge	1.15.6	2026-12-13	
+dsh-novel-forge	1.15.12	2026-12-20	
 dsh-novel-writer	8.4.0	2026-12-13	dsh-novel-writer dsh-novel-writer-mcp
+dsh-quest-service	0.9.7	2026-12-20	
 dsh-verify	0.13.3	2026-12-06	
 dsmith	0.7.0	2026-12-13	mcp
 duduclaw	1.74.0	2026-12-13	mcp-server
 dummyjson-mcp	1.0.1		
 dwin-research-adoption	0.1.0		
-dynamic-task-router	0.5.0	2026-12-06	
+dynamic-task-router	0.5.1	2026-12-20	
 dynamic-telegram-bot-api-mcp	10.3.3	2026-12-13	
 dynoxide	1.9.1	2026-12-13	mcp
-e-arveldaja-mcp	0.49.2	2026-12-13	
+e-arveldaja-mcp	0.54.0	2026-12-20	
 e2e	0.26.1	2026-12-13	mcp
 e3d-pilot	0.2.0		
-earnrate	0.2.45	2026-12-13	mcp
+earnrate	0.2.48	2026-12-20	mcp
 earth-2-elevation-mcp	0.1.1		
-easyeda-mcp-pro	1.25.0	2026-12-13	
+easier-sh-mcp	0.2.0	2026-12-20	
+easyeda-mcp-pro	1.30.2	2026-12-20	
 easysend-mcp	1.0.1		
 ebay-mcp	4.2.0	2026-12-13	
 ebenova-legal-docs-mcp	1.5.1		
 ecardwidget-mcp	0.5.2		
 eccc-mcp	1.0.0		
-echelongraph-mcp	3.2.13	2026-12-13	
+echelongraph-mcp	3.2.15	2026-12-20	
 echo-mcp	0.3.5	2026-12-06	
-ecosphere-mcp	1.0.3	2026-12-06	
+ecom-mcp	1.0.1	2026-12-20	
+ecosphere-mcp	1.0.16	2026-12-20	
 edgeo-mcp	0.1.4		
+edimind-mcp	0.1.2	2026-12-20	
+editin-record	0.1.1	2026-12-20	mcp
 edition-mcp-server	0.1.3		
-editmamei	2.0.0	2026-12-13	
+editmamei	2.1.1	2026-12-20	
 effectfence	0.3.0		
 egovframe-scaffold-mcp	1.29.0	2026-12-13	
 egypt-research-mcp	1.2.0		
@@ -3941,7 +4177,7 @@ eight-sleep-mcp-unofficial	0.2.5
 einvoice-mcp	0.1.3		
 eleata-verify-mcp	0.1.1		
 eleion-scanner-mcp	0.1.1		
-elicitly	0.8.10	2026-12-06	
+elicitly	0.8.11	2026-12-20	
 ellmos-codecommander-mcp	1.3.27		
 ellmos-filecommander-mcp	1.11.6		
 elyreon-workflow-rescue	1.0.1		
@@ -3950,8 +4186,8 @@ email-validator-mcp	1.0.2
 emailmd	0.13.3	2026-12-06	
 embedcalc-mcp	0.6.7		
 emitter-mcp	1.0.3	2026-12-06	
-enarro-mcp	0.3.0	2026-12-13	
-endform	0.88.0	2026-12-13	mcp
+enarro-mcp	0.3.32	2026-12-20	
+endform	0.90.0	2026-12-20	mcp
 energinet-mcp	1.0.0		
 engine-dj-mcp	0.18.0		
 enpass-mcp	0.1.0		
@@ -3963,12 +4199,15 @@ envsync-le-mcp	2.5.0
 er-api-mcp	1.0.5		
 erabi-mcp	0.1.6		
 erechnung-digital-mcp	0.1.1		
+ergoscan-mcp	0.8.0	2026-12-20	
 eslint-plugin-ai-guard	1.4.8	2026-12-13	ai-guard-mcp
 esp32sim-mcp	0.2.6		
 etld-mcp-server	3.2.2		
 etoro-trading-mcp	1.0.1		
-eu261-metar-engine	0.1.2	2026-12-13	
+etuki-finops-mcp	1.4.0	2026-12-20	
+eu261-metar-engine	0.1.3	2026-12-20	
 europepmc-mcp	1.0.1		
+evalvcr	0.6.0	2026-12-20	mcp
 eve-mentor-mcp	0.1.2		
 evernode-mcp	0.6.1		
 everything-mcp-server	0.1.0		
@@ -3980,8 +4219,9 @@ evmole-mcp	0.9.4
 evolution-whatsapp-mcp	0.3.1		
 exactjson-mcp	2.0.3	2026-12-13	
 excalidraw-mcp-server	1.0.2	2026-12-06	
-execbro	2.30.0	2026-12-13	
+execbro	2.30.1	2026-12-20	
 exercisebank-mcp	0.1.1		
+exile-mcp	0.2.0-alpha.6	2026-12-20	
 exoplanets-mcp	1.0.1		
 expo-launch-video	0.1.2		
 extract-insurance	3.1.0		
@@ -3993,11 +4233,12 @@ fablecut	1.24.0	2026-12-13	mcp
 faceit-mcp	1.0.0		
 faf-mcp	2.1.3	2026-12-13	
 failmodes-mcp	0.1.0		
-fallow	3.57.0	2026-12-13	mcp-server
-fastpilot	0.5.1		
-fastqa-mcp	1.0.16	2026-12-13	
+fallow	3.59.1	2026-12-20	mcp-server
+fastpilot	0.7.6	2026-12-20	mcp
+fastqa-mcp	1.4.2	2026-12-20	
 fastx402-mcp	0.1.1		
 fattureincloud-mcp	0.5.1		
+fbetter-components-mcp	2.0.0	2026-12-20	
 fbi-wanted-mcp	1.0.1		
 fcc-mcp	1.0.1		
 fdic-mcp-server	3.0.1		
@@ -4006,15 +4247,18 @@ federal-compass-mcp	0.1.10
 fedramp-docs-mcp	0.2.2		
 feedback-magic-mcp	1.3.1		
 feedkeeper	0.47.11	2026-12-13	mcp
+feedwe-mcp-server	0.2.0	2026-12-20	
 felix-mcp	2.0.145	2026-12-06	
 fema-mcp	1.0.1		
 fendi-mcp	1.0.1		
-fettle-mcp	2.3.0	2026-12-13	
+fetchira	0.1.27	2026-12-20	serve
+fettle-mcp	2.4.0	2026-12-20	
 ffmpeg-mcp-server	1.0.2		
-ffmpeg-skill	4.40.16	2026-12-13	mcp
+ffmpeg-skill	4.40.43	2026-12-20	mcp
 fhirhydrant	0.17.3		
 fiatdock-mcp	1.16.1		
 figbridge-mcp	0.4.0		
+figcp	0.2.2	2026-12-20	
 figjam-context-mcp	0.13.1		
 figma-developer-mcp	0.13.2		
 figma-frame-bridge	0.2.1	2026-12-13	
@@ -4045,75 +4289,91 @@ fizzdoc-mcp	0.2.0	2026-12-13
 flagpost	0.1.1		
 flagrix	0.5.1		
 flarehq-mcp	0.2.1		
-flinger-mcp	0.2.17	2026-12-13	
+flinger-mcp	0.2.25	2026-12-20	
+flo-export-mcp	0.3.0	2026-12-20	
 flow-nexus	0.1.121		
 flowzap-mcp	2.2.1		
 flutter-skill	0.9.36		
 fluxmail	0.12.0	2026-12-13	stdio
-fmrl-mcp	0.19.0		
+fmrl-mcp	0.21.0	2026-12-20	
 fodda-mcp	1.7.0		
 fonino	0.1.1		
+fons-mnemosyne	0.6.1	2026-12-20	
 font-lab	1.0.0		
 font-proof-mcp	0.1.0		
 fontego	0.4.0	2026-12-13	mcp proxy
 football-docs	0.2.1	2026-12-06	
 footballbin-mcp-server	1.0.4		
 forgebridge	0.1.0-alpha.4		
+forgelore	0.3.2	2026-12-20	mcp
 forkmind	0.9.0		
-formlab-mcp	0.7.27	2026-12-13	/path/to/formlab-export.json
+formlab-mcp	0.7.32	2026-12-20	/path/to/formlab-export.json
 formulaguard-mcp	0.1.3	2026-12-06	
 fortrip	8.3.0	2026-12-13	mcp
 foster-oss	0.9.11	2026-12-13	mcp
 founden-mcp	0.1.0		
-foundry-x402	0.4.5	2026-12-13	mcp
+foundry-x402	0.4.6	2026-12-20	mcp
 fourchan-mcp	1.0.1		
 fox-mcp	1.0.0		
+foxwright-firefox	0.9.1	2026-12-20	mcp
 fractal-arena-mcp	1.20.1		
+framecap-mcp	1.3.3	2026-12-20	
 framegrove	1.0.0		
+framesfield-mcp	1.0.2	2026-12-20	
+framesmith	2.10.0	2026-12-20	
 france-data-mcp	0.32.0		
 fred-economic-mcp	1.0.3		
+free-mcp-search	0.5.2	2026-12-20	
 freeplay-launch-mcp	0.1.2	2026-12-06	
 freshvault	0.4.0		
+fronycanvas	0.21.0	2026-12-20	stdio
 ftp-deploy-mcp	0.3.2		
 fundedlytics-mcp	0.2.3	2026-12-13	
-funplay-cocos-mcp	0.7.0		
+funplay-cocos-mcp	0.8.0	2026-12-20	
 funplay-unreal-mcp	0.2.0		
+fusion-bridge	2.2.0	2026-12-20	
 fuzzy-toolkit	2.11.0	2026-12-13	mcp
 gage-mcp	0.7.0		
 gainium-mcp	3.3.0		
 galactic-bridge-mcp	0.1.1		
 galapagos-trip-planner-mcp	1.0.0		
 gambot-mcp	1.9.1		
-gamealia-mcp	0.1.122	2026-12-13	
+gamealia-mcp	0.1.137	2026-12-20	
 garmin-connect-personal-api-mcp	1.0.0		
 garmin-mcp	1.4.3		
 garphield-mcp	0.1.3	2026-12-06	
 gasfeepredictor-mcp	1.0.1		
-gasp-standard-mcp	1.29.0	2026-12-13	
+gasp-standard-mcp	1.30.0	2026-12-20	
 gateio-mcp	1.0.0		
 gbfs-france-mcp	0.1.5		
 gdacs-mcp	1.0.1		
-gdharness	1.4.32	2026-12-13	
+gdharness	1.4.49	2026-12-20	
 gdocs-comments-mcp	0.1.1		
 geckoterminal-mcp	1.0.1		
+gemdex-mcp	1.0.47	2026-12-20	
+gemini-local-master-hub	2.11.2	2026-12-20	--stdio
 gemini-researcher	1.0.2		
 gemsmakers-mcp-server	1.0.0		
 gen-image-mcp	0.2.3		
 genderize-mcp	1.0.0		
-generect-ultimate-mcp	0.14.1	2026-12-13	
+generect-ultimate-mcp	0.15.1	2026-12-20	
 genesis-x402-mcp	3.0.2	2026-12-13	
 genexus-mcp	2.0.4	2026-12-06	
 genius-mcp	1.0.0		
 geo-figure-mcp	0.2.11		
 geo-tool-check	1.0.1		
+geomacro-risk-gate-mcp	1.0.2	2026-12-20	
+geoseotest-cli	1.0.10	2026-12-20	mcp
 gesher	0.5.7	2026-12-06	
+get-hatchling	0.6.3	2026-12-20	mcp
 get-skill	1.3.11	2026-12-06	
 getdigitalcraft-mcp-render	1.0.1		
 getdr-mcp	0.2.0		
 getmattered-mcp	1.28.0	2026-12-13	
-getregdata-mcp	1.12.0	2026-12-06	
+getmcpindex-mcp	0.1.1	2026-12-20	
+getregdata-mcp	1.12.1	2026-12-20	
 getscreenshot-mcp	0.1.0		
-gettranscript-mcp	0.1.4	2026-12-13	
+gettranscript-mcp	0.1.6	2026-12-20	
 gft-mcp	0.1.4		
 gguf-mcp	0.1.1		
 ghidralens	0.1.1		
@@ -4125,21 +4385,24 @@ gigcraft-for-fiverr	0.2.1	2026-12-13	serve
 git-archaeologist-mcp	0.1.1		
 git-for-me	0.1.3		
 git-reflog-archaeologist-mcp	1.0.1		
+git-syspec	1.0.1	2026-12-20	mcp
 gitbills	0.20.2	2026-12-13	mcp
 gitcontribute	3.0.2		
 gitee-mcp	0.1.0		
 gitferry	0.4.2		
 gitflic-cli-mcp	0.5.1		
-githits	0.44.0	2026-12-13	mcp start
+githits	0.47.0	2026-12-20	mcp start
 github-intel-mcp	1.0.0		
 github-webhook-mcp	0.8.2	2026-12-06	
 gitwhy-mcp	0.7.9		
 gliana-ai-mcp	0.3.2		
-glitchless-mcp	0.25.2	2026-12-13	
+glitchless-mcp	0.27.1	2026-12-20	
 globalrules-mcp	1.1.2		
+glongus-mcp	0.24.2	2026-12-20	
 glory-mcp	0.2.2		
 glot-i18n	0.4.0		
 glyphloop	0.1.0-beta.0		
+gmail-imap-mcp	0.2.0	2026-12-20	
 gmail-tidy-mcp	0.5.1		
 go2fa	0.4.0	2026-12-06	
 gocardless-mcp	1.0.0		
@@ -4174,24 +4437,25 @@ govtrack-mcp	1.0.0
 gpodder-mcp	1.0.0		
 gpt-image-2-5-mcp	0.2.2		
 grafta	0.3.0		
-grain-tools	0.10.65	2026-12-13	
-graph-atlas-mcp	0.4.0		
+grain-tools	0.10.67	2026-12-20	
+graph-atlas-mcp	1.1.0	2026-12-20	
 graph-excel-mcp	0.5.2		
-graphmyanything-mcp	0.2.19	2026-12-13	
+graphmyanything-mcp	0.2.20	2026-12-20	
 gravityport-mcp	0.3.12		
-greenlitlab	0.6.2	2026-12-13	mcp
+greenlitlab	0.6.3	2026-12-20	mcp
 greenops-scan	0.1.39		
 gretl-mcp	0.2.1		
 gridproof	0.1.3		
 gridwork-license	1.0.0		
 grok-build-mcp-server	0.2.5		
-grok-delegate-mcp	4.1.0	2026-12-06	
+grok-delegate-mcp	4.1.1	2026-12-20	
 groundlink-mcp	0.1.1		
-groundmail-mcp	0.35.0	2026-12-13	
+groundmail-mcp	0.39.2	2026-12-20	
 growthfetch-mcp	1.0.2	2026-12-13	
+gruntkit	0.6.1	2026-12-20	mcp
 gsc-magic-mcp	0.1.0		
 guardgit-mcp	1.0.3	2026-12-06	
-guardvibe	3.94.0	2026-12-13	
+guardvibe	3.95.0	2026-12-20	
 gucci-mcp	1.0.1		
 guessit-js	5.5.1	2026-12-13	--mcp
 guesty-mcp-server	0.11.2		
@@ -4204,30 +4468,34 @@ hana-cli	4.202612.0	2026-12-13
 handinloop-mcp-server	0.9.1		
 happy-platform-mcp	7.0.3	2026-12-06	
 haru-cms-mcp	1.0.1		
+hashfont	0.16.5	2026-12-20	mcp
 hatchlight	0.9.1	2026-12-13	mcp
 hated-wow-mcp	0.10.1	2026-12-06	
-hc-mcp	0.1.0	2026-12-13	
+hc-mcp	0.2.1	2026-12-20	
 headless-tracker	1.0.17		
 headroomd	0.2.20		
-health-export-mcp	1.16.0	2026-12-06	
-health-plus-mcp	0.1.158	2026-12-13	
-healthaccess-mcp	1.0.0		
+health-export-mcp	1.18.0	2026-12-20	
+health-plus-mcp	0.1.232	2026-12-20	
+healthaccess-mcp	1.1.2	2026-12-20	
 hearthis-mcp	0.8.0	2026-12-06	
 hedera-hcs-mcp-server	1.0.1		
+helious-mcp	0.1.3	2026-12-20	
 hellohop-mcp	0.4.1		
 help-scout-mcp-server	1.7.0	2026-12-06	
 hermai-cli	0.3.0		
 hermes-action-bridge	0.6.3		
 hermes-mcp	1.0.1		
-hermoso	0.1.725	2026-12-13	mcp
+hermoso	0.1.741	2026-12-20	mcp
 hevy-mcp	3.2.1	2026-12-06	
 hex-mcp	1.0.0		
+hexacore-agent	3.8.0	2026-12-20	
 hig-mcp	0.2.4		
 higher-ed-compliance-mcp	0.4.1	2026-12-13	
 highwire-mcp	0.14.2		
 hilan-mcp	0.3.2		
 hinge-mcp	2.1.0	2026-12-06	
-hippo-memory	3.23.1	2026-12-13	mcp
+hippo-memory	3.25.1	2026-12-20	mcp
+hipstapas.mcp	0.3.0	2026-12-20	
 hipsum-mcp	1.0.0		
 hiring-mender-mcp	0.1.0		
 hive-intelligence	1.23.1	2026-12-06	
@@ -4235,26 +4503,29 @@ hledit-mcp	0.1.4
 hlplanet-mcp	1.0.0		
 hn-hiring-mcp	0.1.0		
 hogswap-mcp	0.4.0		
-hoi4-agent-tools	4.22.3	2026-12-13	
+hoi4-agent-tools	4.23.0	2026-12-20	
 holographic-memory-mcp	0.1.2		
 holomime	1.9.2		
 home-renovation-free-tools	1.0.0		
 homebrew-mcp	1.0.0		
-homebutler	1.12.1	2026-12-13	
+homebutler	1.13.0	2026-12-20	
 homes-mcp	2.2.0		
 honeybook-mcp	1.4.0		
 honeycheck-mcp	1.0.1		
 hopwire	0.11.1	2026-12-13	mcp
-horizon-mcp	1.15.0	2026-12-13	
+horizon-mcp	1.16.1	2026-12-20	
 hosaka-mcp	0.3.2		
 hotedit	0.5.0		
-hotlens-mcp	0.10.1	2026-12-06	
+hotlens-mcp	0.11.0	2026-12-20	
 housecall-pro-mcp	1.20.0		
 housestyle-mcp	1.0.2		
 hscope	0.1.3		
 huddoai	0.10.2		
+huekern-mcp	0.2.2	2026-12-20	
+hum-pub-mcp	1.1.2	2026-12-20	
 humanifyme	0.2.2		
 humanpages	1.4.6		
+hushscribe-mcp	0.1.1	2026-12-20	
 hvtracker-mcp	0.4.0		
 hypaware	1.43.0	2026-12-13	mcp serve
 hyre-mcp	2.2.0		
@@ -4274,19 +4545,21 @@ ifdb-mcp-server	1.0.0
 igniteui-theming	30.4.2	2026-12-13	
 illustrator-mcp-server	1.14.0	2026-12-06	
 ilo415-research-mcp	1.1.0		
-imap-mcp	5.0.0	2026-12-13	
+imap-mcp	5.0.2	2026-12-20	
 imap-mcp-server	2.2.0	2026-12-06	
+imap-smtp-mcp	1.6.0	2026-12-20	
 imf-mcp	1.0.0		
 importprobe	0.1.1		
 in-memoria	0.5.7		
 indesign-nutria-mcp	1.6.1		
 india-reg-mcp	1.0.1		
-indian-option-mcp	1.4.1	2026-12-13	
+indian-option-mcp	1.5.0	2026-12-20	
 industrial-platform-research-mcp	0.1.1		
 infernoflow	0.50.0	2026-12-13	mcp
 infinitecampus-mcp	3.3.2		
 ingravity-security	1.3.8	2026-12-13	
 inistate-mcp	1.5.1		
+ink-mcp	0.7.0	2026-12-20	
 inkbloc-mcp	0.1.2		
 inkmap-mcp	0.2.4	2026-12-13	mcp
 insightsocial	0.3.9		
@@ -4299,7 +4572,7 @@ intelliboard-mcp	0.18.1
 interbanking-mcp	1.0.2		
 intercept-mcp	3.0.8		
 internet-radio-mcp	1.0.4		
-internetdata-mcp	4.3.0	2026-12-13	
+internetdata-mcp	4.4.0	2026-12-20	
 inventor-studio	1.0.3		
 invoiceflow-mcp-server	1.4.0		
 invoker-mcp	0.1.1		
@@ -4314,9 +4587,11 @@ is-bleeding	0.1.10	2026-12-13	mcp
 iteratools-mcp	1.0.5		
 ithura-mcp	1.0.1		
 iz-tolk-mcp	1.2.1		
+jank-killer	0.1.2	2026-12-20	mcp
 japan-company-info-mcp-bridge	1.2.3		
 japan-subsidy-mcp-server	1.3.2	2026-12-13	
 japan-ux-mcp	2.1.1		
+japan-visa-mcp	0.1.2	2026-12-20	
 javabytes-mcp	1.5.2		
 jbnu-lms-mcp	0.8.0		
 jd-intel-mcp	0.13.0		
@@ -4328,7 +4603,7 @@ jevmem	0.7.11	2026-12-13	mcp
 jh-presentation	0.9.0		
 jira-easy-mcp	2.0.1		
 jisho-mcp	1.0.1		
-job-application-agent	3.8.17	2026-12-13	mcp
+job-application-agent	3.8.26	2026-12-20	mcp
 job-search-mcp	0.0.6		
 jobyap-mcp	1.1.0		
 jokes-mcp	1.0.0		
@@ -4343,44 +4618,48 @@ jwt-tools-mcp	1.0.0
 k6-mcp	1.0.0		
 kadenzo-mcp	1.4.0		
 kairos-lang-mcp	1.1.1		
+kalka-mcp	0.2.0	2026-12-20	
 kanzeigen-mcp	1.1.0		
 karea-mcp	0.15.1		
 karply	0.1.1	2026-12-13	mcp
 kaspa-script-mcp	0.1.1		
 kcp-agent	0.12.0	2026-12-13	mcp
+kdeconnect-mcp	0.2.1	2026-12-20	
 keenetic-mcp	0.5.1	2026-12-13	
 kepta-mcp	3.4.0		
 kerdos-x402-mcp	0.1.0		
 kernal-mcp	0.2.1		
 keycloak-model-context-protocol	1.1.0	2026-12-06	
 kicad-copilot-mcp	0.1.1		
-kicad-mcp-pro	4.28.2	2026-12-13	
+kicad-mcp-pro	4.32.1	2026-12-20	
 kie-mcp	4.0.1		
-kikori	0.9.0	2026-12-13	
+kikori	0.12.0	2026-12-20	
 kingsplaybook-mcp	0.1.0		
 kiriya	0.3.0		
 kitbag-mcp	1.1.2		
-kith-coord	0.2.0		
+kith-coord	0.2.6	2026-12-20	mcp
 kith-mcp	1.0.1		
 kitsu-mcp	1.0.0		
-kitsune-mcp	0.28.2	2026-12-13	
+kitsune-mcp	0.28.3	2026-12-20	
 kiyas-cli	1.4.0		
 klakix-mcp	0.1.0		
-klar-mcp	0.2.3	2026-12-13	
+klar-mcp	0.2.4	2026-12-20	
 kleinanzeigen-mcp	0.1.0		
 kleinanzeigen-mcp-v2	1.3.0	2026-12-06	
+kloakd-mcp	0.2.0	2026-12-20	
 kloudy	0.4.4	2026-12-13	mcp
 klypix-mcp	1.112.1		
-knowmind	0.4.16	2026-12-13	mcp
+knowmind	0.4.21	2026-12-20	mcp
 knownfix	0.3.17		
 kodza-mcp	0.1.12	2026-12-13	
 kogiqa-mcp	1.3.103		
 koma-gate-mcp	0.1.1		
 kontra-mcp	0.1.2		
 konvizi-mcp	0.1.0		
-kordoc	4.25.83	2026-12-13	mcp
+kordoc	4.26.0	2026-12-20	mcp
 korea-stock-mcp	1.1.4	2026-12-06	
 korean-parenting-mcp	0.2.0		
+kovax-react	1.0.3	2026-12-20	mcp
 kronicle-lite	0.8.0		
 krusch-frontend-mcp	1.1.2		
 kshana-mcp	0.41.0		
@@ -4393,41 +4672,46 @@ lago-mcp	1.0.0
 lagsmith-mcp	1.0.1		
 lake-gate	0.2.5		
 laliga-fantasy-mcp	0.1.8	2026-12-13	
-landmines	0.2.1		
+landmines	0.2.1	2026-12-20	mcp
 lanekeeper	0.4.0	2026-12-13	mcp
-langmail-mcp	0.20.1	2026-12-13	
+langmail-mcp	3.1.0	2026-12-20	
 latam-market-mcp	1.2.2	2026-12-06	
 launch-doctor	0.4.13	2026-12-13	mcp
 launch-library-mcp	1.0.1		
 lawai-mcp-server	0.2.1		
 laya-mcp	0.1.5		
 layermap	0.1.67	2026-12-13	mcp
-layoutbridge-quark	2.1.1	2026-12-13	
-lazycow	0.41.4	2026-12-13	mcp
+layoutbridge-photo	1.1.0	2026-12-20	
+layoutbridge-quark	2.1.2	2026-12-20	
+lazycow	0.43.3	2026-12-20	mcp
 lean-solana	0.4.1	2026-12-13	mcp
+leanrelay	0.1.2	2026-12-20	mcp --auto
 leantab-mcp	0.2.3	2026-12-06	
 leapfrog-mcp	0.7.4		
 leavesheet-mcp	0.1.0		
 ledd-mcp-audit-server	3.0.1		
+leeway-mcp	1.5.2	2026-12-20	
 leftoff-ai	0.9.3	2026-12-13	mcp
 legitshow-mcp	0.1.0		
-lelu-mcp	0.1.5	2026-12-13	
+lelu-mcp	0.1.9	2026-12-20	
 lema-mcp	0.22.2		
+lentima-mcp	0.2.0	2026-12-20	
 letmediff	0.0.11		
 levanto	1.7.1	2026-12-13	mcp
-levea-mcp-server	0.8.9	2026-12-13	
-levelrail-mcp	1.7.3	2026-12-13	
+levea-mcp-server	0.8.12	2026-12-20	
+levelrail-mcp	1.8.2	2026-12-20	
 levels-of-self-mcp-server	1.0.1		
 lexilint-mcp	1.2.0		
 leximo-ai-call-assistant-mcp-server	1.0.1		
 license-compliance-mcp	1.0.2		
+liebreich-mcp-compliance	1.3.2	2026-12-20	
 lifx-mcp	1.0.0		
 lighthouse-mcp	0.1.9	2026-12-06	
 lightning-faucet-mcp	2.0.5		
 lightning-fm-mcp	0.1.5		
 lightning-wallet-mcp	1.16.4	2026-12-06	
 lineupify-mcp	0.6.0		
-lineworks-mcp	0.1.1	2026-12-13	
+lineworks-mcp	0.1.2	2026-12-20	
 lingjing-classroom-mcp	1.0.2		
 lingnao-mcp	1.4.2		
 link-shortener-mcp	1.0.0		
@@ -4445,23 +4729,27 @@ litescope	0.9.0
 liveme-mcp	1.4.1	2026-12-06	
 llm-cost-estimator-mcp	0.3.1		
 llmverify	1.8.0	2026-12-13	mcp
-llmworth-mcp	0.4.0	2026-12-13	
+llmworth-mcp	0.4.2	2026-12-20	
 llmxray	0.8.13		
 llng-mcp	0.1.1		
 loaditout-mcp-server	0.2.4		
 lobster-mcp	1.1.0		
 local-mcp	3.0.456	2026-12-13	
 local-workspace-mcp	0.2.2		
+localdive	0.2.5	2026-12-20	mcp
+localmcp-cli	0.3.0	2026-12-20	stdio
 lock-autopsy	0.2.0		
-lockout-mcp	0.4.3	2026-12-13	
-lofting	0.1.5	2026-12-13	mcp
-log10x-mcp	1.30.108	2026-12-06	
+lockout-mcp	0.4.5	2026-12-20	
+lofting	0.1.6	2026-12-20	mcp
+log10x-mcp	1.30.113	2026-12-20	
 logbook-mcp	0.1.3		
-loki-mode	11.244.0	2026-12-13	mcp
+loki-mode	11.251.0	2026-12-20	mcp
 lol-datadragon-mcp	1.0.0		
 lookprep-mcp	1.0.4	2026-12-13	
 lookupd	0.1.2		
+lopebase	0.6.3	2026-12-20	mcp
 lorcana-oracle	0.1.0		
+loredesk	0.3.0	2026-12-20	mcp --as agent:assistant
 lorem-forge-mcp	1.0.3		
 lorem-mcp	0.2.3		
 lorg-mcp-server	1.4.4		
@@ -4477,19 +4765,22 @@ mac-shortcuts-mcp	0.1.2
 mac-use-mcp	1.1.1		
 macos-vision-mcp	0.7.0		
 magic-glyphs-mcp	0.18.11	2026-12-13	
+magical-mixing-mcp	1.0.1	2026-12-20	
 magicmaster-mcp	0.3.0		
 magnifica-humanitas-mcp	0.1.4		
 magpie-council	0.2.28	2026-12-13	mcp
 magpipe-mcp-server	0.1.6		
 mail7-mcp	0.1.1		
 mailbox-mcp	0.13.1		
-mailcycle-mcp	0.8.8	2026-12-13	
+mailcycle-mcp	0.9.0	2026-12-20	
 mailgun-mcp	1.0.1		
 mailpal-mcp	0.1.1		
 make-mcp-server	1.3.3		
+makegames-mcp	0.1.2	2026-12-20	
+makergain-mcp	0.1.1	2026-12-20	
 mal-mcp	0.11.0		
 mama-rich-mcp	1.0.0		
-manina	0.2.16	2026-12-13	mcp
+manina	0.2.29	2026-12-20	mcp
 mapleai-mcp	0.3.1		
 mappls-mcp	2.0.0		
 maqami-travel	1.0.9		
@@ -4513,14 +4804,14 @@ maxialchain-mcp	0.1.6	2026-12-13
 mbta-mcp	1.0.0		
 mc-changelog-mcp	1.0.0		
 mcacp	0.1.3		
-mcp-accessibility-scanner	6.1.0	2026-12-13	
+mcp-accessibility-scanner	6.1.3	2026-12-20	
 mcp-adr-analysis-server	2.14.19		
 mcp-agent-trace-inspector	1.0.1		
 mcp-agentdocs	0.1.3		
 mcp-animalhouse	2.4.0		
 mcp-anything	0.2.0		
 mcp-api-doc-generator	1.1.4		
-mcp-architector	1.11.1		
+mcp-architector	1.13.0	2026-12-20	
 mcp-ariel-memory	1.0.0		
 mcp-arr-server	1.9.0	2026-12-06	
 mcp-asc	2.0.4		
@@ -4534,14 +4825,16 @@ mcp-bastion	1.5.0
 mcp-bbc-goodfood	1.2.0		
 mcp-behave	0.8.0	2026-12-13	
 mcp-belgium	1.0.4		
-mcp-better	0.7.0		
+mcp-better	0.9.1	2026-12-20	
 mcp-bideetmusique	2.1.0		
-mcp-browser-dev-tools	0.6.4	2026-12-13	
+mcp-browser-dev-tools	0.7.0	2026-12-20	
+mcp-castor	2.1.11	2026-12-20	
 mcp-check-licenses	0.2.0		
 mcp-chrome-launcher	0.1.3		
 mcp-comfy-ui-builder	2.4.1		
-mcp-context-card	1.10.3	2026-12-13	
+mcp-context-card	1.10.4	2026-12-20	
 mcp-contract-security	0.1.1		
+mcp-cursor-demo-server	1.0.3	2026-12-20	
 mcp-db-connect	0.1.21		
 mcp-design-system-extractor	1.3.0		
 mcp-docker-server	1.0.1		
@@ -4557,7 +4850,7 @@ mcp-google-analytics	1.3.0	2026-12-06
 mcp-google-business	1.3.2		
 mcp-google-contacts	1.1.2		
 mcp-google-merchants	1.3.2		
-mcp-google-multi	6.9.0	2026-12-06	
+mcp-google-multi	6.10.0	2026-12-20	
 mcp-google-tagmanager	1.3.2		
 mcp-google-tasks	1.1.2		
 mcp-graph-explorer	0.1.1	2026-12-13	
@@ -4567,7 +4860,8 @@ mcp-gsc	0.1.7	2026-12-06
 mcp-gsheets	1.11.2		
 mcp-guard-scan	1.1.1		
 mcp-harmonyos	1.0.3		
-mcp-icloud	2.2.2	2026-12-06	
+mcp-heleket-invoice-archive	1.0.1	2026-12-20	
+mcp-icloud	3.4.0	2026-12-20	
 mcp-image	0.20.1	2026-12-13	
 mcp-immo-olv	1.12.0		
 mcp-itglue	0.6.0		
@@ -4581,7 +4875,7 @@ mcp-legal-doc-analyzer	1.0.1
 mcp-link-doctor	0.1.1		
 mcp-lint	1.4.0	2026-12-13	serve
 mcp-listen	0.1.1		
-mcp-local-rag	0.24.0	2026-12-13	
+mcp-local-rag	0.24.1	2026-12-20	
 mcp-lrclib	2.1.0		
 mcp-magneto	0.1.0		
 mcp-mat	0.1.0		
@@ -4604,21 +4898,23 @@ mcp-roadmapsh	0.2.0
 mcp-rubber-duck	1.18.0		
 mcp-rule34	2.1.0		
 mcp-rzd-tickets	0.1.2		
-mcp-searxng	2.13.0	2026-12-13	
+mcp-searxng	2.14.0	2026-12-20	
 mcp-security-guard	0.9.1		
 mcp-server-andru-intelligence	2.0.2		
 mcp-server-ava	0.1.3		
 mcp-server-cloudflare-dns	1.0.2		
 mcp-server-code-runner	0.1.8	2026-12-06	
+mcp-server-cr-academic	0.5.2	2026-12-20	
 mcp-server-db2i	3.8.9		
 mcp-server-devutils	1.0.2		
 mcp-server-erechnung	1.0.2		
-mcp-server-feraterra	2.1.3	2026-12-13	
+mcp-server-feraterra	3.9.3	2026-12-20	
 mcp-server-geodata-placefinder	2.0.0		
 mcp-server-getalife	2.0.1		
 mcp-server-github-gist	1.0.2		
 mcp-server-health-monitor	1.0.1		
 mcp-server-indexforge	1.0.2		
+mcp-server-insumer	1.24.2	2026-12-20	
 mcp-server-ktozvonil	1.0.2		
 mcp-server-madeonsol	1.16.0	2026-12-06	
 mcp-server-markdown	1.0.1		
@@ -4627,6 +4923,7 @@ mcp-server-npm-plus	1.0.1
 mcp-server-overleaf	0.6.4		
 mcp-server-qubic	0.2.0		
 mcp-server-s3	1.0.1		
+mcp-server-scf	3.4.2	2026-12-20	
 mcp-server-scraper	1.0.1		
 mcp-server-security-scanner	1.1.4		
 mcp-server-serp-title-width	0.1.0		
@@ -4634,13 +4931,14 @@ mcp-server-sfmc	2.10.1
 mcp-server-trustcar	1.0.2		
 mcp-shopify-admin	1.2.2	2026-12-06	
 mcp-sophon	0.5.4		
+mcp-sqlcraft	0.2.1	2026-12-20	
 mcp-sqlite-server	1.0.1		
 mcp-sri-ecuador	0.6.2	2026-12-06	
-mcp-ssh-manager	4.4.11	2026-12-13	
+mcp-ssh-manager	4.4.14	2026-12-20	
 mcp-stashbox	2.1.0		
 mcp-stripe-analytics	1.0.1		
 mcp-supertoinette	1.2.0		
-mcp-swiss	0.14.0	2026-12-13	
+mcp-swiss	0.15.0	2026-12-20	
 mcp-tenant-isolation	2.0.0		
 mcp-threatintel-server	1.0.1		
 mcp-ticket-demo	1.9.0		
@@ -4660,26 +4958,28 @@ md-feedback	1.5.6
 md-log-mcp	1.3.1		
 mdshare-mcp	1.5.0		
 med-research-mcp	0.8.3	2026-12-06	
-medical-terminologies-mcp	5.1.0	2026-12-06	
+medical-terminologies-mcp	5.2.0	2026-12-20	
 medrxiv-mcp	1.0.0		
 meme-reference-mcp	1.0.1		
 memeboat-mcp	0.3.0		
 memegician-mcp	1.0.0		
-memento-mcp-server	2.3.15	2026-12-13	
-memgit-mcp	0.21.0	2026-12-13	
+memento-mcp-server	2.3.17	2026-12-20	
+memgit-mcp	0.22.1	2026-12-20	
 memini	0.4.0		
 memocall	0.1.0		
 memoir-mcp	1.0.3		
-memorix	1.12.0	2026-12-13	serve
+memorix	2.2.0	2026-12-20	serve
 memory-for-ai-mcp	0.11.0		
 memorylens-mcp	2.1.3		
+memspine-mcp	0.1.4	2026-12-20	
 menhthien	1.0.2		
 mercadillo	0.3.0	2026-12-13	mcp
 mercury-mcp	1.0.0		
-mergestorm-mcp	0.2.43	2026-12-13	
+mergestorm-mcp	0.2.50	2026-12-20	
 mergewarden-mcp	0.9.0		
 meridian-skills-mcp	1.0.0		
 merx-mcp	1.0.5		
+mesmerzed-connect-mcp	1.0.12	2026-12-20	
 met-mcp	0.2.0		
 metamodel-mcp	1.1.2		
 metamuse-mcp	0.1.2		
@@ -4698,15 +4998,17 @@ mind-map-mcp	1.12.13
 mindupload	1.22.1	2026-12-13	
 mindvalley-products-mcp	1.0.1		
 mingle-mcp	3.0.0		
-miniantgames-mcp	0.1.18	2026-12-13	
+miniantgames-mcp	0.1.22	2026-12-20	
 minipainter	0.7.3		
 minnimemory	1.4.2		
-minutes-mcp	0.41.1	2026-12-13	
+minutes-mcp	0.45.3	2026-12-20	
 mirasec	0.1.5	2026-12-13	
 mirofy-cli	0.6.0		
 miromiro-mcp	0.3.1		
-mirroir-mcp	0.55.0	2026-12-13	
+mirroir-mcp	0.57.0	2026-12-20	
 mirror-mcp	0.0.8		
+mirrorsms	1.0.0	2026-12-20	mcp
+mirtung-seo-media-mcp	1.0.1	2026-12-20	
 missinglinkz	1.1.7		
 missoma-mcp	1.0.0		
 mistral-mcp	1.0.0		
@@ -4731,11 +5033,14 @@ mojulo	3.1.1
 moldsim-mcp	0.4.1		
 moltalyzer-mcp	1.7.0		
 moltbridge	0.1.5		
-monomem	1.10.0	2026-12-13	mcp
+monaa-guard	0.3.3	2026-12-20	mcp
+moni-watch-cli	1.4.2	2026-12-20	stdio
+monomem	1.12.1	2026-12-20	mcp
+mopidy-mcp	0.2.0	2026-12-20	
 moretes-aws-architect-mcp	0.5.0		
 morphogen-mcp	0.2.0		
 mothermachine	1.4.0		
-motion3d-mcp	2.2.1	2026-12-13	
+motion3d-mcp	2.3.2	2026-12-20	
 motionlint	0.2.1		
 mozaic-mcp-server	2.14.3		
 mp-headless-runtime	1.2.0	2026-12-13	mcp
@@ -4748,29 +5053,33 @@ mtor-atlas-mcp	1.3.3
 mufmuf-mcp	0.1.1		
 mulmocast-vision	1.0.1		
 multi-dbs-mcp	0.1.5	2026-12-13	
+multidesktop-mcp	0.2.0	2026-12-20	
 munim-computer-use	0.1.0	2026-12-06	
 murmur-cli	1.0.2		
 murmur-mcp	1.0.0		
 muslim-prayer-mcp	1.1.1		
 mychart-mcp-server	1.0.0		
-mydrops-mcp	0.6.2	2026-12-13	
+mydrops-mcp	0.7.0	2026-12-20	
 myersparkathleticzone-mcp	1.2.1		
 myfatoorah-mcp	0.1.0		
 mymultisig-mcp	0.1.3		
 myrmigo-mcp	0.1.0		
+myrmo-mcp	0.44.0	2026-12-20	
 mysql-ops-mcp	1.0.0		
+mythosis-mcp	0.12.0	2026-12-20	
 n8n-pro-mcp	1.0.0		
 nadbounty-mcp	0.2.0		
 nakkas	0.5.0		
 nameable	2.3.0		
 nanocalcs-mcp	0.2.1		
-nanovec-mcp	0.9.16	2026-12-13	
+nanovec-mcp	0.9.25	2026-12-20	
 napkin-mcp	0.1.0		
 nasa-epic-mcp	1.0.0		
 nationalize-mcp	1.0.0		
 native-devtools-mcp	0.10.1		
 nativeanimation	0.8.0	2026-12-13	mcp
-nattermatic	0.5.0	2026-12-13	mcp
+nativekeel	0.1.135	2026-12-20	mcp
+nattermatic	0.7.3	2026-12-20	mcp
 navego	1.8.1	2026-12-06	
 navigera	0.14.0		
 nbp-mcp	1.0.0		
@@ -4802,15 +5111,18 @@ nirnay-dag	3.1.1	2026-12-13	mcp
 nix-packages-mcp	1.0.0		
 no-as-service	1.0.2		
 node9-ai	2.26.2	2026-12-13	mcp-server
+nodicarta	3.2.2	2026-12-20	mcp
 nomarmy	0.1.0-beta.22		
 nonecap	0.13.0		
 norc-mcp	0.4.4	2026-12-13	
 nostr-bray	1.27.7	2026-12-06	
+notafluke	0.1.1	2026-12-20	mcp
 notemend	0.1.37		
 notion-arena-mcp	0.2.2		
 notion-mcp-server	3.6.3	2026-12-13	
-novada-mcp	0.9.55	2026-12-13	
+novada-mcp	0.9.57	2026-12-20	
 novai-mcp-server	0.1.1		
+novicheck-mcp	1.0.0	2026-12-20	
 nowaikit	5.1.0	2026-12-06	
 npm-run-mcp-server	0.2.12		
 nps-mcp	1.0.0		
@@ -4818,17 +5130,19 @@ npx-vibe	3.0.0
 nsgoods-mcp	1.0.3		
 nslsolver-mcp	1.0.0		
 nulabg-mcp	0.1.0		
-nuthatch-indexer	5.24.1	2026-12-13	mcp --dir nest
+nuthatch-indexer	5.25.6	2026-12-20	mcp --dir nest
 nuttle-mcp	0.1.0		
-nuxt-ui-scan	0.8.1	2026-12-13	mcp
+nuxt-ui-scan	0.9.1	2026-12-20	mcp
 nvd-cve-mcp	1.0.0		
 nyuchi-docs-mcp	0.1.0		
 obelisk-mcp	0.2.0		
 obra-cto	0.3.0		
 obsidian-brain	1.8.5	2026-12-13	server
-obsidian-hybrid-search	0.17.10	2026-12-13	mcp
-octen-mcp	0.1.5	2026-12-13	
+obsidian-hybrid-search	0.17.11	2026-12-20	mcp
+oc-pilot	0.194.0	2026-12-20	
+octen-mcp	0.12.1	2026-12-20	
 octocode-mcp	7.0.9		
+ocwidgets	0.1.2	2026-12-20	
 odds-api-mcp-server	1.10.6	2026-12-13	
 oddsdata-mcp	0.2.1	2026-12-13	
 ofw-mcp	2.27.4		
@@ -4837,11 +5151,13 @@ olkcli	1.16.3
 olostep-mcp	1.0.21		
 olviklabs-b2b-mcp-servers	1.3.0	2026-12-06	
 omdb-mcp	1.0.0		
-omitly-mcp	5.6.9	2026-12-13	
-omnarai-mcp	1.18.0	2026-12-13	
-on-munseo-local	0.3.9	2026-12-06	
+omitly-mcp	5.7.2	2026-12-20	
+omnarai-mcp	1.19.1	2026-12-20	
+omnimail-mcp	0.3.0	2026-12-20	serve
+on-munseo-local	0.4.0	2026-12-20	
 on-this-day-mcp	1.0.0		
 onadit	1.0.29	2026-12-13	mcp serve
+ondevicepdf-mcp	0.1.1	2026-12-20	
 one-design-mcp	0.5.4	2026-12-13	
 one-search-mcp	1.2.4		
 one-shot-ui	0.7.0		
@@ -4849,12 +5165,13 @@ onehome-mcp	1.2.1
 oneshot-agent	0.5.3	2026-12-13	mcp
 onesignal-mcp	1.0.0		
 onlymcp	0.27.2	2026-12-13	mcp
+onyxcine-pdf-mcp	1.0.1	2026-12-20	
 oorep-mcp	1.2.5		
 oortmem	0.10.0		
 opedd-mcp	0.12.15		
 open-compute-mcp	0.1.0-alpha.6		
 open-data-mcp-servers	2.0.0	2026-12-06	
-open-memex	0.13.0	2026-12-13	mcp
+open-memex	0.14.0	2026-12-20	mcp
 open-notify-mcp	1.0.0		
 open-primitive-mcp	1.2.0		
 open-transfer-times-mcp	0.3.0		
@@ -4864,19 +5181,23 @@ openaffiliate-mcp	0.0.3
 openalpha-mcp	1.8.19	2026-12-13	
 openapi-sync-mcp	6.4.2		
 openbrewery-mcp	1.0.0		
-opencalque	2.20.0	2026-12-13	mcp
+opencalque	2.26.2	2026-12-20	mcp
 openchargemap-mcp	1.0.0		
 openclaw-control-mcp	0.8.3		
-opencode-subagent-mcp	0.1.4	2026-12-06	
+opencode-chromium	3.0.5	2026-12-20	mcp
+opencode-peer-mcp	0.4.0	2026-12-20	
+opencode-subagent-mcp	0.2.0	2026-12-20	
 openfateai-mcp	0.1.0		
 openfigi-mcp	0.2.4		
 opengrok-mcp-server	3.3.5		
 openligadb-soccer-mcp	1.0.0		
-openmerit	0.6.1	2026-12-13	mcp
+openmerit	0.6.2	2026-12-20	mcp
 openplaques-mcp	1.0.0		
 openqodex	0.28.0	2026-12-13	mcp
 openrouter-admin-mcp	0.7.3		
+openscad-mcp-v2	1.6.0	2026-12-20	
 openses-mcp	1.0.0		
+openspeaker-mcp	1.0.0	2026-12-20	
 opentable-mcp	1.4.1		
 opentakeoff-mcp	1.0.2	2026-12-06	
 options-data-mcp	0.1.6	2026-12-13	
@@ -4884,7 +5205,7 @@ optiq-mcp	0.1.0-beta.3
 orchapp	0.1.3	2026-12-13	mcp
 orchestrui	0.4.0		
 ordan-mcp	0.1.4		
-ordewell	0.17.1	2026-12-13	mcp
+ordewell	0.17.9	2026-12-20	mcp
 orisha-data-mcp	0.1.1		
 orla-cli	0.5.13	2026-12-13	mcp
 osf-data-marketplace	1.0.2		
@@ -4904,14 +5225,16 @@ overspan-mcp	0.1.2
 owasp-mcp-scan	0.2.1		
 owncloud-mcp	1.0.2		
 oyez-mcp	1.0.0		
-ozmoz	0.1.83	2026-12-13	mcp --run
+ozmoz	0.1.87	2026-12-20	mcp --run
 paceva-garmin-mcp	0.1.0		
 package-intel-mcp	1.1.1		
-pagefork	0.5.0	2026-12-13	mcp
+pagefork	0.7.1	2026-12-20	mcp
+pagereflect	0.3.5	2026-12-20	mcp
 pagerig	0.1.3	2026-12-13	
 pagerip-mcp	0.2.1	2026-12-13	
 pagerunner	0.8.0		
 pagespeed-insights-mcp	2.5.0	2026-12-06	
+paidonchain	0.5.2	2026-12-20	
 painprep-mcp-server	0.1.2		
 pairbook-mcp	1.3.1		
 paired-mcp	0.1.0		
@@ -4922,26 +5245,31 @@ palyan-ai-ops-mcp-server	1.0.1
 panal-mcp	0.32.0	2026-12-13	
 pangolinfo-review-mining-mcp	0.1.2		
 panini-connector-mcp	0.1.3		
-paperless-ngx-mcp	3.5.3	2026-12-13	
+pantherahive-automation-mcp	0.1.1	2026-12-20	
+paperless-ngx-mcp	3.6.1	2026-12-20	
 paperpeel-mcp	0.2.1	2026-12-06	
+paperplan	0.6.0	2026-12-20	mcp
 papersprocket-mcp	1.0.0		
 papertrade-ai	0.1.0		
 papertype-mcp	0.1.0		
 paprika3d	0.2.4		
 paraglide-messages-mcp	0.3.0		
 parallel-browser-mcp	0.1.14		
-parallelpreview-mcp	0.9.8	2026-12-13	
+parallelpreview-mcp	0.9.12	2026-12-20	
 parallelsandbox-mcp	0.8.2		
 pare-mcp	1.0.0		
+pare-mcp-proxy	0.2.0	2026-12-20	
 parecode	0.7.0		
 paris-compass-mcp	0.1.4		
+parseapi-mcp	1.16.0	2026-12-20	
 parsi-mcp	0.3.0		
 partner-center-mcp	0.18.0		
 password-forge-mcp	1.0.3		
+pasteshield	1.2.18	2026-12-20	--mcp
 patchloom	0.37.10		
 patchxnote-agent	0.2.15		
 patents-mcp	1.0.0		
-patents-mcp-server	2.0.0		
+patents-mcp-server	2.0.2	2026-12-20	
 paycheck-mcp	0.6.1	2026-12-13	
 payment-guard-mcp	1.3.0		
 payment-intelligence-mcp	0.3.2		
@@ -4953,13 +5281,16 @@ peer-bus	1.3.0	2026-12-13	mcp
 peerkith-mcp	0.5.1		
 penlydoc-mcp	0.1.1		
 pentagonal-mcp	1.0.1		
+penthera	2.5.0	2026-12-20	mcp
 pepbank	1.0.1		
-perks-reminder	0.3.7	2026-12-13	mcp
+perch-mcp	0.1.2	2026-12-20	
+perks-reminder	0.5.1	2026-12-20	mcp
 perly-pay-mcp	0.3.0		
 personal-brand-mcp	1.0.1		
 petal-components-mcp	0.1.0		
 petsonality	0.4.6		
 pg-checkup-mcp	0.1.0		
+pgleash	0.1.1	2026-12-20	mcp
 phantom-secrets-mcp	0.7.9		
 pharma-signal-mcp	1.0.1		
 pharmaskills	1.0.2	2026-12-13	mcp serve
@@ -4972,6 +5303,7 @@ picoli-mcp	1.0.1
 picomcp-docs	0.1.0		
 picright-mcp	0.1.0		
 picsum-mcp	1.0.0		
+pidozra	0.2.0	2026-12-20	mcp
 pikes-peak-trip-planner-mcp	1.0.0		
 pilotprotocol-mcp	0.4.0		
 pim-mcp	0.2.0		
@@ -4979,19 +5311,20 @@ pingdom-mcp	1.0.1
 pingpong-mcp	0.1.0		
 pinin-mcp	1.2.2	2026-12-06	
 pinpoint-bridge	0.7.2		
-pintaste	0.4.0	2026-12-13	mcp
+pintaste	0.9.0	2026-12-20	mcp
 pipepost-mcp	0.9.0		
 pippin-chat	0.1.0	2026-12-13	mcp
 pir-mcp	0.1.0		
 pitchapi-mcp	0.1.3	2026-12-06	
 pitworld	0.5.0		
+pivulo	1.2.0	2026-12-20	mcp
 pixelfed-mcp	1.0.0		
 pixelforge-mcp	0.3.0		
 pixelsquads-mcp-server	0.1.1		
 pixelvault-mcp	1.0.0		
 pkg-health-mcp	0.2.0		
 pkgtruth	0.2.2		
-pkgxray	1.5.3	2026-12-13	mcp-server
+pkgxray	1.6.2	2026-12-20	mcp-server
 plaid-mcp	1.1.0		
 plannie-mcp	0.5.0		
 planvortex-mcp	0.15.0		
@@ -5000,36 +5333,43 @@ playcanvas-mcp	1.0.1
 pleaxy-mcp	0.5.0	2026-12-13	
 plonk-mcp	0.4.3		
 pls-touch-grass-mcp	0.3.0		
+pluginos	1.0.0	2026-12-20	
 plugmcp-mcp	0.1.4		
 plumbcheck	1.3.2	2026-12-13	control
 pm-claude-skills	86.0.0	2026-12-13	
+pmwallets	0.6.5	2026-12-20	mcp
 podman-mcp-server	0.0.15	2026-12-06	
 poindeo-mcp	0.1.10		
 pointmaxx-mcp	0.1.2		
 pointsyeah-mcp-server	0.2.9		
 pokeapi-mcp	1.0.0		
-polarion-mcp	1.9.5	2026-12-13	
+polarion-mcp	1.12.3	2026-12-20	
 policyseed	1.1.1		
 poliety-mcp	1.3.0		
 polish-design-tokens	1.13.6	2026-12-06	
 polite-crawler-mcp	0.8.5	2026-12-13	
 poltertab	1.12.0		
 polyalerthub-mcp	2.0.2	2026-12-06	
+polydev-ai	1.8.70	2026-12-20	
 polymarket-toolkit-mcp	0.7.1		
 polymath-megablaster-mcp	3.1.0		
-pomera-ai-commander	1.5.1		
+pomera-ai-commander	1.5.2	2026-12-20	
 porchlamp	0.3.0	2026-12-13	
+portal-web-mcp	0.8.4	2026-12-20	
+portkey-admin-mcp	0.16.18	2026-12-20	
 portlandmaps-mcp	0.2.5		
 portpreview	0.4.4	2026-12-13	mcp
 portveil-mcp	0.4.4		
-post-engineer-mcp	1.54.307	2026-12-13	
+post-engineer-mcp	1.54.324	2026-12-20	
+post-quantum-ready	1.1.0	2026-12-20	mcp
 postalkit-mcp	0.1.1		
 postals-mcp	1.0.0		
 postbing	1.0.0		
-posterly-mcp-server	0.71.7	2026-12-13	
+posterly-mcp-server	0.71.12	2026-12-20	
 postfast-mcp	0.15.3	2026-12-06	
-postgres-mcp-hardened	0.1.14	2026-12-13	
+postgres-mcp-hardened	0.1.16	2026-12-20	
 postgres-scout-mcp	1.0.3		
+postgresai	4.0.0-pre22	2026-12-20	mcp start
 postking-mcp	1.1.7		
 postman-echo-mcp	1.0.0		
 ppxc-leads-mcp	0.1.28		
@@ -5038,19 +5378,22 @@ pqs-mcp-server	1.4.0
 pramaan-mcp	1.1.1	2026-12-13	
 prediction-market-mcp	1.0.1		
 prefab-mcp	0.1.1		
+preflight-dev-mcp	0.8.1	2026-12-20	
 premiere-pro-mcp	1.33.0	2026-12-13	
 pressjet	0.1.0-beta.12	2026-12-13	mcp
 preventionlabs-mcp	1.2.6		
 prinfer	3.4.0		
-prism-mcp-server	20.22.5	2026-12-06	
+printer-doctor	0.1.1	2026-12-20	
+prism-mcp-server	20.23.1	2026-12-20	
+prismuv-mcp	2.1.2	2026-12-20	
 privacypage-mcp	0.1.0		
-pro-tool-call	0.10.0	2026-12-13	
+pro-tool-call	0.15.0	2026-12-20	
 procm-mcp	0.0.43		
 product-lock-mcp	0.1.1		
-progressor-mcp	1.6.1	2026-12-06	
+progressor-mcp	1.6.2	2026-12-20	
 project-knowledge-mcp	1.0.6		
-prometiam-risk-mcp	0.4.95	2026-12-13	
-prompt-protection	4.4.0	2026-12-06	
+prometiam-risk-mcp	0.4.98	2026-12-20	
+prompt-protection	4.6.1	2026-12-20	
 prompt-to-asset	0.4.2	2026-12-06	
 promptlike-mcp	0.9.0	2026-12-06	
 promptprinter	0.2.2	2026-12-13	mcp
@@ -5062,6 +5405,7 @@ propline-mcp	0.71.2	2026-12-13
 propstack-mcp-server	1.8.1	2026-12-13	
 protect-mcp	0.32.5	2026-12-13	mcp
 protocolprobe-mcp	0.1.1		
+proton-mail-bridge-client	2.23.0	2026-12-20	
 proton-mail-mcp	2.0.1	2026-12-13	
 protondb-mcp	1.0.0		
 provably-fair-mcp	1.0.4		
@@ -5075,10 +5419,10 @@ pulsar	2.2.0	2026-12-13	mcp
 pulsefeed-x402-mcp	1.1.0		
 pusaka-mcp	1.1.2		
 pushtodisplay	0.1.14		
-pylos-mcp	1.7.0	2026-12-13	
+pylos-mcp	1.8.0	2026-12-20	
 pypi-stats-mcp	1.0.1		
 qa-wrap-bridge	0.1.0		
-qawai	1.3.2	2026-12-13	mcp
+qawai	1.9.0	2026-12-20	mcp
 qbittorrent-mcp	1.0.0		
 qiksy-mcp	1.90.0	2026-12-13	
 qingkuai-mcp-server	1.0.13		
@@ -5088,16 +5432,18 @@ qtm4j-mcp-server	0.1.1
 qualien-mcp	0.6.2		
 quantisnow	1.0.16	2026-12-13	mcp
 quanttogo-mcp	1.1.0		
-querith	0.2.0	2026-12-13	
-querydig	0.10.2	2026-12-13	mcp
+querith	0.2.2	2026-12-20	
+querydig	0.11.0	2026-12-20	mcp
 querymoat-mcp	1.0.4	2026-12-13	
 quirepdf-mcp	0.2.0		
 quorum-mcp-server	4.0.0		
-quotemem	0.5.5	2026-12-13	mcp
+quotemem	0.6.2	2026-12-20	mcp
 qurren	0.7.1	2026-12-13	mcp
 r3plica	2.3.3		
+radar-guatecompras-mcp	0.1.1	2026-12-20	
 rag-docs-scraper-mcp-server	1.0.0		
 rail-mcp	0.1.1		
+railspec	0.1.5	2026-12-20	mcp
 random-animals-mcp	1.0.0		
 random-design-mcp	2.1.0		
 random-word-mcp	1.0.0		
@@ -5105,17 +5451,18 @@ rankfabrik-mcp	2.0.0
 rarefaction-lsp-mcp	0.4.3		
 raspberry-pi-connect-mcp	0.2.0		
 rawg-mcp	1.0.0		
+rawroom	0.2.1	2026-12-20	mcp
 rbai-cli	1.7.2	2026-12-13	mcp serve
-rea-agents	7.1.0	2026-12-13	mcp
+rea-agents	7.2.0	2026-12-20	mcp
 readme-forge-mcp	1.0.3		
 readyorai	0.1.2		
 real-browser-mcp	1.2.1		
 receipts-index-mcp	0.1.5		
-recovery-probe	1.2.0	2026-12-13	mcp
+recovery-probe	1.4.0	2026-12-20	mcp
 recruiter-roles-mcp	1.0.0		
 redash-mcp	3.5.0	2026-12-06	
-reddit-mcp-buddy	1.4.1	2026-12-13	
-reddit-mcp-server	2.0.3	2026-12-06	
+reddit-mcp-buddy	1.4.2	2026-12-20	
+reddit-mcp-server	2.2.0	2026-12-20	
 redditapis-mcp	0.21.0		
 redirection-mcp	1.0.0		
 redlinify	0.4.2	2026-12-13	mcp
@@ -5127,7 +5474,7 @@ regex-lab-mcp	1.0.4
 regex-le-mcp	2.6.0		
 registry-mcp	0.4.2		
 rejectless	0.1.4	2026-12-13	mcp
-relay-whatsapp-mcp	1.12.0	2026-12-13	mcp
+relay-whatsapp-mcp	1.15.0	2026-12-20	mcp
 relayagentservice	0.1.2	2026-12-13	
 release-readiness-triage-mcp	0.2.0		
 reliquary-tc	2.0.1		
@@ -5135,17 +5482,19 @@ remembrallmcp	0.1.0
 remote-agents	0.1.47		
 remoteopenclaw	0.2.1		
 remotify-mcp	0.6.4	2026-12-06	
-renovate-mcp	2.3.0	2026-12-13	
+renovate-mcp	3.1.0	2026-12-20	
 replicant-mcp	1.6.7		
 repo-interview	0.3.1		
-repocanvas	1.0.0	2026-12-13	--mcp
+repocanvas	1.0.2	2026-12-20	--mcp
 repograph-cli	0.1.1		
 repology-mcp	1.0.0		
 repomagpie	0.6.0	2026-12-13	mcp
 repomemory	1.3.0		
 repomix	1.19.0	2026-12-13	--mcp
 repotector	1.6.0		
+reproleaf	3.0.0	2026-12-20	
 reputa-mcp	1.5.2		
+researchbook	1.9.8	2026-12-20	mcp
 reset-beer-mcp	1.0.1		
 resilireplay	0.7.1		
 resultsza-mcp	0.1.1		
@@ -5153,10 +5502,11 @@ resume-optimizer	1.1.4
 retro-mcp	0.1.0		
 retrogachievements-mcp	1.0.0		
 revenue-mcp	0.1.2		
-reverseport	1.35.0	2026-12-13	mcp
+reverseport	1.37.0	2026-12-20	mcp
 review-assist-mcp	1.1.0		
 rgpd-asset-check	0.3.0	2026-12-13	
 rhizome-mcp	1.6.1		
+rightcard-mcp	0.1.31	2026-12-20	
 rigshare-mcp	2.1.0		
 ripio-community-mcp	0.2.5		
 risk-calculation-mcp	1.0.0		
@@ -5164,11 +5514,14 @@ rival-mcp	1.0.2
 rive-mcp-server	0.13.1	2026-12-13	
 rive-vscode-mcp-server	1.2.15	2026-12-13	
 rivemcp	1.30.0	2026-12-13	
+rivet-design	0.45.0	2026-12-20	mcp serve
 rng-mcp	1.0.0		
 robotstxt-ai-mcp	1.0.1		
 robrain	2.6.1		
+rootlab	2.3.0	2026-12-20	mcp
 ror-mcp	1.0.1		
-roslyn-codelens-mcp	2.24.0	2026-12-13	
+rosetta-clearinghouse-mcp	1.0.1	2026-12-20	
+roslyn-codelens-mcp	2.25.0	2026-12-20	
 routinekit	0.2.0		
 rowstile	0.1.0-beta.4		
 rpg-encoder	0.6.7		
@@ -5178,25 +5531,28 @@ rpgmaker-xp-mcp	1.1.3
 rq-scan-mcp	1.2.1		
 ruby-anything	0.2.3	2026-12-13	mcp
 ruflo	3.82.1	2026-12-13	mcp start
-rugsnare	1.7.2	2026-12-13	mcp
+rugsnare	1.8.0	2026-12-20	mcp
 run402-mcp	4.104.2	2026-12-06	
 rundeck-mcp-server	1.0.3		
 runescape-wiki-mcp	1.2.0		
+runnerhut	0.1.1	2026-12-20	mcp
 rupa3d	1.6.2		
 ruru-bazi-mcp	0.1.2	2026-12-13	
-rushes	0.27.0	2026-12-13	mcp
+rushes	0.27.1	2026-12-20	mcp
 rust-anything	5.0.1	2026-12-13	mcp
 ruv-swarm	1.0.19	2026-12-13	
 ruyuejian-jobs-mcp	0.1.0		
 s3eidat-tools-mcp	0.1.0		
 saagar-portfolio-mcp	0.1.0		
+saas-stack-audit	0.1.4	2026-12-20	
 saascity-mcp	2.1.0		
 sabline-lang	8.8.0		
 safari-devtools-mcp	1.8.1		
-safari-mcp	2.24.4	2026-12-13	
+safari-mcp	2.25.0	2026-12-20	
 safe-upgrade-mcp	0.2.0		
 safelatch	0.3.2	2026-12-13	
-saktum	0.24.0	2026-12-13	mcp
+sahasra-mcp	1.3.5	2026-12-20	--profile full
+saktum	0.26.0	2026-12-20	mcp
 salamailer	1.0.0		
 salesforce-marketing-mcp	1.0.1		
 salesforce-metadata-mcp	3.2.1	2026-12-06	
@@ -5208,15 +5564,16 @@ sanctionscreen-mcp	0.1.0
 sanctionwise	0.1.1		
 sandboxrouting	0.5.0	2026-12-13	mcp
 sap-abap-sql-mcp	0.3.0		
-sap-ui-automation	0.7.1	2026-12-13	
-sapiens-mcp	1.128.0	2026-12-13	
+sap-ui-automation	0.8.2	2026-12-20	
+sapiens-mcp	1.129.0	2026-12-20	
 satnogs-mcp	1.0.0		
 satoshkin-aml-mcp	0.2.0		
 satrank-mcp	1.0.1		
 savesavesavesave	0.1.3		
 savvycal-mcp	1.0.1		
+saymd	1.1.0	2026-12-20	mcp
 saywatch-mcp	0.1.2		
-sbuilder-mcp	0.132.0	2026-12-06	
+sbuilder-mcp	0.141.2	2026-12-20	
 scala-mcp-server	0.1.3		
 scandiary	0.2.1		
 scbee-mcp	0.2.6		
@@ -5227,9 +5584,13 @@ scholar-feed-mcp	3.20.0
 scholar-sidekick-mcp	0.8.14	2026-12-13	
 scope-guard-mcp	0.1.3		
 scorecard-ai-mcp	2.1.1		
-scrapercity	1.0.64	2026-12-13	mcp
-scrapeunblocker-mcp	0.15.1	2026-12-13	
+scrapeless-mcp-server	0.6.3	2026-12-20	
+scrapely-mcp	1.27.2	2026-12-20	
+scrapercity	1.0.70	2026-12-20	mcp
+scrapeunblocker-mcp	0.16.0	2026-12-20	
+scrapfly-mcp	1.8.0	2026-12-20	
 scrapingdog-mcp	0.1.1		
+screenmirror-mcp	3.0.4	2026-12-20	
 screenpipe-mcp	0.22.0	2026-12-06	
 screenrec-agent	0.3.1	2026-12-13	
 screenshotor-mcp	1.0.0		
@@ -5238,15 +5599,16 @@ scrivener-mcp	0.15.4	2026-12-13
 scrupp-mcp-server	0.2.3		
 scytheradar-mcp	0.1.2		
 sdcreceipt-ts	4.2.0		
-sealnet-mcp	0.16.3	2026-12-13	
+sealnet-mcp	0.16.5	2026-12-20	
 search-console-mcp	2.1.5	2026-12-13	
 search-console-mcp-server	0.2.2		
 search-rotation	0.4.10		
 search-visibility	1.10.1	2026-12-13	mcp --lang en
-search1api-mcp	0.19.0	2026-12-13	
+search1api-mcp	0.20.0	2026-12-20	
 searchcraft	0.1.1		
 searchhub	0.1.10	2026-12-13	mcp
 searxng-deepdive	0.4.1		
+sec-edgar	1.0.1	2026-12-20	
 secret-design-mcp	0.6.0		
 secret-hygiene-mcp	1.0.1		
 secretcarousel	2.20.0	2026-12-13	
@@ -5257,48 +5619,51 @@ securenow	8.12.4	2026-12-13	mcp
 security-detections-mcp	3.3.4	2026-12-06	
 seekstone	0.29.0	2026-12-06	
 seerxo	1.13.0		
-seeu-computeruse	1.9.6	2026-12-13	
+seeu-computeruse	2.0.0	2026-12-20	
 segaretro-mcp	1.0.3		
 seisin	0.10.3	2026-12-13	mcp
 selenium-ai-agent	3.9.1	2026-12-06	
 selfheal-mcp	0.1.1		
 sellat-mcp	0.3.3		
 semantic-scholar-mcp	1.0.0		
-semiotic	3.15.2	2026-12-06	
+semiotic	3.15.3	2026-12-20	
 semver-checks	0.17.1		
 senado-br-mcp	1.2.0	2026-12-13	
 senderscope-mcp	1.0.0		
 sendreel	0.1.3	2026-12-06	
-sentinel-ir-mcp	0.5.25	2026-12-13	
+sentinel-ir-mcp	0.5.26	2026-12-20	
 sentinel-scan-cli	1.4.16		
 sentrik	1.2.0		
 sentry-mcp-server	1.0.0		
-seo	0.70.3	2026-12-13	mcp serve
+seo	0.98.0	2026-12-20	mcp serve
 seo-audit-tool	1.1.4		
 seo-geo-mcp-server	1.2.2		
 seo-tools-mcp-xmlriver	1.8.0		
 seo-tools-mcp-ywm	1.8.0		
 serpdive-mcp	0.1.4		
+server-doctor-mcp	0.2.0	2026-12-20	
 server-noonien	1.3.0		
 server-track-lab-mcp	0.1.0		
 servicenow-mcp-server	2.1.1		
 session-relay	0.8.1		
 session-steward	0.12.1		
 sessionmem	2.3.5	2026-12-06	
-setsuzei	0.6.1	2026-12-13	mcp
+setsuzei	0.7.1	2026-12-20	mcp
 settle-mcp	2.0.2		
 settlemesh	0.1.92		
 sexai-mcp	0.11.11		
+sfxbrew	0.4.0	2026-12-20	mcp
 shakespeare-monologues-mcp	0.2.0		
 sharecut-mcp	1.1.0		
 sharedoc-mcp	2.1.4		
+sheetmint-mcp	1.0.1	2026-12-20	
 shinjuku-shield	0.3.131	2026-12-13	mcp --pool CDtxyRjCUs2pu7t3U9TwtpnZwyxBFZ4dKXvb4RCmXHXv --program 8PYPw3FSFTMbvSneXdcoH6jNoN4VD23nHwPY2A2riUy1 --memo-service https://pay.shinjukustaition.com
 ship-mcp	0.2.1		
 shipcheck-mcp	0.1.12		
 shipframe	1.6.3	2026-12-13	mcp
-shipmail-mcp	0.9.18	2026-12-13	
+shipmail-mcp	0.9.19	2026-12-20	
 shipscreens	0.1.7		
-shipvet	1.4.0	2026-12-13	mcp
+shipvet	1.6.0	2026-12-20	mcp
 shipwitness	0.2.0	2026-12-13	mcp --registry
 shiyun-engine	0.8.1	2026-12-06	
 shopify-geo-audit-mcp	0.2.0		
@@ -5311,20 +5676,24 @@ shotnode-studio	0.1.2	2026-12-06
 shouldigo-surf-mcp	1.0.2		
 showoffer	0.1.5	2026-12-06	
 sic-codes-mcp	1.0.0		
+sigelo-mcp	0.1.27	2026-12-20	
 signoff-cli	4.0.2	2026-12-13	mcp
-sigrank	2.0.0	2026-12-13	
+sigrank	2.0.1	2026-12-20	
 sigship	0.7.0	2026-12-13	mcp
-sih-br-mcp	2.1.0	2026-12-06	
+sih-br-mcp	2.2.0	2026-12-20	
 siigo-pyme-mcp	0.4.0		
 siliconfloor-mcp	1.4.0		
 simmer-mcp	3.3.2		
 simplify3x-connect	0.31.9	2026-12-06	
 simplisafe-mcp	1.4.0		
 simulation-mcp-server	0.3.0		
+simulator-use	0.19.6	2026-12-20	mcp
 site-search-opener-mcp	1.1.1		
-skdatalabs-b2b-mcp	1.7.0	2026-12-13	
+sitedetour-mcp	0.2.0	2026-12-20	
+skdatalabs-b2b-mcp	2.3.0	2026-12-20	
 skia-studio-mcp	0.2.1		
 skilldb	0.8.3		
+skillhub-cn-mcp	1.0.1	2026-12-20	
 skillry-cli	0.2.3	2026-12-13	mcp
 skills-movie-mcp	1.0.1		
 skillscout	0.4.1	2026-12-06	
@@ -5333,15 +5702,20 @@ skim-mcp	0.2.5
 skim-mcp-server	1.0.3		
 skimless	0.1.2		
 skylight-mcp	1.6.1		
-slatebox-mcp	0.23.1	2026-12-13	
+skytale	0.0.17	2026-12-20	
+slashvibe-mcp	0.3.26	2026-12-20	
+slatebox-mcp	0.23.7	2026-12-20	
 slg-mcp	0.2.2	2026-12-06	
-slimmcp-proxy	1.0.3		
+slimmcp-proxy	1.0.5	2026-12-20	
 slimquant	1.0.2	2026-12-13	serve
 slipmark	0.6.2		
-slipwing	0.5.1	2026-12-13	mcp
+slipwing	0.6.0	2026-12-20	mcp
+slopbuster	0.1.2	2026-12-20	
 smallprint-mcp	1.1.1		
+smart-web-mcp	1.10.19	2026-12-20	
 smogon-mcp	1.0.1		
-snapmcp	2.3.11		
+smolmachines-mcp	1.41.3	2026-12-20	
+snapmcp	2.4.1	2026-12-20	
 snipaya-mcp	1.2.2		
 snouty	0.11.0		
 snyk	1.1304.2	2026-12-13	mcp -t stdio
@@ -5361,9 +5735,11 @@ spaceflight-news-api-mcp	1.0.1
 sparda-mcp	0.71.4	2026-12-13	dev
 spare-email-mcp	0.1.2		
 spawner-cli	2.2.1		
+spawnip	0.5.1	2026-12-20	
 spdx-mcp	1.0.1		
+specdoctor	1.1.1	2026-12-20	mcp
 speclock	5.5.3	2026-12-06	
-specprism	1.9.0	2026-12-13	mcp
+specprism	3.1.0	2026-12-20	mcp
 specter-skills	0.11.1		
 spendlog	1.0.4		
 sphior-code-mcp	1.1.13		
@@ -5372,7 +5748,7 @@ sportwizzard-mcp	0.1.4
 spriterig-mcp	0.1.3	2026-12-13	
 srift-transfer	4.4.0		
 ssh-fleet-mcp-server	0.2.2		
-ssh-mcp	2.33.0	2026-12-13	
+ssh-mcp	2.34.0	2026-12-20	
 ssh-mcp-pro	1.19.3		
 ssh-session-mcp	2.7.1		
 stables-mcp-server	2.6.13		
@@ -5383,25 +5759,27 @@ stacktree-mcp	0.8.3
 stadiumgoods-mcp	1.0.1		
 stalemap	0.4.1		
 stalwart-mail-mcp	2.3.0		
-standardnotes-mcp	3.3.1	2026-12-13	
+standardnotes-mcp	3.4.1	2026-12-20	
 starsinger-mcp	0.2.1		
 startupnamegenerator-mcp	0.1.0		
 stashot-mcp	0.8.0		
 statementsure-mcp	0.1.1		
+stationerytimes-mcp	1.0.0	2026-12-20	
 staygreen	0.1.3		
 steam-local-mcp	0.2.2		
 stellar-memory	1.0.3		
 stellar-pulse-mcp	0.1.0		
 stemem	0.1.0		
 stet-cli	0.12.0	2026-12-13	mcp
+stetdoc	0.9.6	2026-12-20	mcp
 stillwater-mcp	0.6.26	2026-12-06	
 stock-images-mcp	2.0.1		
 stock-sentinel-mcp	1.1.0		
 stockbit-mcp	1.4.1		
-stocklint	0.3.0	2026-12-13	
+stocklint	0.5.0	2026-12-20	
 stockmatrix-mcp	0.5.0		
 stockportfolio-mcp	0.3.2		
-stonebridgeapi	0.3.0	2026-12-13	mcp
+stonebridgeapi	0.6.0	2026-12-20	mcp
 storefront-mcp	1.0.1		
 stori3d-mcp	0.11.0		
 streamflow-mcp	0.1.0	2026-12-13	
@@ -5409,18 +5787,22 @@ string-le-mcp	2.5.1
 stripe-mcp-server	1.0.0		
 stripekit	0.2.2		
 structcraft	0.0.4	2026-12-13	mcp
+structocr-mcp	1.0.1	2026-12-20	
 studium-mcp	0.10.1	2026-12-06	
 study-planner-mcp	0.1.9		
 studydiff-mcp	0.2.0		
 stylekit-mcp	0.5.0		
 subgraph-registry-mcp	0.4.2		
 subtext-scan	0.1.2	2026-12-13	mcp
+subversion-mcp	0.3.0	2026-12-20	
+sui-analytics-mcp	1.30.3	2026-12-20	
 summer-engine	4.10.0	2026-12-13	mcp
 sunrise-sunset-mcp	1.0.0		
 supercarto	0.7.0		
+supercollider-headless-mcp	0.3.13	2026-12-20	
 supercolony-mcp	0.1.8		
 superhighway-mcp	1.2.0		
-superlocalmemory	4.2.36	2026-12-13	mcp
+superlocalmemory	4.2.45	2026-12-20	mcp
 supership-scan	2.0.2		
 supply-chain-guard	6.6.1	2026-12-13	mcp
 suprasuta-markdown-mcp	0.1.4		
@@ -5428,6 +5810,7 @@ suprsend	1.0.1
 suprsonic-mcp	0.3.4		
 sverklo	0.19.0	2026-12-13	
 svetra	0.8.10	2026-12-13	mcp
+svgcinema-mcp	1.0.6	2026-12-20	
 svgl-mcp	1.0.0		
 svipall	2.9.0	2026-12-06	
 svix-mcp	1.0.0		
@@ -5437,25 +5820,28 @@ swissyphus	1.0.1
 switch402-mcp	0.3.0	2026-12-06	
 switchbot-mcp	1.0.0		
 switchfile-mcp	0.1.2		
-synabun	2.5.1	2026-12-13	mcp
+synabun	2.5.3	2026-12-20	mcp
 synap-mcp	0.1.1		
-synapse-brain	0.3.0	2026-12-13	mcp
+synapse-brain	0.4.1	2026-12-20	mcp
 syncbridge-mcp	0.1.1		
 synmesh	0.1.6	2026-12-13	mcp
+synthfide-mcp	0.8.0	2026-12-20	
 sysdesign-board	0.1.2		
 tablecloth-mcp	0.3.0		
 tabler-mcp-server	1.0.1		
 tabletemplates-mcp	0.1.0		
+tabrunner-mcp	0.24.0	2026-12-20	
 tabtether	0.5.0	2026-12-13	
 tactual	0.2.1		
 tactus-mcp	0.1.2		
 tag-per-track-mcp	1.6.4		
-tagteam-ai	0.8.4	2026-12-13	mcp
+tagteam-ai	0.9.8	2026-12-20	mcp
 taiwan-payroll-mcp	1.4.0		
 takar-mcp	0.5.0		
 take-my-browser	5.0.3	2026-12-06	
 talkback-mcp	0.1.3		
 tan-memory	0.4.2	2026-12-13	mcp
+tandem-editor	1.1.0	2026-12-20	mcp-stdio
 tanstack-fetch-mcp	0.1.3	2026-12-06	
 tanvo-mcp	0.2.1		
 taoswap-mcp	0.5.5	2026-12-13	
@@ -5469,6 +5855,7 @@ task-eta-mcp	1.5.1	2026-12-13
 tasmota-mcp	1.0.0		
 tauri-docs-mcp	0.2.0		
 tauri-hasgard	0.8.4		
+tax-guard	0.27.0	2026-12-20	
 tdai-memory-mcp	0.3.0		
 tdcv2-mcp	0.4.0		
 tdl-mcp	1.1.0		
@@ -5476,23 +5863,27 @@ tekhx-ui-mcp	0.1.2	2026-12-13
 telbase	0.14.0-beta.2		
 telekash-mcp-server	0.6.1		
 telemost-mcp-server	0.2.2		
+telepaf-mcp	1.0.1	2026-12-20	
 telnyx	6.29.3	2026-12-06	
 tenjin-cli	0.1.0-alpha.15		
 tentra-mcp	1.3.2		
 tereno-mcp	0.1.8		
 termcard	1.18.0	2026-12-13	mcp
 test-coverage-mcp	1.1.0		
+test-inventory-mcp	0.19.0	2026-12-20	
 tether-browser	0.6.0		
 tetriswiki-mcp	1.0.1		
 tewip-ai	0.92.0	2026-12-13	mcp
-tex2omml	0.2.1	2026-12-13	mcp
+tex2omml	0.3.0	2026-12-20	mcp
 text-tools-mcp	1.0.0		
 tfl-status-mcp	1.0.0		
 tft-oracle	0.1.0		
 thecocktaildb-mcp	1.0.1		
 thegoldbarometer-mcp	1.0.1		
 thegraph-mcp	1.0.0		
+theocurve-mcp	0.1.1	2026-12-20	
 thesportsdb-mcp	1.0.0		
+theypaid-merchant-mcp	1.0.1	2026-12-20	
 thingiverse-mcp-v2	1.1.0	2026-12-13	
 thisispaper-mcp	1.0.1		
 thoughtproof-mcp	0.3.2		
@@ -5500,7 +5891,7 @@ threadctx	0.6.5	2026-12-13	mcp
 threadctx-mcp	0.5.0		
 threejs-devtools-mcp	0.2.1	2026-12-06	
 threepilot-mcp	0.0.4	2026-12-13	
-threesmith	0.5.0		
+threesmith	0.7.3	2026-12-20	mcp
 thumbgate	1.93.0	2026-12-13	serve
 thunderbird-cli-mcp	1.2.0		
 tiktapdown-mcp	1.2.0		
@@ -5509,14 +5900,15 @@ time-mcp	1.0.6	2026-12-06
 timestamped-mcp	0.6.0	2026-12-13	
 timps-swarm	2.2.3		
 tinkercad-circuits-mcp	0.1.0		
-tisty-mcp	1.8.1	2026-12-13	
+tisty-mcp	1.8.2	2026-12-20	
 toasttab-mcp	1.1.1		
 token-gate-mcp	0.1.3		
 token-lens-mcp	0.1.2		
-tokensafe	5.14.5	2026-12-13	mcp
+tokenhound	1.0.1	2026-12-20	mcp
+tokensafe	5.17.11	2026-12-20	mcp
 tokentrace	0.21.2		
 tokonomix-council-mcp	1.14.0		
-tokportal-mcp	1.24.0	2026-12-13	
+tokportal-mcp	1.25.5	2026-12-20	
 tokrepo-mcp-server	2.16.1		
 tokyo-futuro-mcp	0.1.2		
 toll402-mcp	0.5.0	2026-12-06	
@@ -5524,16 +5916,18 @@ tollboothswap-mcp	1.0.3
 tondavo	0.1.9	2026-12-13	mcp
 toolchain-lens-mcp	1.0.1		
 tooldash-mcp	1.0.2		
+tooldrawer	0.5.2	2026-12-20	mcp
 toolfactory	0.4.8		
 toolforte-mcp	0.4.2		
 toolradar-mcp	2.4.0		
 toon-memory	4.3.5		
-tori.host	0.24.1	2026-12-13	mcp
+tori.host	0.24.2	2026-12-20	mcp
 touchdesigner-mcp-server	1.2.0	2026-12-06	
 tourwright	2.6.1		
 tower-mcp	0.12.1		
 trace-mcp	3.44.4	2026-12-06	
-tracepass-mcp-server	1.31.0	2026-12-13	
+tracegate-ci	0.10.6	2026-12-20	mcp
+tracepass-mcp-server	1.32.0	2026-12-20	
 tracetoon	1.0.0-rc.66	2026-12-13	mcp
 tracklix-mcp	0.1.2		
 tracktag-mcp	0.2.0		
@@ -5547,15 +5941,16 @@ tron-usdt-mcp	1.0.0
 tronbyt-mcp	0.1.0		
 tronenergyfrog-mcp	0.1.0		
 true-solar-time-mcp	1.0.1		
-truecopy	2.0.35	2026-12-13	mcp
+truecopy	2.0.38	2026-12-20	mcp
 trustagent-mcp	0.1.2		
 truthtrail	0.4.4		
-trvl-mcp	1.32.0	2026-12-13	
+trvl-mcp	1.33.0	2026-12-20	
 ttctl	0.1.0		
 tubemind-secure-mcp	0.1.3		
 tubescout	0.1.1		
 tubetotranscript-mcp	1.1.1		
 tugra	0.1.4		
+tukole-mcp	0.3.1	2026-12-20	
 tunein-mcp	1.0.0		
 turno-browser	0.1.0	2026-12-06	
 turntax	0.11.0		
@@ -5566,7 +5961,7 @@ twitterapi-io-mcp	1.7.2
 typeform-mcp	1.1.0		
 uap-pulse	0.4.0		
 uarpie	0.3.23		
-ucn	5.7.1	2026-12-13	
+ucn	5.8.1	2026-12-20	--mcp
 ui-design-to-code-mcp	0.1.12		
 ui-gateway	0.1.3	2026-12-13	mcp
 ui-registry-mcp	0.7.1		
@@ -5577,7 +5972,7 @@ ultralytics-mcp	0.1.14
 umami-compass	0.5.1		
 umbriel	1.14.0		
 umd-mcp	0.0.1		
-unbox-channel	0.3.0	2026-12-13	mcp
+unbox-channel	0.4.0	2026-12-20	mcp
 unbrowse	12.5.0	2026-12-13	mcp
 unicode-le-mcp	1.1.0		
 unicode-security-mcp	1.0.1		
@@ -5588,13 +5983,16 @@ unity-mcp-server	1.9.0
 universal-blockchain-mcp	1.0.2		
 universal-brute-workpack	0.1.4		
 universal-quant-tournament-mcp	1.0.1	2026-12-06	
+unofficial-samsung-food-mcp	0.2.2	2026-12-20	
 unreal-mcp-ue4-for-ohd	2026.5.12-12		
 unslop-channel	0.6.0	2026-12-13	mcp
 uol-mcp	0.7.0		
 upkeep-mcp	0.7.0		
 uplayground-events	0.3.0		
+upstager	0.2.1	2026-12-20	mcp
 uptime-kuma-mcp	1.0.0		
 url2pin-mcp	0.1.0		
+urlchart-mcp	0.1.1	2026-12-20	
 urlhaus-mcp	1.0.0		
 urlscan-mcp	1.0.0		
 us-gov-public-data	0.0.7	2026-12-13	
@@ -5606,16 +6004,17 @@ ustaxrecords-mcp	0.1.0
 uswds-mcp	0.2.1		
 uta-shield	0.3.0		
 utilia-solana-agent	0.5.8		
-uxgauges	0.1.6	2026-12-13	mcp
+uxgauges	0.1.11	2026-12-20	mcp
 uxloom	0.14.0		
+valeur-intrinseque-mcp	1.0.12	2026-12-20	
 validatehtml	0.1.0		
-validationroom	0.9.0	2026-12-13	mcp
+validationroom	0.20.1	2026-12-20	mcp
 vaspera-hardening-mcp-server	1.0.2		
 vaspera-pm	2.15.0		
 vault-mcp-tools	1.0.1		
 vectordecisions-mcp-server	1.0.3		
 vectorise-mcp	0.2.0		
-velopact-mcp	2.0.1	2026-12-13	
+velopact-mcp	2.2.0	2026-12-20	
 verbative-memory	1.1.3		
 verdict-finance-mcp	0.5.1		
 verdo-mcp	2.0.2	2026-12-06	
@@ -5623,7 +6022,7 @@ veridict	0.1.1
 veridion-company-intelligence-mcp	0.1.1	2026-12-13	
 verificar-curp-mcp	1.1.0		
 verified-reality-agents-mcp	1.0.1		
-verify402-mcp	3.6.0	2026-12-06	
+verify402-mcp	3.7.0	2026-12-20	
 verifyanyemail-mcp	1.2.3		
 verifystack-x402-mcp	0.4.1	2026-12-06	
 verirun	0.2.1-dev		
@@ -5633,21 +6032,24 @@ vesselapi-mcp	2.2.1
 vestige-mcp-server	4.2.0		
 veyora	0.2.2		
 vibe-gate-mcp	0.1.12		
+vibe2a	0.1.1	2026-12-20	mcp
 vibemovie	0.2.3		
 vibenetwork	0.1.2		
 viberevert	0.7.1-beta.4	2026-12-13	mcp serve
 vibestudio-mcp	0.5.5	2026-12-13	mcp
 vibesurfer	0.3.8	2026-12-13	mcp
-vibeview	0.95.0	2026-12-13	mcp
+vibeview	0.107.0	2026-12-20	mcp
 vibewright-mcp	0.3.0	2026-12-06	
 vibie-mcp	0.2.2		
 vid2llm-mcp	0.3.0		
 video-annotator	0.9.5	2026-12-13	mcp
-videre-mcp	1.1.2	2026-12-13	
+videre-mcp	1.1.4	2026-12-20	
+vidleaf-mcp	1.3.0	2026-12-20	
 view-sim-mcp	1.1.1		
 vigilis-mcp	0.4.1		
 vin-decoder-mcp	1.0.0		
-vine-context	0.4.0	2026-12-13	mcp
+vine-context	0.4.2	2026-12-20	mcp
+viper402-mcp	0.6.0	2026-12-20	
 virustotal-mcp	1.0.0		
 vision-squeezer	0.9.0		
 vivarium-mcp	1.0.0		
@@ -5655,37 +6057,43 @@ vndb-mcp	1.0.1
 vocabit-mcp	0.1.3		
 vocadb-mcp	1.0.0		
 vocce-transcribe-mcp	1.1.0		
-voices247-mcp	0.2.0	2026-12-13	
+voices247-mcp	0.3.0	2026-12-20	
 voidfeed-mcp	1.0.0		
 voidless-mcp	1.10.0		
 volthq-mcp-server	0.1.10		
 voulti-mcp	0.1.0		
-vpndetection-mcp	7.1.2	2026-12-13	
+voxpond-mcp	0.1.2	2026-12-20	
+vpndetection-mcp	7.1.4	2026-12-20	
 vreddie-mcp-server	1.0.1		
+vtex-scraper-mcp	1.0.1	2026-12-20	
 wake-mcp-server	2.2.2		
+wallaby-memory	1.5.5	2026-12-20	serve
 warden-ai	0.7.1		
 warp-agent-mcp	0.20.1		
 wattetheria	0.5.11	2026-12-13	mcp-proxy
 wayback-mcp	1.0.0		
-wazap-mcp	1.10.0	2026-12-06	
+wazap-mcp	1.13.0	2026-12-20	
 wc26-mcp	0.3.0		
 wc3-mcp	0.5.19		
 weasley-deepmind	1.0.0		
 weather-for-grown-ups	0.5.5		
 weavatrix	1.17.20	2026-12-13	mcp .
 web-task-api	0.10.1		
+web-to-markdown-mcp	0.7.2	2026-12-20	
 web3agent	0.6.2		
-web3d-skills-mcp	0.1.2	2026-12-13	
-webcake-landing-mcp	1.22.0	2026-12-13	
+web3d-skills-mcp	1.0.0	2026-12-20	
+webcake-landing-mcp	1.22.2	2026-12-20	
 webcake-storefront-mcp	2.19.1	2026-12-13	
+webcdp	1.3.1	2026-12-20	
 webcheck-mcp	0.1.3		
 webhook-crash-lab-mcp	0.2.4		
 webpeel	0.3.0		
 webperf-snippets	1.21.0	2026-12-13	mcp
 webrail	1.1.3	2026-12-13	mcp
+webscore-mcp	0.3.1	2026-12-20	
 websitetoolbox-mcp	1.0.0		
 weeklymoat-mcp	1.0.1		
-weixin-bridge-mcp	0.2.7	2026-12-13	
+weixin-bridge-mcp	0.2.21	2026-12-20	
 wellness-cycle-coach	0.3.5		
 wfirma-mcp	1.0.0		
 whats-loaded-mcp	0.2.5		
@@ -5694,26 +6102,27 @@ whitemagic-mcp	11.0.0
 whooshly-mcp	1.1.0		
 wick-mcp	0.1.0	2026-12-06	
 wield-mcp	0.1.4		
-wigolo	0.3.6	2026-12-06	
+wifree-pool-plugin	0.3.1	2026-12-20	
+wigolo	0.4.0	2026-12-20	
 wikinews-mcp	1.0.0		
 wikispecies-mcp	1.0.0		
-wikivectors	0.4.0	2026-12-06	
+wikivectors	0.32.0	2026-12-20	
 willmehr	0.1.0		
 windows-computer-use-mcp	0.1.0		
 windows-print-mcp	1.0.0		
 wingfoil	0.3.2	2026-12-13	mcp
 wiring-diagram-mcp	0.5.0		
 wisewall-mcp	0.1.10		
-withruntime	1.16.0	2026-12-13	mcp
+withruntime	1.28.7	2026-12-20	mcp
 witness-recorder	0.7.0		
 wixzel-voice-mcp	0.12.0		
-wopee-mcp	1.45.1	2026-12-13	
+wopee-mcp	1.48.0	2026-12-20	
 word-to-markdown	0.11.0	2026-12-13	mcp
 wordpress-org-mcp-server	1.2.1	2026-12-13	
 wordstat-mcp-server	0.1.1		
-worktree-compose	2.0.1	2026-12-13	mcp
+worktree-compose	2.1.0	2026-12-20	mcp
 wormaceptor-mcp	3.5.0		
-wp-studio	2.6.0	2026-12-13	mcp
+wp-studio	2.7.1	2026-12-20	mcp
 wrangler-local-mcp	0.1.2	2026-12-13	
 wxo-agent-mcp	1.0.8		
 wyrd-mcp	0.4.0		
@@ -5727,7 +6136,9 @@ x402-markettwits-mcp	0.1.0
 x402-micro-tollgate	0.3.3		
 x402-money-farm-mcp	1.0.1		
 x402-paid-checks-mcp	0.1.1		
+x402-router-mcp	0.1.4	2026-12-20	
 x402-scan-audit	0.0.3		
+x402-strip-club	1.0.1	2026-12-20	mcp
 x402-video-mcp	0.1.1		
 x402-webhook-mcp	1.0.1		
 x402ai-mcp	0.1.1		
@@ -5738,7 +6149,8 @@ xbox-cli-mcp	0.1.2	2026-12-13
 xcodebuildmcp	2.7.0		
 xcodemcp	2.1.4		
 xiange-mcp	0.2.1		
-xlsx-for-ai	4.3.0	2026-12-06	
+xlsx-for-ai	4.4.0	2026-12-20	
+xn-data-mcp	0.1.1	2026-12-20	
 xpayr-mcp	1.0.0		
 xpensiv-mcp	0.1.1		
 xrocket-mcp	0.6.0		
@@ -5754,6 +6166,7 @@ yaver-cli	1.99.309	2026-12-06
 yazio-mcp	0.0.28	2026-12-13	
 yes-no-mystery-mcp	1.0.0		
 yieldterminal-mcp	0.5.0	2026-12-06	
+ynab-mcp-server	0.13.2	2026-12-20	
 yomorai	0.0.6	2026-12-13	mcp
 yoto-cards-mcp	0.4.1	2026-12-06	
 youtube-data-mcp	3.3.0	2026-12-13	
@@ -5764,9 +6177,11 @@ yuque-mcp	0.1.4	2026-12-06
 z-zero-mcp-server	1.12.11	2026-12-06	
 zahori	0.1.1		
 zerostel	0.3.2		
+zettelforge	2.13.1	2026-12-20	
 zigbee2mqtt-mcp	0.9.1	2026-12-06	
 zkshare-mcp	1.0.1		
 zn-gate	1.18.0	2026-12-13	mcp
+znk-mcp	0.1.5	2026-12-20	
 zod-contract-mock-forge-mcp	0.2.0		
 zolid-mcp	0.21.0	2026-12-13	
 zork-mcp	1.0.1		
