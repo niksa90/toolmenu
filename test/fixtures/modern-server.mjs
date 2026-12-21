@@ -32,6 +32,12 @@
 //   legacy-stay: (stdio) the same on a 2025 server, which the rule leaves alone
 //   exit-signal: (stdio) ends itself with SIGTERM when stdin closes: it exited (quiet), though
 //     the SDK client's close still signals a process whose exitCode is null
+//   no-result-type: tools/list answers without resultType, which 2026-07-28 requires and the
+//     SDK client checks on that revision: it rejects the list (spec/schema)
+//   no-input-schema: tools/list with resultType, but a tool without inputSchema, which every
+//     revision requires: the SDK client rejects it on either handshake (spec/schema)
+//   dual-no-result-type: the same on 2026-07-28, while a 2025 client gets a clean menu over
+//     initialize (spec/schema says the 2025 handshake served it)
 //   codes-uri: a get_note call and resources/read of note://1 answer -32002 with data.uri,
 //     which the SDK client reads as -32602 (ResourceNotFoundError): spec/error-code reads the wire
 // start({ kase }) serves it over Streamable HTTP, one JSON answer per POST.
@@ -93,6 +99,13 @@ export function handle(kase, msg, headers = {}) {
     if (method === 'tools/call') return error(-32020, 'Quota bucket exhausted');
     return { ...error(-32601, 'Method not found'), status: 404 };
   }
+  if (kase === 'dual-no-result-type' && msg.params?._meta?.['io.modelcontextprotocol/protocolVersion'] !== MODERN) {
+    // The 2025 handshake: a plain server with the same tools.
+    const plain = (r) => ({ jsonrpc: '2.0', id, result: r });
+    if (method === 'initialize') return plain({ protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'modern-dual', version: '1.0.0' } });
+    if (method === 'tools/list') return plain({ tools: TOOLS });
+    return error(-32601, 'Method not found');
+  }
   if (method === 'initialize') return error(-32022, 'Unsupported protocol version', { supported: [MODERN] });
   if (msg.params?._meta?.['io.modelcontextprotocol/protocolVersion'] !== MODERN) return error(-32022, 'Unsupported protocol version', { supported: [MODERN] });
   const scopes = PAGE_SCOPES[kase] ?? {};
@@ -105,6 +118,8 @@ export function handle(kase, msg, headers = {}) {
     };
     return result({ supportedVersions: [MODERN], capabilities, ttlMs: 0, cacheScope: 'private', _meta: { 'io.modelcontextprotocol/serverInfo': { name: `modern-${kase}`, version: '1.0.0' } } });
   }
+  if (method === 'tools/list' && kase === 'no-input-schema') return result({ tools: [...TOOLS, { name: 'bare', description: 'A tool with no inputSchema.' }], ttlMs: 0, cacheScope: 'private' });
+  if (method === 'tools/list' && (kase === 'no-result-type' || kase === 'dual-no-result-type')) return { jsonrpc: '2.0', id, result: { tools: TOOLS, ttlMs: 0, cacheScope: 'private' } };
   if (method === 'tools/list') {
     const declares = !!msg.params?._meta?.['io.modelcontextprotocol/clientCapabilities']?.elicitation;
     if (declares) sawElicitation = true;

@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { Ajv } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormatsImport from 'ajv-formats';
-import { kept, names, type Rule, type RuleFinding } from './rule.js';
+import { count, kept, names, type Rule, type RuleFinding } from './rule.js';
 import { HIDDEN_SOURCE } from '../sanitize.js';
 import { codeFinding, type SeenCode } from '../error-codes.js';
 import { LIST_INFO } from '../lists.js';
+import { eraOf } from '../menu.js';
 
 // ajv-formats ships CommonJS; under NodeNext its default import is the module object.
 const addFormats = ((addFormatsImport as unknown as { default?: unknown }).default ?? addFormatsImport) as (ajv: Ajv | Ajv2020) => void;
@@ -61,18 +62,23 @@ export const schema: Rule = {
     if (ctx.clientError && ctx.pages.every((page) => validate(page))) {
       const said = sdkIssues(ctx.clientError);
       findings.push({
-        message: `The official MCP SDK client rejected the tools/list result, so clients built on it list no tools. The result does match the ${ctx.protocolVersion} schema; the SDK said: ${said.summary}`,
+        message: `The official MCP SDK client rejected the tools/list result, so ${sdkClients(narrowed(ctx, rejectedForResultType(ctx.protocolVersion, ctx.clientError)), legacyListed(ctx))} list no tools. The result does match the ${ctx.protocolVersion} schema; the SDK said: ${said.summary}`,
         ...(said.detail.length ? { detail: said.detail } : {}),
         fix: 'Fix what the SDK names above, then list the tools with the official client to confirm.',
       });
     }
+    // Narrowed only when every page's schema errors are 2026-07-28 fields and the SDK's refusal
+    // is resultType's: one page that fails for every client makes the listing fail for all.
+    const pageErrors = ctx.pages.map((page) => (validate(page) ? [] : [...(validate.errors ?? [])]));
+    const modernOnly = rejectedForResultType(ctx.protocolVersion, ctx.clientError)
+      && pageErrors.flat().every((e) => !e.instancePath && e.params && 'missingProperty' in e.params && MODERN_FIELDS.has(String(e.params.missingProperty)));
     ctx.pages.forEach((page, i) => {
-      if (validate(page)) return;
-      const errors = validate.errors ?? [];
+      const errors = pageErrors[i];
+      if (!errors.length) return;
       const missing = [...new Set(errors.filter((e) => !e.instancePath && e.params && 'missingProperty' in e.params).map((e) => String(e.params.missingProperty)))];
       const first = errors[0];
       findings.push({
-        message: `The tools/list result${ctx.pages.length > 1 ? ` (page ${i + 1})` : ''} doesn't match the official ${ctx.protocolVersion} schema${ctx.clientError ? ', and the official MCP SDK client rejects it, so clients built on it list no tools' : ', so a strict client may refuse it'}.`,
+        message: `The tools/list result${ctx.pages.length > 1 ? ` (page ${i + 1})` : ''} doesn't match the official ${ctx.protocolVersion} schema${ctx.clientError ? `, and the official MCP SDK client rejects it, so ${sdkClients(narrowed(ctx, modernOnly), legacyListed(ctx))} list no tools` : ', so a strict client may refuse it'}.`,
         detail: errors.slice(0, 5).map((e) => `${e.instancePath || '(result)'} ${e.message}${e.params && 'missingProperty' in e.params ? `: ${e.params.missingProperty}` : ''}`)
           .concat(errors.length > 5 ? [`…and ${errors.length - 5} more`] : []),
         fix: missing.length
@@ -481,6 +487,54 @@ export const taskRequired: Rule = {
     ];
   },
 };
+
+/**
+ * Who a rejection by the official SDK client reaches. `modernOnly`: the rejection is about
+ * something only 2026-07-28 asks for (resultType, a -32020 header check), so it reaches the
+ * clients that negotiate that revision, which the SDK does only when asked: its
+ * versionNegotiation defaults to 'legacy', the 2025 handshake ("The default is 'legacy'",
+ * its ClientOptions docs in @modelcontextprotocol/client 2.4 to 2.6, read 2026-12-20).
+ * Whether default clients get through depends on the server speaking 2025 too, so that's
+ * said only with `legacyTools`: what a 2025 connection in this run listed (legacyListed).
+ * Anything else (a tool without inputSchema) fails on either handshake.
+ */
+export function sdkClients(modernOnly: boolean, legacyTools?: number): string {
+  if (!modernOnly) return 'clients built on it';
+  const legacy = legacyTools ? `; on the SDK's default, the 2025 handshake, this server listed ${count(legacyTools, 'tool')}` : '';
+  return `clients built on it that negotiate 2026-07-28 (versionNegotiation 'auto' or a pin${legacy})`;
+}
+
+/** snapshot on a 2026-07-28 server: how many tools a 2025 connection listed, when it listed some and the SDK client took them. */
+export function legacyListed(ctx: { legacyEra?: import('../era.js').LegacyEra }): number | undefined {
+  const legacy = ctx.legacyEra;
+  return legacy?.tools?.length && !legacy.sdkRejected ? legacy.tools.length : undefined;
+}
+
+/**
+ * A rejection narrowed to 2026-07-28 clients only on what this run saw: a 2025 connection
+ * listed tools and the SDK client took them, so the default clients get through. Refused,
+ * rejected, inconclusive or not tried (--protocol, the era rules off): the message names
+ * every client, as before.
+ */
+export const narrowed = (ctx: { legacyEra?: import('../era.js').LegacyEra }, modernOnly: boolean): boolean =>
+  modernOnly && legacyListed(ctx) !== undefined;
+
+/** Result fields 2026-07-28 added; a 2025 handshake never asks for them. */
+const MODERN_FIELDS = new Set(['resultType', 'ttlMs', 'cacheScope']);
+
+/**
+ * The SDK client refused a 2026-07-28 result over resultType alone, which it checks on that
+ * revision only: its one-line errors "Invalid result for tools/list: missing required
+ * resultType — …" and "Unsupported result type 'done' for resources/read". A multi-line
+ * error is a list of schema issues, which may name more than resultType.
+ */
+export function rejectedForResultType(protocolVersion: string | undefined, clientError: string | undefined): boolean {
+  const said = (clientError ?? '').trim();
+  // resources/read keeps only the error's first line; an issue list's first line ends in "[",
+  // which neither pattern matches, so the patterns alone keep it out.
+  return eraOf(protocolVersion) === 'modern' && !said.includes('\n')
+    && (/Invalid result for \S+: missing required resultType\b/.test(said) || /Unsupported result type '[^']*' for \S+$/.test(said));
+}
 
 /**
  * The SDK's rejection, readable: "Invalid result for tools/list: [ {...zod issues...} ]"
