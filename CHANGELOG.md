@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **The SDK client's rejection of a 2026-07-28 result says which clients it reaches.**
+  `spec/schema`, `lists/resource-read-schema`, `session/result-type` and
+  `session/header-mismatch` said clients built on the official SDK list no tools, can't
+  read the resource, or fail the call. The SDK client's `versionNegotiation` defaults to
+  the 2025 handshake, so a rejection over something only 2026-07-28 has (`resultType`, the
+  `Mcp-Param` headers) reaches the clients that opt into it (`'auto'` or a pin).
+  `snapshot` narrows its message to those clients, and says how many tools the 2025
+  handshake listed, only when it saw a 2025 connection list tools the SDK client took;
+  otherwise it reads as before. `session`, which doesn't connect as a 2025 client, names
+  the clients that negotiate 2026-07-28 and claims nothing about the default ones. A
+  rejection over something every revision requires (a tool without `inputSchema`) reads as
+  before. Severities don't change. A hosted server on the bench that announces 2026-07-28
+  without `resultType` lists 50 tools to the SDK client on its default, and none to one on
+  `'auto'`.
+
 ## 0.33.2
 
 The first release of the changes below. The `v0.33.0` and `v0.33.1` tags were published on

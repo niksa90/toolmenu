@@ -89,7 +89,7 @@ test('session --auto on 2026-07-28: every request is declined, and what each too
   const [resultType] = findings('session/result-type');
   assert.equal(resultType.tool, 'no_result_type');
   assert.equal(resultType.severity, 'error');
-  assert.match(resultType.message, /the official SDK client rejects a result without it/);
+  assert.match(resultType.message, /the official SDK client rejects a result without it \("missing required resultType"\), so agents on clients built on it that negotiate 2026-07-28 \(versionNegotiation 'auto' or a pin\) get an error where the tool answered\./);
   assert.equal(step('no_result_type').outcome, 'answered');
 
   // An SDK server that refuses to ask for what wasn't declared answers -32021: a setup gap, not the server's fault.

@@ -17,7 +17,7 @@ import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
 import { codeFinding, type SeenCode } from './error-codes.js';
 import { headerFaults, headerShapes } from './rules/headers.js';
-import { declaredExtensionIds } from './rules/spec.js';
+import { declaredExtensionIds, sdkClients } from './rules/spec.js';
 import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
 export type Step =
@@ -825,7 +825,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
 /**
  * session/header-mismatch: -32020 HeaderMismatch to a tool call over HTTP. The official SDK
  * client builds the Mcp-Param-* headers and the body from the same arguments, so the
- * server's own check is wrong: every client built on that SDK fails the same call.
+ * server's own check is wrong: every client built on that SDK that negotiates 2026-07-28
+ * fails the same call.
  */
 function mismatchFindings(mismatches: { step: number; tool: string; args: Record<string, unknown>; message: string; steps: number[] }[], seen: Map<string, MenuTool>): Raw[] {
   return mismatches.map((m) => {
@@ -840,7 +841,7 @@ function mismatchFindings(mismatches: { step: number; tool: string; args: Record
         step: m.step,
         ...(m.steps.length > 1 ? { steps: m.steps } : {}),
         tool: m.tool,
-        message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”). Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid (${faults.map((f) => `${f.path}: ${f.problem}`).slice(0, 2).join('; ')}), so it sent no Mcp-Param-* header for the call, and the server refused it for the missing one. Every client built on that SDK fails this call.`,
+        message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”). Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid (${faults.map((f) => `${f.path}: ${f.problem}`).slice(0, 2).join('; ')}), so it sent no Mcp-Param-* header for the call, and the server refused it for the missing one. ${sdkClients(true).replace(/^c/, 'C')} fail this call.`,
         detail: faults.map((f) => `${f.path}: ${f.problem}`),
         fix: `Fix ${m.tool}'s x-mcp-header annotation (snapshot's spec/x-mcp-header says how): on a string, integer or boolean parameter reached through "properties" alone, with a header name that is an HTTP token (letters, digits and ! # $ % & ' * + - . ^ _ \` | ~), different from the tool's other header names ignoring case.`,
       };
@@ -853,7 +854,7 @@ function mismatchFindings(mismatches: { step: number; tool: string; args: Record
       step: m.step,
       ...(m.steps.length > 1 ? { steps: m.steps } : {}),
       tool: m.tool,
-      message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server's header check is wrong, and every client built on that SDK fails this call.${sent}`,
+      message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server's header check is wrong, and ${sdkClients(true)} fail this call.${sent}`,
       fix: 'Check the server\'s header comparison against the spec: decode =?base64?…?= values before comparing, compare integers numerically ("42" and 42 match), booleans as lowercase "true"/"false", and skip a header whose value is null or absent in the body.',
     };
   });
@@ -1958,6 +1959,8 @@ function inputFindings(inputs: { step: number; tool: string; input: InputTrace }
       fix: `Check the request's io.modelcontextprotocol/clientCapabilities for the io.modelcontextprotocol/tasks extension before creating a task. Without it, answer the call in one go, or return -32021 (Missing Required Client Capability) naming the extension.`,
     });
   }
+  // session doesn't connect as a 2025 client, so these name the clients that meet the
+  // failure (those that negotiate 2026-07-28) and claim nothing about the SDK's default ones.
   const unmarked = inputs.filter((i) => i.input.missingResultType);
   if (unmarked.length) {
     out.push({
@@ -1965,7 +1968,7 @@ function inputFindings(inputs: { step: number; tool: string; input: InputTrace }
       severity: 'error',
       step: unmarked[0].step,
       ...(unmarked.length === 1 ? { tool: unmarked[0].tool } : {}),
-      message: `${unmarked.length === 1 ? `${unmarked[0].tool}'s tools/call result has` : `${unmarked.length} tools' tools/call results have`} no resultType. 2026-07-28 servers must send it ("complete", or "input_required" when asking for input), and the official SDK client rejects a result without it ("missing required resultType"), so agents on it get an error where the tool answered.`,
+      message: `${unmarked.length === 1 ? `${unmarked[0].tool}'s tools/call result has` : `${unmarked.length} tools' tools/call results have`} no resultType. 2026-07-28 servers must send it ("complete", or "input_required" when asking for input), and the official SDK client rejects a result without it ("missing required resultType"), so agents on ${sdkClients(true)} get an error where the tool answered.`,
       detail: unmarked.map((i) => `${i.tool} (step ${i.step})`),
       fix: 'Add resultType: "complete" to every tools/call result (the official SDKs add it; a hand-written server has to).',
     });

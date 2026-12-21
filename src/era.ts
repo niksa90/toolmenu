@@ -26,6 +26,8 @@ export interface LegacyEra {
   version?: string;
   tools?: MenuTool[];
   second?: MenuTool[];
+  /** The official SDK client refused that 2025 menu (it was still read off the wire). */
+  sdkRejected?: string;
   /** initialize got an error answer. */
   refused?: {
     /** The JSON-RPC error code, when the answer had one. */
@@ -65,6 +67,7 @@ export async function legacyEra(target: Target, timeoutMs: number): Promise<Lega
     const second = await listTools(c, { timeoutMs });
     return {
       version: c.protocolVersion,
+      ...(first.clientError ? { sdkRejected: first.clientError } : {}),
       tools: buildMenu(first.tools, server, first.listMeta).tools,
       second: buildMenu(second.tools, server, second.listMeta).tools,
     };
