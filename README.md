@@ -48,7 +48,7 @@ or connects to it (HTTP).
 
 **Contents:** [What it catches](#what-it-catches) · [A finding](#what-a-finding-looks-like) ·
 [In CI](#in-ci-one-pr-comment) · [Commands](#commands) · [Tested on real servers](#tested-on-real-servers) ·
-[What it can't catch](#what-it-cant-catch) · [Docs](#docs)
+[What it can't catch](#what-it-cant-catch) · [Docs](#docs) · [Articles](#articles)
 
 ## What it catches
 
@@ -174,7 +174,8 @@ Code, the Claude API, OpenAI, Codex, VS Code (Copilot Chat), Copilot cloud agent
 review, Gemini CLI, the Gemini API or Antigravity ([docs](https://github.com/niksa90/toolmenu/blob/main/docs/clients.md)). Several
 (`--client claude-api-search,codex`) compare them: Claude's search returns 5 tools and reads
 argument descriptions, Codex's returns 8 and doesn't, so the same tool can be found in one and
-missed in the other (FINDINGS F23). A client that doesn't document a limit doesn't get one:
+missed in the other ([one tool, ranked 23rd and 7th in simulation](https://niksa.me/same-mcp-tool-23rd-and-7th);
+FINDINGS F23). A client that doesn't document a limit doesn't get one:
 Cursor's and Windsurf's aren't checked.
 
 `session` calls tools for real. Without `allow_writes: true` it refuses any tool not
@@ -240,6 +241,15 @@ description and input schema. Vendors tokenize, cache and bill differently.
 - [usage](https://github.com/niksa90/toolmenu/blob/main/docs/usage.md): HTTP and OAuth, proxies, the MCP server and plugin, the library, every option
 - [the GitHub Action](https://github.com/niksa90/toolmenu/blob/main/docs/github-action.md) and [other CI output](https://github.com/niksa90/toolmenu/blob/main/docs/ci.md)
 - [RULES](https://github.com/niksa90/toolmenu/blob/main/docs/RULES.md), [PROTOCOLS](https://github.com/niksa90/toolmenu/blob/main/docs/PROTOCOLS.md), [FINDINGS](https://github.com/niksa90/toolmenu/blob/main/docs/FINDINGS.md), [SPEC](https://github.com/niksa90/toolmenu/blob/main/docs/SPEC.md), [CHANGELOG](CHANGELOG.md)
+
+## Articles
+
+Written with toolmenu, or about building it:
+
+- [How AI clients find MCP tools](https://niksa.me/how-ai-clients-find-mcp-tools): which clients defer tools, how each one searches them, and which fields it reads
+- [The same MCP tool ranks 23rd in one simulation and 7th in another](https://niksa.me/same-mcp-tool-23rd-and-7th): the Claude API's and Codex's search rules simulated side by side, with measured OpenAI and Gemini calls
+- [Making MCP tools findable across AI clients](https://niksa.me/making-mcp-tools-findable): a checklist for server authors, marked by how much evidence backs each item
+- [I built 100+ tools for one MCP server. Here's what actually broke.](https://niksa.me/agent-tools-design-lessons): seven lessons from the server toolmenu came out of
 
 ## About
 
