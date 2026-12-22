@@ -18,6 +18,8 @@
   before. Severities don't change. A hosted server on the bench that announces 2026-07-28
   without `resultType` lists 50 tools to the SDK client on its default, and none to one on
   `'auto'`.
+- `session/output-schema` now reports an error if a later call to the same tool
+  omits or breaks structured content after an earlier result failed only a format check.
 
 ## 0.33.2
 
