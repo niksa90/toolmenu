@@ -880,6 +880,9 @@ declared setting, through `snapshot`, a read-only `session --auto`, and the seal
   starts its own copy, can reuse a cached prompt:
   - tool order: Elastic's Rust server (F19), Zscaler, Hoverfly, Ramparts;
   - JSON key order inside the schemas: SonarQube (same content, different bytes);
+    fixed in 1.33.0.5260 (SonarSource/sonarqube-mcp-server#726). Checked 2026-12-01 on
+    `sonarsource/sonarqube-mcp`: 1.32.0.5118 differs in 2 runs of 2 (three tools, keys
+    reordered), 1.33.0.5260 in 0 of 3 (`--network none`, dummy credentials);
   - a list of parameter names inside a description: AKS (`inspektor_gadget_observability`);
   - the container's ID inside a description: Desktop Commander (`start_process` says
     `Container: dd8370e53c20`, then `58a6c4c3d29f`), so every container start is a new menu;
