@@ -2,7 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { isMap, isNode, isScalar, parseDocument, type Document } from 'yaml';
 import { synthesizeArgs } from './args.js';
 import { CREATABLE_KINDS, createdKinds, creatorOf, handleParams, type HandleProbe } from './rules/handles.js';
-import { MAX_UNLOCKS, unlockers, type Scenario, type Step } from './session.js';
+import { matches } from './regexp.js';
+import { MAX_UNLOCKS, takesList, unlockers, type Scenario, type Step } from './session.js';
 import type { JsonSchema, Menu, MenuTool } from './types.js';
 import { commentText, yamlText } from './yaml-text.js';
 import { COLLECTION_VERBS, commonWords, prefixWords, leadingVerb, LOOKUP_VERBS, verbOf, WRITE_VERBS } from './words.js';
@@ -232,7 +233,7 @@ export function autoScenario(menu: Menu, options: AutoOptions = {}): AutoPlan {
     steps.push({ kind: 'call', tool: c.tool.name, args: c.args, ...(c.probe ? { probe: c.probe } : {}) });
   }
   for (const u of unlocks) {
-    const array = u.tool.inputSchema?.properties?.[u.param!]?.type === 'array';
+    const array = takesList(u);
     const values = u.values.slice(0, MAX_UNLOCKS);
     // Guessed from its schema alone (nothing says it unlocks tools): if the first
     // value changes nothing, the session doesn't spend a call on every other one.
@@ -383,11 +384,7 @@ function madeUpHandle(schema: JsonSchema | undefined, kind: string): string | un
   // UUID passes most UUID patterns), or the error would be about the format.
   const uuid = '00000000-0000-4000-8000-000000000000';
   for (const candidate of [value, uuid]) {
-    try {
-      if (new RegExp(schema.pattern, 'u').test(candidate)) return candidate;
-    } catch {
-      return undefined;
-    }
+    if (matches(schema.pattern, candidate)) return candidate;
   }
   return undefined;
 }

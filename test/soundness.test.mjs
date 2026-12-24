@@ -239,3 +239,61 @@ test('a pattern that refuses an empty string is a minLength of 1, and a format d
   // Added, or swapped for another: a validator may or may not check it.
   for (const from of [str(), str({ format: 'uri' })]) assert.deepEqual(diff(from, str({ format: 'email' })).findings.map((f) => f.rule), ['diff/schema-other']);
 });
+
+test('respelled, moved or narrowed: each change is read for what it does to a call, with nothing else changed or with a new parameter beside it', () => {
+  const e = { extra: { type: 'string' } };
+  const m = (schema, more = {}, defs) => menuOf([{ name: 't', description: 'T.', inputSchema: { type: 'object', properties: { p: schema, ...more }, ...(defs ? { $defs: defs } : {}) } }]);
+  // BREAK: turns a call away. review: can't be told. soft: said, and safe. same: no change to say.
+  const sh = (label, want, a, b, o = {}) => {
+    const f = diffMenus(m(a, {}, o.d), m(b, o.y, o.d2 ?? o.d)).findings.filter((x) => x.rule !== 'diff/schema-equivalent' && !/extra/.test(x.message));
+    const got = f.some((x) => x.class === 'breaking') ? 'BREAK' : f.some((x) => x.rule === 'diff/schema-other') ? 'review' : f.length ? 'soft' : 'same';
+    assert.ok(want.split('|').includes(got), `${label}: ${got}, not ${want}: ${f.map((x) => x.message).join(' / ')}`);
+  };
+  const N=(next)=>({N:{type:'object',properties:{v:{type:'string'},next}}});
+  const R={$ref:'#/$defs/N'};
+  sh('rec null dropped','BREAK',R,R,{d:N({anyOf:[R,{type:'null'}]}),d2:N(R)});
+  sh('rec→string','BREAK',R,R,{d:N(R),d2:N({type:'string'})});
+  sh('rec null added','soft',R,R,{d:N(R),d2:N({anyOf:[R,{type:'null'}]})});
+  const num=[1,2,3];
+  sh('enum','same|soft',{type:'number',enum:num},{enum:num});
+  sh('back','same|soft',{enum:num},{type:'number',enum:num});
+  sh('zod','same|soft',{type:'number',enum:num},{anyOf:num.map(c=>({type:'number',const:c}))});
+  sh('const','same|soft',{type:'number',const:1},{const:1});
+  sh('num→int excl','BREAK',{type:'number',enum:[1,2.5]},{type:'integer',enum:[1,2.5]});
+  const inner=(...o)=>({anyOf:[{type:'object',properties:{a:{oneOf:o}},required:['a']},{type:'null'}]});
+  sh('overlap nested','BREAK|review',inner({const:'x'},{type:'integer'}),inner({const:'x'},{type:'integer'},{type:'string'}));
+  const s5={type:'string',maxLength:5},st={type:'string'},it={type:'integer'};
+  sh('oneOf fresh','BREAK|review',{oneOf:[st,it]},{oneOf:[st,s5,it]},{y:e});
+  sh('anyOf cover','review|soft|same',{anyOf:[st,{type:'string',maxLength:10,format:'x'}]},{anyOf:[st,{...s5,format:'x'}]},{y:e});
+  sh('uneval','review|BREAK',{type:'object',properties:{a:st,b:st},unevaluatedProperties:false},{type:'object',properties:{b:st},allOf:[{properties:{a:st},unevaluatedProperties:false}]});
+  sh('(?i)','review',{type:'string',enum:['a','b']},{type:'string',enum:['a','b'],pattern:'(?i)^[xy]$'},{y:e});
+  sh('objconst','BREAK|review',{const:{a:1}},{type:'object',properties:{a:st}});
+  sh('null union','BREAK|review',{anyOf:[{const:{a:1}},{type:'null'}]},{anyOf:[{type:'object',properties:{a:st}},{type:'null'}]});
+  sh('fits','soft',{const:{a:'q'}},{type:'object',properties:{a:st}});
+  const ni={type:['integer','null']};
+  sh('nullint','same',{...ni,exclusiveMinimum:0},{...ni,minimum:1});
+  sh('mult','same|soft',ni,{...ni,multipleOf:1});
+  const ob=(p,r)=>({type:'object',properties:p,required:r});
+  sh('allOf','review',ob({a:st,b:{type:'string'}},['a']),{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]});
+  sh('back','review',{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]},ob({a:st,b:{type:'string'}},['a']));
+  sh('min','review|soft|same',{allOf:[{type:'integer',minimum:1},{minimum:5}]},{type:'integer',minimum:5});
+  sh('map field','BREAK|review',{type:'object',additionalProperties:it},{type:'object',additionalProperties:it,properties:{b:{type:'integer',minimum:5}}});
+  sh('map field ok','soft|same',{type:'object',additionalProperties:it},{type:'object',additionalProperties:it,properties:{b:{type:'integer'}}});
+  const T=(a,b)=>({type:'array',prefixItems:[{type:'number',description:a},{type:'number',description:b}],items:false,minItems:2});
+  sh('tuple text','soft|review',T('Lon','Lat'),T('Lat','Lon'));
+  sh('tuple text+','soft|review',T('Lon','Lat'),T('Lat','Lon'),{y:e});
+  const M=(t,x)=>({allOf:[{type:'string',enum:['a','b'],description:t,...x}],description:'Mode'});
+  sh('allOf text','soft|review',M('a is fast'),M('a deletes'));
+  sh('allOf default','soft|review',{...M('x',{default:'a'}),default:'b'},{...M('x',{default:'b'}),default:'b'});
+  const hx={type:'string',pattern:'^[0-9a-f]{24}$'};
+  sh('hex','review|same|soft',hx,{...hx,minLength:24,maxLength:24});
+  sh('uuid','review|same|soft',{type:'string',format:'uuid'},{type:'string',format:'uuid',minLength:36,maxLength:36});
+  sh('uniq','same|soft|review',{type:'array',items:st,maxItems:1},{type:'array',items:st,maxItems:1,uniqueItems:true});
+  sh('minprops','same|soft|review',ob({a:st},['a']),{...ob({a:st},['a']),minProperties:1});
+  sh('described','soft|same',{type:'object',required:['a']},ob({a:{description:'The a.'}},['a']));
+  sh('back','soft|same',ob({a:{description:'The a.'}},['a']),{type:'object',required:['a']});
+  sh('typed','BREAK',{type:'object',required:['a']},ob({a:st},['a']));
+  const ne={type:['string','null'],enum:['a','b']};
+  sh('no null','soft|same',ne,{anyOf:[{enum:['a','b']},{type:'integer',minimum:1},{type:'boolean'}]});
+  sh('gains null','soft',ne,{anyOf:[{enum:['a','b']},{type:'null'}]},{y:e});
+});

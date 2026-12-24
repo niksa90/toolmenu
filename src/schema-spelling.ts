@@ -27,6 +27,15 @@ const NEIGHBOURS: [string, string[]][] = [
   ['if', ['then', 'else']],
 ];
 
+/** These see into an allOf beside them, but not out of a part they stand in. */
+const UNEVALUATED = ['unevaluatedProperties', 'unevaluatedItems'];
+
+/** Two texts about one thing, the outer first: an agent reads both. */
+export function joinText(outer: unknown, inner: unknown): unknown {
+  if (typeof outer !== 'string' || typeof inner !== 'string') return outer ?? inner;
+  return outer.includes(inner) ? outer : inner.includes(outer) ? inner : `${outer} ${inner}`;
+}
+
 const isObject = (v: unknown): v is Node => !!v && typeof v === 'object' && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -48,11 +57,13 @@ export function mergeAllOf(node: Node): Node {
     if (holders.length && all.some((p) => !holders.includes(p) && reads.some((r) => r in p))) return node;
     if (holders.length > 1 && holders.some((p) => reads.some((r) => r in p))) return node;
   }
+  if ((parts as Node[]).some((p) => UNEVALUATED.some((k) => k in p)) && all.filter((p) => Object.keys(p).some((k) => !TEXT.has(k))).length > 1) return node;
   const out: Node = { ...own };
   for (const part of parts as Node[]) {
     for (const [k, v] of Object.entries(part)) {
       if (!Object.hasOwn(out, k)) out[k] = v;
-      else if (TEXT.has(k) || same(out[k], v)) continue;
+      else if (k === 'description') out[k] = joinText(out[k], v);
+      else if (DESCRIPTIVE.has(k) || same(out[k], v)) continue;
       else if (k === 'required' && Array.isArray(v) && Array.isArray(out[k])) out[k] = [...new Set([...(out[k] as unknown[]), ...v])];
       else if (k === 'properties' && isObject(v) && isObject(out[k])) {
         const mine = out[k] as Node;
@@ -125,8 +136,16 @@ export function uniformTuple(node: Node): Node {
   const most = typeof node.maxItems === 'number' ? node.maxItems : Infinity;
   const closed = takesNone(old ? node.additionalItems : node.items);
   if (!closed && most > places.length) return node;
+  // A default of its own per place would be lost.
+  if (!places.every((p) => same((p as Node).default, (places[0] as Node).default))) return node;
   const { prefixItems: _p, items: _i, additionalItems: _a, ...rest } = node;
-  return { ...rest, items: places.every((p) => same(p, places[0])) ? places[0] : bare(places[0]), maxItems: Math.min(most, places.length) };
+  const maxItems = Math.min(most, places.length);
+  if (places.every((p) => same(p, places[0]))) return { ...rest, items: places[0], maxItems };
+  // What each place means ([longitude, latitude]) joins the list's own text.
+  const texts = (places as Node[]).map((p, i) => [`item ${i + 1}`, [p.title, p.description].filter((t) => typeof t === 'string' && t !== '').join(': ')]).filter(([, t]) => t);
+  const description = [...(typeof node.description === 'string' ? [node.description] : []), ...texts.map((t) => t.join(': '))].join('; ');
+  const { default: d } = places[0] as Node;
+  return { ...rest, items: { ...(bare(places[0]) as Node), ...(d === undefined ? {} : { default: d }) }, maxItems, ...(description ? { description } : {}) };
 }
 
 /** `false`, as a boolean or written as a schema. */

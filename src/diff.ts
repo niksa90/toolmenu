@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto';
 import { canonical, compareMenus } from './compare.js';
 import { countTokens } from './menu.js';
 import { headerFaults } from './rules/headers.js';
-import { indexSchema } from './schema-ref.js';
+import { indexSchema, LOCAL } from './schema-ref.js';
 import { isCalendar, parseSemver } from './semver.js';
-import { bounds, boundsChange, settledBounds, valueBounds } from './schema-bounds.js';
-import { DATA_KEYWORDS, DESCRIPTIVE, everyType, literalUnion, mergeAllOf, typedLiteral, uniformTuple } from './schema-spelling.js';
+import { passes } from './accepts.js';
+import { BOUND_KEYS, bounds, boundsChange, ofType, settledBounds } from './schema-bounds.js';
+import { DATA_KEYWORDS, DESCRIPTIVE, everyType, joinText, literalUnion, mergeAllOf, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { editDistance } from './words.js';
@@ -656,7 +657,7 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
   }
 
   const found = out.length;
-  compareObject({ tool: name, out }, name, a!, b!, 0);
+  compareObject({ tool: name, out, ...(expanded ? { open: [opener(old.inputSchema), opener(t.inputSchema)] as [Opener, Opener] } : {}) }, name, a!, b!, 0);
   // Compared as written (too large to expand): the parameters hold $refs, so
   // what they point to is compared here, definition by definition, by name. A
   // narrowed enum inside one is still breaking.
@@ -830,6 +831,27 @@ interface Walk {
   scope?: string;
   /** How many "does this cover that?" comparisons this one is inside (coveredBy). */
   trial?: number;
+  /** The answers so far, and how many more may be looked for. */
+  asked?: { answers: WeakMap<object, WeakMap<object, boolean>>[]; left: number };
+  /** What a $ref left in the old or the new schema points to (a recursive definition). */
+  open?: [Opener, Opener];
+  /** The pairs being compared through an opened $ref: met again inside, they're the same question. */
+  opened?: Set<string>;
+}
+
+type Opener = (ref: string) => JsonSchema | undefined;
+
+/** The definitions of a schema by $ref, each expanded once more. */
+function opener(root: JsonSchema | undefined): Opener {
+  const seen = new Map<string, JsonSchema | undefined>();
+  return (ref) => {
+    if (!seen.has(ref)) {
+      // A definition reads as $defs whatever the schema called it (expandRefs).
+      const found = [ref, ref.replace(/^#\/\$defs\//, '#/definitions/')].map((r) => expandRefs(root, r)).find((x) => x.expanded && x.schema && x.schema.$ref === undefined);
+      seen.set(ref, found?.schema);
+    }
+    return seen.get(ref);
+  };
 }
 
 /** A schema without the keywords that describe it but don't change what it accepts. */
@@ -953,15 +975,28 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     compareSchema(w, `${path}.*`, asSchema(oldS.additionalProperties ?? {}), asSchema(newS.additionalProperties ?? {}), depth + 1);
   }
   const has = (map: Record<string, JsonSchema>, p: string) => Object.hasOwn(map, p);
+  // What a name not listed may hold: the map's schema, or anything.
+  const unlisted = (s: JsonSchema) => asSchema(s.additionalProperties ?? {});
+  const isMap = (s: JsonSchema) => s.additionalProperties !== undefined && s.additionalProperties !== false && !takesAnything(unlisted(s));
+  // A field that was a key of the map before, or is one now: only what that costs a call.
+  const asKey = (at: string, a: JsonSchema, b: JsonSchema) => {
+    const trial: Walk = { ...w, out: [] };
+    compareSchema(trial, at, a, b, depth);
+    w.out.push(...trial.out.filter((r) => DIFF_RULES[r.rule].class === 'breaking' || r.rule === 'diff/schema-other'));
+  };
   const gone = Object.keys(oldProps).filter((p) => !has(newProps, p));
   for (const p of gone) {
     const fix = `Keep accepting ${code(p)} (marked deprecated) for one release, or ${BREAKING_RELEASE}.`;
-    if (oldReq.has(p)) {
+    if (oldReq.has(p) && newReq.has(p) && !closed) {
+      // Still asked for by name, no longer described.
+      compareSchema(w, `${path}.${p}`, oldProps[p], unlisted(newS), depth);
+    } else if (oldReq.has(p)) {
       say(w, 'diff/param-removed', `${path}.${p}`, ' was removed', `It was required, so every existing call sends it${closed ? ', and the object now rejects properties it doesn\'t list: those calls fail validation.' : ', and the server no longer reads it.'}`, oldProps[p], { fix });
     } else if (closed) {
       say(w, 'diff/param-removed', `${path}.${p}`, ' (optional) was removed', 'The object rejects properties it doesn\'t list, so calls that still send it fail validation.', oldProps[p], { fix });
     } else {
       say(w, 'diff/param-dropped', `${path}.${p}`, ' (optional) was removed', 'Calls that still send it stay valid, but the server may ignore it.', oldProps[p]);
+      if (isMap(newS)) asKey(`${path}.${p}`, oldProps[p], unlisted(newS));
     }
   }
   const fresh: string[] = [];
@@ -969,10 +1004,17 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     const at = `${path}.${p}`;
     const before = oldProps[p];
     if (!has(oldProps, p)) {
-      if (newReq.has(p)) {
+      if (oldReq.has(p) && !wasClosed) {
+        // Asked for by name before, now described.
+        if (!newReq.has(p)) say(w, 'diff/param-relaxed', at, ' was required and is now optional', '', [null, schema]);
+        compareSchema(w, at, unlisted(oldS), schema, depth);
+      } else if (newReq.has(p)) {
         fresh.push(p);
         say(w, 'diff/param-required', at, ' is new and required', `Existing calls don't send it, so they fail validation.${defaulted(schema)}`, schema, { fix: requiredFix(p, schema, 'Make') });
-      } else say(w, 'diff/param-added', at, ' is a new optional parameter', '', schema);
+      } else {
+        say(w, 'diff/param-added', at, ' is a new optional parameter', '', schema);
+        if (isMap(oldS)) asKey(at, unlisted(oldS), schema);
+      }
       continue;
     }
     if (!oldReq.has(p) && newReq.has(p)) {
@@ -1103,9 +1145,26 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     else say(w, 'diff/param-type', at, ' no longer accepts any value', 'Calls that send it fail validation.', [before, after], { fix: `Restore the old type, or ${BREAKING_RELEASE}.` });
     return;
   }
-  // A $ref left as one (recursive, or too large to expand) on one side only, or to another
-  // place: what it takes isn't known here, so neither side can be called wider.
-  if ((typeof before.$ref === 'string' || typeof after.$ref === 'string') && before.$ref !== after.$ref) {
+  // A $ref left as one (a recursive definition) on one side only, or to another place: opened,
+  // and the two compared, unless the other side is a union with that same $ref as an option.
+  const holds = (u: JsonSchema, r: JsonSchema) => typeof r.$ref === 'string' && !!unionOf(u)?.some((o) => asSchema(o).$ref === r.$ref);
+  if ((typeof before.$ref === 'string' || typeof after.$ref === 'string') && before.$ref !== after.$ref && !holds(before, after) && !holds(after, before)) {
+    const pair = [before, after].map((s) => (typeof s.$ref === 'string' ? s.$ref : digest(s))).join('\u0000');
+    if (w.opened?.has(pair)) return;
+    const inside = (s: JsonSchema, i: 0 | 1) => {
+      if (typeof s.$ref !== 'string') return s;
+      const target = w.open?.[i](s.$ref);
+      const { $ref: _ref, ...own } = s;
+      return target && { ...target, ...own };
+    };
+    const [a, b] = [inside(before, 0), inside(after, 1)];
+    if (a && b) {
+      const found: Raw[] = [];
+      compareSchema({ ...w, out: found, opened: new Set([...(w.opened ?? []), pair]) }, at, a, b, depth);
+      // Its text was compared where the definition was first reached.
+      w.out.push(...found.filter((r) => r.rule !== 'diff/description'));
+      return;
+    }
     const to = (s: JsonSchema) => (typeof s.$ref === 'string' ? code(s.$ref) : 'its own schema');
     say(w, 'diff/schema-other', at, ` changed from ${to(before)} to ${to(after)}, which toolmenu doesn't compare`, '', [before, after], { fix: 'Review it by hand: the new one may reject what the old one took.' });
     return;
@@ -1116,6 +1175,13 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
   // unions, and .nullable() on anything but a primitive. A side that isn't a union
   // is one option.
   const union = oldOptions !== undefined || newOptions !== undefined;
+  // An allOf that couldn't be folded in and changed: its fields and limits stand in its parts.
+  const opaque = !union && canonical(before.allOf) !== canonical(after.allOf);
+  // The values the old side lists, looked up one by one: what they are, their types say nothing more about.
+  const listed = union ? undefined : allowedValues(before);
+  const kept = union ? undefined : allowedValues(after);
+  const refused = listed && !kept ? listed.filter((v) => passes(v, after) === false) : [];
+  const lostType = refused.some((v) => !ofType(v, typesOf(after)));
   const oldType = typeOf(before);
   const newType = typeOf(after);
   if (union && takesAnything(before) !== takesAnything(after)) {
@@ -1135,10 +1201,10 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     }
   } else if (union) {
     // The plain side's description is the node's, compared below, not an option's.
-    compareUnion(w, at, optionsOf(before), optionsOf(after), depth);
+    compareUnion(w, at, optionsOf(before), optionsOf(after), depth, Array.isArray(before.oneOf) || Array.isArray(after.oneOf));
     compareOverlaps(w, at, before, after, depth);
-  } else {
-    if (oldType !== newType) {
+  } else if (!opaque || (oldType && newType && !accepts(after, before))) {
+    if (oldType !== newType && !(listed && (kept || !lostType))) {
       // Widening (boolean → boolean|string, object → any) accepts every call that
       // worked before; only a narrower or different type breaks callers.
       const pair = `${oldType || 'any'} → ${newType || 'any'}`;
@@ -1152,12 +1218,13 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
         });
       }
     }
+    if (listed && !kept && !lostType && oldType !== newType && accepts(after, before)) say(w, 'diff/type-widened', at, ` now accepts more types: ${oldType || 'any'} → ${newType || 'any'}`, '', [before, after]);
     const e = enumChange(before, after);
     if (e) say(w, e.rule, at, e.head, e.tail, [before, after], e.fix ? { fix: e.fix } : {});
   }
   // Array items: compared like a parameter of their own (no items schema = any element).
   const isArray = (s: JsonSchema) => typesOf(s)?.includes('array') ?? false;
-  const arrays = !union && isArray(before) && isArray(after);
+  const arrays = !union && !opaque && !listed && isArray(before) && isArray(after);
   if (arrays) compareSchema(w, `${at}[]`, before.items ?? {}, after.items ?? {}, depth + 1);
   // A union's options bring their own descriptions, compared pair by pair above.
   const own = (s: JsonSchema) => (typeof s.description === 'string' ? s.description : '');
@@ -1168,7 +1235,7 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
   // An object on both sides, with fields, required names or a map's value schema on either.
   const isObject = (s: JsonSchema) => hasProperties(s) || (typesOf(s)?.includes('object') ?? false);
   const says = (s: JsonSchema) => hasProperties(s) || (Array.isArray(s.required) && s.required.length > 0) || s.additionalProperties !== undefined;
-  const object = !union && isObject(before) && isObject(after) && (says(before) || says(after));
+  const object = !union && !opaque && !listed && isObject(before) && isObject(after) && (says(before) || says(after));
   if (object) compareObject(w, at, before, after, depth + 1);
   // What no rule above covers. A breaking type change already covers a reshaped
   // schema: no duplicate notice. A widened type can still bring new constraints.
@@ -1200,12 +1267,12 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
   // A union against a plain schema is covered by its options entirely.
   if (union && !(oldOptions && newOptions)) return;
   // Bounds, where they can be judged.
-  const compatible = union || oldType === newType || accepts(after, before);
-  const listed = allowedValues(before);
-  if (compatible && !union && listed) {
-    // The old values are known one by one: which of them the new limits turn away.
-    const kept = allowedValues(after);
-    const lost = listed.filter((v) => (!kept || kept.some((k) => canonical(k) === canonical(v))) && !valueBounds(v, after));
+  const compatible = !opaque && (union || !!listed || oldType === newType || accepts(after, before));
+  // Listed values that still stand, against everything else the new schema says.
+  const standing = (listed ?? []).filter((v) => !kept || kept.some((k) => canonical(k) === canonical(v)));
+  if (compatible && listed) {
+    const { type: _t, enum: _e, const: _c, ...limits } = after as Record<string, unknown>;
+    const lost = lostType ? [] : standing.filter((v) => passes(v, kept ? limits : after) === false);
     if (lost.length) say(w, 'diff/constraint-tightened', at, `: its limits no longer let through ${values(lost)}`, `Calls that send ${lost.length === 1 ? 'it' : 'them'} fail validation.`, [before, after], { fix: `Keep accepting ${lost.length === 1 ? 'it' : 'them'} for one release, or ${BREAKING_RELEASE}.` });
   } else if (compatible && !union) {
     compareBounds(w, at, before, after, object ? ['string', 'number', 'array'] : ['string', 'number', 'array', 'object']);
@@ -1216,7 +1283,8 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     say(w, 'diff/description', at, `: the ${keys.join(' and ')} changed`, 'It limits nothing a call can send.', [before, after], { detail: textDiff(textOf(textBefore, keys), textOf(textAfter, keys)) });
   }
   // What boundsChange judged isn't unclassified; what it couldn't (a pattern swapped for another) still is.
-  const judged = compatible && !union ? bounds(before, after) : new Set<string>();
+  // Every keyword can be read off listed values, unless one of them can't be told.
+  const judged = !compatible || union ? new Set<string>() : !listed ? bounds(before, after) : new Set([...BOUND_KEYS, 'format', 'items', 'prefixItems', 'additionalItems', 'properties', 'required', 'additionalProperties'].filter((k) => after[k] === undefined || standing.every((v) => passes(v, { [k]: after[k] }) !== undefined)));
   const rest = (s: JsonSchema) => {
     const r = described(residual(s, { object, items: arrays, union }) as Record<string, unknown>).rest;
     delete r.default;
@@ -1224,7 +1292,7 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     for (const k of judged) delete r[k];
     return r;
   };
-  if ((union || oldType === newType || accepts(after, before)) && canonical(rest(before)) !== canonical(rest(after))) {
+  if ((opaque || union || !!listed || oldType === newType || accepts(after, before)) && canonical(rest(before)) !== canonical(rest(after))) {
     say(w, 'diff/schema-other', at, ` changed in keywords toolmenu doesn't classify: ${changedKeys(rest(before), rest(after))}`, '', [before, after], {
       fix: 'Review it: a tighter constraint (a lower maximum, a new pattern or format) rejects calls that met the old one.',
     });
@@ -1250,7 +1318,9 @@ function optionsOf(s: JsonSchema): JsonSchema[] {
   const types = Array.isArray(s.type) ? [...new Set(s.type)] : [];
   if (types.length < 2 || !types.every((t) => t in TYPE_KEYWORDS)) return [undescribed(s)];
   const others = (t: string) => new Set(Object.entries(TYPE_KEYWORDS).flatMap(([k, words]) => (k === t || words === TYPE_KEYWORDS[t] ? [] : words)));
-  return types.map((t) => {
+  const listed = allowedValues(s);
+  const taken = types.filter((t) => !listed || listed.some((v) => ofType(v, t)));
+  return (taken.length ? taken : types).map((t) => {
     const drop = others(t);
     const own = Object.fromEntries(Object.entries(undescribed(s)).filter(([k]) => !drop.has(k)));
     const values = Array.isArray(own.enum) ? own.enum.filter((v) => jsonTypes(v).includes(t)) : undefined;
@@ -1356,7 +1426,7 @@ function undescribed(s: JsonSchema): JsonSchema {
  * A union's options, paired old with new (pairOptions), each pair compared like
  * any schema. An option gone is breaking; a new one widens.
  */
-function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOptions: JsonSchema[], depth: number): void {
+function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOptions: JsonSchema[], depth: number, one = false): void {
   // Findings about the union, and inside its options, group by the union itself:
   // one union definition shared by fields of different objects (a heading's
   // content and a table cell's) is one change, whatever the objects around it.
@@ -1383,6 +1453,8 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
       w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => !breaks(r)));
       // What it took is still taken; what it takes now may be new, and only the dropped finding said it changed.
       if (!covered(next, oldOptions)) say(w, 'diff/type-widened', at, ` now also accepts ${article(k)} ${code(k)} option`, '', next);
+      // A oneOf refuses what two options take: where they overlapped, the value may get through now.
+      else if (one) say(w, 'diff/schema-other', at, `: the ${code(k)} option changed where another oneOf option takes the same values`, '', [prev, next], { fix: 'Review it by hand: a oneOf refuses a value two options take.' });
     }
   }
 }
@@ -1397,16 +1469,42 @@ const MAX_COVER = 40;
  * an object's required field (@sentry/mcp-server split one option's `stage` list over two).
  */
 function coveredBy(w: Walk, option: JsonSchema, by: JsonSchema[], depth: number): boolean {
+  const level = w.trial ?? 0;
+  const asked = (w.asked ??= { answers: [], left: MAX_TRIALS });
+  const answers = (asked.answers[level] ??= new WeakMap());
   const fits = (o: JsonSchema) =>
     by.some((b) => {
       if (takesAnything(b)) return true;
-      const trial: Walk = { tool: w.tool, out: [], trial: (w.trial ?? 0) + 1 };
+      if (!mayCover(o, b)) return false;
+      const known = answers.get(o)?.get(b);
+      if (known !== undefined) return known;
+      if (asked.left-- <= 0) return false;
+      const trial: Walk = { tool: w.tool, out: [], trial: level + 1, asked, ...(w.open ? { open: w.open } : {}), ...(w.opened ? { opened: w.opened } : {}) };
       compareSchema(trial, w.tool, o, b, depth + 1);
-      return !trial.out.some((r) => DIFF_RULES[r.rule].class === 'breaking' || NOT_COVER.has(r.rule));
+      const covers = !trial.out.some((r) => DIFF_RULES[r.rule].class === 'breaking' || NOT_COVER.has(r.rule));
+      if (!answers.has(o)) answers.set(o, new WeakMap());
+      answers.get(o)!.set(b, covers);
+      return covers;
     });
   const listed = allowedValues(option);
   if (!listed || listed.length > MAX_COVER) return fits(option) || splits(option).some((parts) => parts.every(fits));
   return listed.every((v) => fits(oneValue(option, v)));
+}
+
+/** How many comparisons one tool may spend on options covering options. Past it, an option counts as not covered. */
+const MAX_TRIALS = 5_000;
+
+/** Could `b` take all `o` does? No, at a glance, when a type, a required name or a fixed value rules it out. */
+function mayCover(o: JsonSchema, b: JsonSchema): boolean {
+  if (typeof o.$ref === 'string' || typeof b.$ref === 'string' || unionOf(o) || unionOf(b)) return true;
+  if (typesOf(b) && !allowedValues(o) && !accepts(b, o)) return false;
+  if (!Array.isArray(b.required) || !hasProperties(o) || !hasProperties(b)) return true;
+  const has = new Set(Array.isArray(o.required) ? o.required : []);
+  return b.required.every((p) => {
+    if (!has.has(p)) return false;
+    const [x, y] = [fixedValue(o.properties![p]), fixedValue(b.properties![p])];
+    return x === undefined || y === undefined || canonical(x) === canonical(y);
+  });
 }
 
 /** Not breaking, but not covering either: unknown, or an open object that takes a field without knowing it. */
@@ -1434,20 +1532,31 @@ function oneValue(option: JsonSchema, v: unknown): JsonSchema {
  * values of another (a plain string next to the literals it listed) turns those away.
  */
 function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSchema, depth: number): void {
-  if (!Array.isArray(after.oneOf) || after.oneOf.length > MAX_COVER || (w.trial ?? 0) > 0) return;
-  const next = after.oneOf.map(asSchema);
-  const was = Array.isArray(before.oneOf) ? before.oneOf.map(asSchema) : undefined;
-  const takers = (options: JsonSchema[], o: JsonSchema) => options.filter((b) => coveredBy(w, o, [b], depth)).length;
   const lost = new Map<string, unknown>();
-  for (const o of optionsOf(before)) {
-    const listed = allowedValues(o);
-    if (!listed || listed.length > MAX_COVER) continue;
-    for (const v of listed) {
-      const one = oneValue(o, v);
-      if (takers(next, one) > 1 && (!was || takers(was, one) === 1)) lost.set(canonical(v), v);
+  // Its own oneOf, or one an option is made of.
+  const exclusive = (o: JsonSchema): boolean => Array.isArray(o.oneOf) || (Array.isArray(o.anyOf) && (o.anyOf as JsonSchema[]).some((x) => exclusive(asSchema(x))));
+  if (exclusive(after)) {
+    const options = optionsOf(after);
+    for (const v of optionsOf(before).flatMap((o) => allowedValues(o) ?? [])) {
+      if (passes(v, after) === false && passes(v, before) === true && options.filter((o) => passes(v, o)).length > 1) lost.set(canonical(v), v);
     }
   }
-  if (!lost.size) return;
+  if (!lost.size) {
+    if (!Array.isArray(after.oneOf) || after.oneOf.length > MAX_COVER || (w.trial ?? 0) > 1) return;
+    // An option that sits inside another: nothing it takes gets through.
+    const next = after.oneOf.map(asSchema);
+    const old = optionsOf(before);
+    const takers = (options: JsonSchema[], o: JsonSchema) => options.filter((b) => coveredBy(w, o, [b], depth)).length;
+    const labels = optionLabels(next, discriminator(next));
+    const inside = next.find((n, i) => takers(next.filter((_, j) => j !== i), n) > 0 && !allowedValues(n) && takers(old, n) === 1);
+    if (inside) {
+      const name = code(labels.get(inside)!);
+      say(w, 'diff/constraint-tightened', at, `: another oneOf option now takes everything the ${name} option does`, 'A oneOf takes a value only when exactly one option does, so calls that send one of those values fail validation.', [before, after], {
+        fix: 'Use anyOf, or drop the options another one now covers.',
+      });
+    }
+    return;
+  }
   const them = lost.size === 1 ? 'it' : 'them';
   say(w, 'diff/constraint-tightened', at, `: ${values([...lost.values()])} now ${lost.size === 1 ? 'matches' : 'match'} more than one oneOf option`, `A oneOf takes a value only when exactly one option does, so calls that send ${them} fail validation.`, [before, after], {
     fix: 'Use anyOf, or drop the options another one now covers.',
@@ -1637,9 +1746,9 @@ export function resolveRefs(schema: JsonSchema | undefined): JsonSchema | undefi
 
 /**
  * resolveRefs, saying whether it finished: past MAX_EXPANDED_NODES the schema
- * comes back as written, and `expanded` is false.
+ * comes back as written, and `expanded` is false. With `at`, only what that $ref of the root points to.
  */
-function expandRefs(schema: JsonSchema | undefined): { schema: JsonSchema | undefined; expanded: boolean } {
+function expandRefs(schema: JsonSchema | undefined, at?: string): { schema: JsonSchema | undefined; expanded: boolean } {
   if (!schema || typeof schema !== 'object') return { schema, expanded: true };
   let nodes = 0;
   // The resolver spec/ref uses: pointers, anchors and $id resources alike, and only
@@ -1653,11 +1762,13 @@ function expandRefs(schema: JsonSchema | undefined): { schema: JsonSchema | unde
     if (!node || typeof node !== 'object') return node;
     const o = node as Record<string, unknown>;
     if (typeof o.$ref === 'string') {
-      const base = bases.get(o) ?? (o === rest ? bases.get(schema) : undefined);
+      const base = bases.get(o) ?? (o === rest ? bases.get(schema) : o === from ? LOCAL : undefined);
       const target = base !== undefined ? index.resolve(o.$ref, base)?.value : undefined;
       if (target && typeof target === 'object' && !Array.isArray(target) && stack.filter((r) => r === o.$ref).length < MAX_UNROLL) {
         const { $ref: _ref, ...siblings } = o;
-        return { ...(walk(target, [...stack, o.$ref]) as object), ...(walk(siblings, stack) as object) };
+        const inner = walk(target, [...stack, o.$ref]) as Record<string, unknown>;
+        const own = walk(siblings, stack) as Record<string, unknown>;
+        return { ...inner, ...own, ...('description' in inner && 'description' in own ? { description: joinText(own.description, inner.description) } : {}) };
       }
     }
     // A $ref left as a $ref (a recursive definition past MAX_UNROLL): `definitions` and `$defs` are one
@@ -1667,8 +1778,9 @@ function expandRefs(schema: JsonSchema | undefined): { schema: JsonSchema | unde
     return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === '$ref' && typeof v === 'string' ? v.replace(/^#\/definitions\//, '#/$defs/') : walk(v, stack)]));
   };
   const { $defs: _defs, definitions: _definitions, ...rest } = schema as Record<string, unknown>;
+  const from = at === undefined ? rest : { $ref: at };
   try {
-    return { schema: unspelled(walk(rest, [])) as JsonSchema, expanded: true };
+    return { schema: unspelled(walk(from, [])) as JsonSchema, expanded: true };
   } catch {
     return { schema, expanded: false };
   }
@@ -2078,9 +2190,11 @@ function typeAlternatives(schema: JsonSchema): string[] | undefined {
 
 /** The values a schema limits itself to: its enum, or a const as a one-value enum. */
 function allowedValues(schema: JsonSchema): unknown[] | undefined {
-  if (Array.isArray(schema.enum)) return schema.enum;
   const s = asSchema(schema);
-  return 'const' in s ? [s.const] : undefined;
+  const own = Array.isArray(s.enum) ? s.enum : 'const' in s ? [s.const] : undefined;
+  // A value its type refuses ({type: string, enum: [a, null]}) never got through.
+  const some = own?.filter((v) => ofType(v, s.type));
+  return some?.length ? some : own;
 }
 
 function enumChange(before: JsonSchema, after: JsonSchema): { rule: string; head: string; tail: string; fix?: string } | undefined {

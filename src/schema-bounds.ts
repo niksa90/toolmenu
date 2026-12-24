@@ -3,6 +3,7 @@
  * lengths and counts, multipleOf, uniqueItems and pattern. Only what can be decided
  * from the two schemas is said; one pattern against another can't be.
  */
+import { matches, patternLengths, type Lengths } from './regexp.js';
 import type { JsonSchema } from './types.js';
 
 export interface BoundChange {
@@ -27,7 +28,7 @@ const show = (v: unknown) => (v === undefined ? '(unset)' : JSON.stringify(v));
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
 /** A schema whose bound keywords all hold what the keyword takes (draft-04's `exclusiveMinimum: true` doesn't). */
-function readable(s: JsonSchema, key: string): boolean {
+export function readable(s: JsonSchema, key: string): boolean {
   const v = s[key];
   if (v === undefined) return true;
   if (key === 'uniqueItems') return typeof v === 'boolean';
@@ -58,6 +59,11 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
       // already spells that format out (zod 4 on email, uuid).
       if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern) continue;
       if (typeof before.format === 'string' && before.format === after.format) continue;
+    }
+    if ((key === 'minLength' || key === 'maxLength') && before[key] !== after[key]) {
+      // Tighter than the pattern was already? Only said when the pattern's own lengths can be read.
+      if (typeof before.pattern === 'string' && !patternLengths(before.pattern) && limit(after, key) !== limit(before, key) && (key === 'maxLength' ? limit(after, key) < limit(before, key) : limit(after, key) > limit(before, key))) continue;
+      if (repeatsFormat(before, after)) continue;
     }
     out.add(key);
   }
@@ -94,19 +100,36 @@ export function valueBounds(value: unknown, s: JsonSchema): boolean {
     if (readable(s, 'multipleOf') && s.multipleOf !== undefined && !multiple(value, s.multipleOf as number)) return false;
   }
   if (typeof value === 'string' && typeof s.pattern === 'string') {
-    try {
-      return new RegExp(s.pattern, 'u').test(value);
-    } catch {
-      return true;
-    }
+    return matches(s.pattern, value) ?? true;
   }
   return true;
 }
 
-/** The fewest characters that get through: at least one when the pattern refuses an empty string, whatever minLength says. */
-function leastLength(s: JsonSchema): number {
-  const min = num(s.minLength) ?? 0;
-  return min === 0 && typeof s.pattern === 'string' && !valueBounds('', { pattern: s.pattern }) ? 1 : min;
+/** How long a string of these formats is. A validator may not check formats, so a length that repeats one is for a person to judge. */
+const FORMAT_LENGTHS: Record<string, Lengths> = { uuid: { min: 36, max: 36 }, date: { min: 10, max: 10 }, 'date-time': { min: 20, max: Infinity }, ipv4: { min: 7, max: 15 }, ipv6: { min: 2, max: 45 } };
+
+/** Does a changed length only repeat what the format the schema had says? */
+function repeatsFormat(before: JsonSchema, after: JsonSchema): boolean {
+  const of = typeof before.format === 'string' && Object.hasOwn(FORMAT_LENGTHS, before.format) ? FORMAT_LENGTHS[before.format] : undefined;
+  return !!of && (num(after.minLength) ?? 0) <= of.min && (num(after.maxLength) ?? Infinity) >= of.max;
+}
+
+/** The lower or upper limit that decides, whatever keyword says it: a pattern has a length, required fields are properties. */
+function limit(s: JsonSchema, key: string): number {
+  if (key === 'minLength' || key === 'maxLength') {
+    const own = typeof s.pattern === 'string' ? patternLengths(s.pattern) : undefined;
+    // An unreadable pattern can still refuse an empty string.
+    const min = own?.min ?? (typeof s.pattern === 'string' && matches(s.pattern, '') === false ? 1 : 0);
+    return key === 'minLength' ? Math.max(num(s.minLength) ?? 0, min) : Math.min(num(s.maxLength) ?? Infinity, own?.max ?? Infinity);
+  }
+  if (key === 'minProperties') return Math.max(num(s.minProperties) ?? 0, Array.isArray(s.required) ? new Set(s.required).size : 0);
+  return num(s[key]) ?? (key.startsWith('min') ? 0 : Infinity);
+}
+
+/** Whole numbers only: 1.5 isn't among the values, so `minimum: 1` and `exclusiveMinimum: 0` are one limit. */
+function whole(s: JsonSchema): boolean {
+  const types = Array.isArray(s.type) ? s.type : [s.type];
+  return types.includes('integer') && !types.includes('number');
 }
 
 /** Every bound that changed what gets through, for values of these types. */
@@ -116,18 +139,20 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
   for (const [lo, hi, count, type] of COUNTS) {
     if (!types.includes(type)) continue;
     if (can.has(lo)) {
-      const least = (s: JsonSchema) => (lo === 'minLength' ? leastLength(s) : (num(s[lo]) ?? 0));
-      const [a, b] = [least(before), least(after)];
-      if (a !== b && (num(before[lo]) ?? 0) !== (num(after[lo]) ?? 0)) out.push({ tighter: b > a, what: `${lo} ${show(before[lo])} → ${show(after[lo])}`, lost: `fewer than ${count(b)}` });
+      const [a, b] = [limit(before, lo), limit(after, lo)];
+      const [was, is] = [num(before[lo]) ?? 0, num(after[lo]) ?? 0];
+      // Looser only because the pattern went: the pattern's own line says so.
+      if (a !== b && was !== is && (b > a || is < was)) out.push({ tighter: b > a, what: `${lo} ${show(before[lo])} → ${show(after[lo])}`, lost: `fewer than ${count(b)}` });
     }
     if (can.has(hi)) {
-      const [a, b] = [num(before[hi]) ?? Infinity, num(after[hi]) ?? Infinity];
-      if (a !== b) out.push({ tighter: b < a, what: `${hi} ${show(before[hi])} → ${show(after[hi])}`, lost: `more than ${count(b)}` });
+      const [a, b] = [limit(before, hi), limit(after, hi)];
+      const [was, is] = [num(before[hi]) ?? Infinity, num(after[hi]) ?? Infinity];
+      if (a !== b && was !== is && (b < a || is > was)) out.push({ tighter: b < a, what: `${hi} ${show(before[hi])} → ${show(after[hi])}`, lost: `more than ${count(b)}` });
     }
   }
   if (types.includes('number')) {
     // Whole numbers on the old side are all the old calls sent.
-    const integer = before.type === 'integer';
+    const integer = whole(before);
     for (const sign of can.has('minimum') ? ([1, -1] as const) : []) {
       const [a, b] = [end(before, sign, integer), end(after, sign, integer)];
       if (a?.at === b?.at && a?.open === b?.open) continue;
@@ -145,7 +170,7 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
       }
     }
   }
-  if (types.includes('array') && can.has('uniqueItems') && (before.uniqueItems === true) !== (after.uniqueItems === true)) {
+  if (types.includes('array') && can.has('uniqueItems') && (before.uniqueItems === true) !== (after.uniqueItems === true) && !(limit(before, 'maxItems') <= 1 && limit(after, 'maxItems') <= 1)) {
     out.push({ tighter: after.uniqueItems === true, what: `uniqueItems ${show(before.uniqueItems)} → ${show(after.uniqueItems)}`, lost: 'the same item twice' });
   }
   if (types.includes('string') && can.has('pattern') && before.pattern !== after.pattern) {
@@ -157,14 +182,11 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
   return out;
 }
 
-/** Does this environment read the schema's pattern (or has it none)? */
-function patternRuns(s: JsonSchema): boolean {
+/** Can the schema's pattern be run on these values (or has it none)? */
+function patternRuns(s: JsonSchema, on: unknown[]): boolean {
   if (typeof s.pattern !== 'string') return s.pattern === undefined;
-  try {
-    return !!new RegExp(s.pattern, 'u');
-  } catch {
-    return false;
-  }
+  const pattern = s.pattern;
+  return on.every((v) => typeof v !== 'string' || matches(pattern, v) !== undefined);
 }
 
 /**
@@ -179,18 +201,21 @@ export function settledBounds(node: JsonSchema): JsonSchema {
     out.enum = [out.const];
     delete out.const;
   }
-  if (Array.isArray(out.enum) && !('const' in out) && patternRuns(out)) {
-    const kept = out.enum.filter((v) => valueBounds(v, node));
+  if (Array.isArray(out.enum) && !('const' in out) && patternRuns(out, out.enum)) {
+    const kept = out.enum.filter((v) => ofType(v, node.type) && valueBounds(v, node));
     // An enum nothing in passes takes no value: left as written.
     if (!kept.length) return node;
     out.enum = kept;
+    // The values say their types themselves.
+    delete out.type;
     for (const k of BOUND_KEYS) delete out[k];
     return out;
   }
   for (const [lo] of COUNTS) if (out[lo] === 0) delete out[lo];
-  if (out.minLength === 1 && leastLength({ pattern: out.pattern }) === 1) delete out.minLength;
-  if (out.uniqueItems === false) delete out.uniqueItems;
-  if (out.type === 'integer') {
+  // Limits another keyword already sets.
+  for (const k of ['minLength', 'maxLength', 'minProperties']) if (out[k] !== undefined && limit({ ...node, [k]: undefined }, k) === limit(node, k)) delete out[k];
+  if (out.uniqueItems === false || (out.uniqueItems === true && limit(node, 'maxItems') <= 1)) delete out.uniqueItems;
+  if (whole(out)) {
     const [low, high] = [end(node, 1, true), end(node, -1, true)];
     for (const k of RANGE) delete out[k];
     if (low) out.minimum = low.at;
@@ -198,4 +223,11 @@ export function settledBounds(node: JsonSchema): JsonSchema {
     if (out.multipleOf === 1) delete out.multipleOf;
   }
   return out;
+}
+
+/** Is the value of one of the schema's types (any, when it names none)? */
+export function ofType(v: unknown, type: unknown): boolean {
+  if (type === undefined) return true;
+  const own = v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v;
+  return (Array.isArray(type) ? type : [type]).some((t) => t === own || (t === 'integer' && Number.isInteger(v)));
 }

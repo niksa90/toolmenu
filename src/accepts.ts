@@ -1,0 +1,71 @@
+/*
+ * Does a schema take one known value? For values a schema lists (a const, an enum), which
+ * diff can look up one by one instead of reasoning about types. True and false are
+ * certain; undefined is a keyword this doesn't read, or a pattern it can't run.
+ */
+import { BOUND_KEYS, readable, valueBounds } from './schema-bounds.js';
+import { matches } from './regexp.js';
+import { DESCRIPTIVE } from './schema-spelling.js';
+import type { JsonSchema } from './types.js';
+
+type Answer = boolean | undefined;
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const same = (a: unknown, b: unknown): boolean => {
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => same(x, b[i]));
+  if (isObject(a) && isObject(b)) return Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => Object.hasOwn(b, k) && same(a[k], b[k]));
+  return a === b;
+};
+const all = (answers: Answer[]): Answer => (answers.includes(false) ? false : answers.includes(undefined) ? undefined : true);
+const isType = (v: unknown, t: unknown): boolean =>
+  t === 'null' ? v === null : t === 'array' ? Array.isArray(v) : t === 'object' ? isObject(v) : t === 'integer' ? Number.isInteger(v) : typeof v === t && v !== null;
+
+/** Keywords that limit nothing, or that another one's check reads. */
+const SILENT = new Set([...DESCRIPTIVE, 'default', '$schema', '$id', '$defs', 'definitions', 'deprecated', 'readOnly', 'writeOnly', 'additionalItems']);
+
+export function passes(value: unknown, schema: unknown, depth = 0): Answer {
+  if (typeof schema === 'boolean') return schema;
+  if (!isObject(schema) || depth > 32) return undefined;
+  const s = schema as JsonSchema & Record<string, unknown>;
+  const go = (v: unknown, sub: unknown) => passes(v, sub, depth + 1);
+  const answers: Answer[] = [];
+  for (const [k, x] of Object.entries(s)) {
+    if (SILENT.has(k) || k.startsWith('x-')) continue;
+    if (k === 'type') answers.push((Array.isArray(x) ? x : [x]).some((t) => isType(value, t)));
+    else if (k === 'enum') answers.push(Array.isArray(x) ? x.some((v) => same(v, value)) : undefined);
+    else if (k === 'const') answers.push(same(x, value));
+    else if (k === 'pattern') answers.push(typeof value !== 'string' ? true : typeof x === 'string' ? matches(x, value) : undefined);
+    else if (BOUND_KEYS.includes(k)) answers.push(!readable(s, k) ? undefined : k === 'uniqueItems' ? unique(value, x) : valueBounds(value, { [k]: x }));
+    else if (k === 'format') answers.push(typeof value === 'string' ? undefined : true);
+    else if (k === 'allOf') answers.push(Array.isArray(x) ? all(x.map((o) => go(value, o))) : undefined);
+    else if (k === 'anyOf') answers.push(Array.isArray(x) ? any(x.map((o) => go(value, o))) : undefined);
+    else if (k === 'oneOf') answers.push(Array.isArray(x) ? exactlyOne(x.map((o) => go(value, o))) : undefined);
+    else if (k === 'not') {
+      const a = go(value, x);
+      answers.push(a === undefined ? undefined : !a);
+    } else if (k === 'required') answers.push(!isObject(value) || (Array.isArray(x) && x.every((n) => Object.hasOwn(value, n as string))));
+    else if (k === 'properties') {
+      if (isObject(value) && isObject(x)) answers.push(all(Object.keys(x).filter((n) => Object.hasOwn(value, n)).map((n) => go(value[n], x[n]))));
+    } else if (k === 'additionalProperties') {
+      if (!isObject(value)) continue;
+      const extra = Object.keys(value).filter((n) => !Object.hasOwn((s.properties ?? {}) as object, n));
+      if (extra.length) answers.push('patternProperties' in s ? undefined : all(extra.map((n) => go(value[n], x))));
+    } else if (k === 'items' || k === 'prefixItems') {
+      if (!Array.isArray(value)) continue;
+      const first = (Array.isArray(x) ? x : (s.prefixItems ?? [])) as unknown[];
+      if (k === 'prefixItems' || Array.isArray(x)) answers.push(all(first.slice(0, value.length).map((o, i) => go(value[i], o))));
+      const rest = Array.isArray(x) ? s.additionalItems : k === 'items' ? x : undefined;
+      if (rest !== undefined) answers.push(all(value.slice(first.length).map((v) => go(v, rest))));
+    } else answers.push(undefined);
+    if (answers.at(-1) === false) return false;
+  }
+  return all(answers);
+}
+
+const any = (answers: Answer[]): Answer => (answers.includes(true) ? true : answers.includes(undefined) ? undefined : false);
+
+function exactlyOne(answers: Answer[]): Answer {
+  const yes = answers.filter((a) => a === true).length;
+  return yes > 1 ? false : answers.includes(undefined) ? undefined : yes === 1;
+}
+
+const unique = (value: unknown, on: unknown): boolean => on !== true || !Array.isArray(value) || !value.some((v, i) => value.slice(0, i).some((w) => same(v, w)));

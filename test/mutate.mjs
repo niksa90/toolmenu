@@ -125,7 +125,8 @@ export const MUTATIONS = {
     applies: (n, ptr, root) => bounded(n) !== undefined && !typeElsewhere(n, ptr, root),
     edit: (n) => {
       const [, hi] = bounded(n);
-      n[hi] = typeof n[hi] === 'number' ? n[hi] - 1 : 1000;
+      // 1,000 characters tightens nothing where a pattern or a format already says how long.
+      n[hi] = typeof n[hi] === 'number' ? n[hi] - 1 : n.pattern || n.format ? 3 : 1000;
     },
     rules: ['diff/constraint-tightened'],
     bump: 'major',

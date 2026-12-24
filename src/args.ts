@@ -69,7 +69,7 @@ function arrayFor(schema: JsonSchema, make: (item: JsonSchema | undefined, index
   const { first, rest } = itemSchemas(schema);
   const least = typeof schema.minItems === 'number' ? schema.minItems : 0;
   // A server asking for a thousand items is asking for a real list.
-  if (least > MAX_ITEMS) return undefined;
+  if (least > MAX_ITEMS || leastSize(schema) > MAX_VALUES) return undefined;
   const most = typeof schema.maxItems === 'number' ? schema.maxItems : Infinity;
   const out: unknown[] = [];
   for (let i = 0; i < Math.min(Math.max(least, first.length, 1), most); i++) {
@@ -85,6 +85,22 @@ function arrayFor(schema: JsonSchema, make: (item: JsonSchema | undefined, index
   return out;
 }
 const MAX_ITEMS = 50;
+/** Lists in lists multiply: 50 of 50 of 50 is a call nobody sends. */
+const MAX_VALUES = 1000;
+
+/** How many values the smallest value of this schema is made of. */
+function leastSize(schema: JsonSchema | undefined): number {
+  if (!schema || typeof schema !== 'object') return 1;
+  const sum = (list: number[]) => list.reduce((n, x) => n + x, 0);
+  const properties = schema.properties ?? {};
+  const own = Array.isArray(schema.required) ? sum(schema.required.map((p) => leastSize(Object.hasOwn(properties, p) ? properties[p] : undefined))) : 0;
+  const branches = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
+  const inner = Array.isArray(branches) ? Math.max(0, ...branches.map(leastSize)) : 0;
+  const { first, rest } = itemSchemas(schema);
+  const least = typeof schema.minItems === 'number' ? schema.minItems : 0;
+  const items = first.length || least || schema.items ? sum(first.map(leastSize)) + Math.max(least - first.length, first.length ? 0 : 1) * leastSize(rest) : 0;
+  return Math.max(1, own + inner + items);
+}
 
 /**
  * A value the schema itself vouches for: `const`, a `default` or `examples` value

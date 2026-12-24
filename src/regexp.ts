@@ -1,0 +1,128 @@
+/*
+ * A schema's pattern, run and read safely. Patterns come from the server: an ordinary
+ * email one (`^([a-z.-]+)+@…`) backtracks for hours on the wrong 36 characters, and a
+ * match can't be interrupted from outside.
+ */
+import { createContext, Script } from 'node:vm';
+
+/** Far past any pattern that isn't running away, so the answer doesn't depend on the machine. */
+const MATCH_MS = 250;
+
+const context = createContext(Object.assign(Object.create(null) as object, { pattern: '', text: '' }));
+const script = new Script('new RegExp(pattern, "u").test(text)');
+
+/** Does the text match? Undefined when the pattern isn't a regular expression here, or takes too long to say. */
+export function matches(pattern: string, text: string): boolean | undefined {
+  try {
+    Object.assign(context, { pattern, text });
+    return script.runInContext(context, { timeout: MATCH_MS }) as boolean;
+  } catch {
+    return undefined;
+  }
+}
+
+export interface Lengths {
+  min: number;
+  max: number;
+}
+
+/**
+ * The fewest and the most characters a pattern lets through (`^[0-9a-f]{24}$`: 24 and 24).
+ * Undefined when it can't be read off: a lookaround, a backreference, syntax this doesn't know.
+ */
+export function patternLengths(pattern: string): Lengths | undefined {
+  const p = [...pattern];
+  let i = 0;
+  const stop = new Error('unreadable');
+  const alternatives = (depth: number): Lengths => {
+    if (depth > 30) throw stop;
+    let out: Lengths | undefined;
+    let here: Lengths = { min: 0, max: 0 };
+    let [starts, ends] = [false, false];
+    const close = () => {
+      // Without both anchors, anything may stand around the match.
+      const whole = depth > 0 || (starts && ends) ? here : { min: here.min, max: Infinity };
+      out = out ? { min: Math.min(out.min, whole.min), max: Math.max(out.max, whole.max) } : whole;
+    };
+    for (let first = true; i < p.length && p[i] !== ')'; first = false) {
+      if (p[i] === '|') {
+        i++;
+        close();
+        here = { min: 0, max: 0 };
+        [starts, ends] = [false, false];
+        first = true;
+        // The loop's own step would clear it before the next atom is read.
+        if (p[i] === '^') {
+          i++;
+          starts = true;
+        }
+        continue;
+      }
+      if (p[i] === '^') {
+        i++;
+        if (first) starts = true;
+        else throw stop;
+        continue;
+      }
+      if (p[i] === '$') {
+        i++;
+        if (i < p.length && p[i] !== '|' && p[i] !== ')') throw stop;
+        ends = true;
+        continue;
+      }
+      const atom = one(depth);
+      const [lo, hi] = times();
+      here = { min: here.min + atom.min * lo, max: here.max + (atom.max === 0 || hi === 0 ? 0 : atom.max * hi) };
+    }
+    // Anchors inside a group say nothing about the whole.
+    if (depth > 0 && (starts || ends)) throw stop;
+    close();
+    return out!;
+  };
+  const times = (): [number, number] => {
+    const m = /^(?:([*+?])|\{(\d+)(,?)(\d*)\})\??/.exec(p.slice(i, i + 24).join(''));
+    if (!m) return [1, 1];
+    i += m[0].length;
+    if (m[1]) return m[1] === '*' ? [0, Infinity] : m[1] === '+' ? [1, Infinity] : [0, 1];
+    return [Number(m[2]), m[3] ? (m[4] ? Number(m[4]) : Infinity) : Number(m[2])];
+  };
+  const one = (depth: number): Lengths => {
+    const c = p[i++];
+    if (c === '(') {
+      if (p[i] === '?') {
+        const head = /^\?(?::|<[A-Za-z_]\w*>)/.exec(p.slice(i, i + 80).join(''));
+        if (!head) throw stop;
+        i += head[0].length;
+      }
+      const inside = alternatives(depth + 1);
+      if (p[i++] !== ')') throw stop;
+      return inside;
+    }
+    if (c === '[') {
+      while (i < p.length && p[i] !== ']') i += p[i] === '\\' ? 2 : 1;
+      if (p[i++] !== ']') throw stop;
+      return { min: 1, max: 1 };
+    }
+    if (c === '\\') return escaped();
+    if (/[*+?{}\]]/.test(c)) throw stop;
+    return { min: 1, max: 1 };
+  };
+  const escaped = (): Lengths => {
+    const c = p[i++];
+    if (c === 'b' || c === 'B') return { min: 0, max: 0 };
+    if (c === 'x') i += 2;
+    // Half of a surrogate pair is half a character.
+    else if (c === 'u') {
+      if (!/^(?!d[89a-f])[0-9a-f]{4}$/i.test(p.slice(i, i + 4).join(''))) throw stop;
+      i += 4;
+    } else if (c === undefined || (/[a-zA-Z0-9]/.test(c) && !/[dDwWsSnrtfv0]/.test(c))) throw stop;
+    return { min: 1, max: 1 };
+  };
+  try {
+    if (matches(pattern, '') === undefined) return undefined;
+    const out = alternatives(0);
+    return i === p.length ? out : undefined;
+  } catch {
+    return undefined;
+  }
+}

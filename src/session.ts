@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import { cacheBreak, canonical, compareMenus, type ToolChange } from './compare.js';
 import { listTools, type Connection, type Elicitation, type Target } from './connect.js';
 import { AfterInputError, callWithInput, MAX_CONTINUATIONS, MAX_ROUNDS, type InputKind, type InputTrace } from './mrtr.js';
+import { resolveRefs } from './diff.js';
 import { buildMenu, toolDefinition } from './menu.js';
 import { connectPatiently, isContainerWrapper, MAIN_SEED, probeMenu, probeSameEra, probeVariance, seeded } from './probe.js';
 import { outsideModel, varianceFinding } from './rules/determinism.js';
@@ -1571,6 +1572,11 @@ function isWriteLike(t: MenuTool): boolean {
   return verb !== undefined && WRITE_VERBS.has(verb);
 }
 
+/** A parameter's schema with its $refs followed: pydantic writes an enum as one. */
+function paramSchema(tool: MenuTool, param: string): MenuTool['inputSchema'] {
+  return resolveRefs(tool.inputSchema)?.properties?.[param];
+}
+
 function enumOf(schema: MenuTool['inputSchema']): unknown[] {
   if (!schema) return [];
   if (schema.enum?.length) return schema.enum;
@@ -1600,10 +1606,11 @@ export function unlockers(tools: MenuTool[]): Unlocker[] {
     // A lookup that says a *different* parameter unlocks: its enum is a filter.
     if (lookup && !claims) continue;
     let score = 0;
-    if (param) score += enumOf(props[param]).length ? 3 : 2;
+    const values = param ? enumOf(paramSchema(tool, param)) : [];
+    if (param) score += values.length ? 3 : 2;
     if (UNLOCK_NAME.test(tool.name)) score += 2;
     if (UNLOCK_DESC.test(tool.description ?? '')) score += 1;
-    if (score >= 2) found.push({ tool, score, param, values: param ? enumOf(props[param]) : [], claims });
+    if (score >= 2) found.push({ tool, score, param, values, claims });
   }
   return found.sort((a, b) => b.score - a.score);
 }
@@ -1677,9 +1684,14 @@ export function valuesFromListing(result: { structuredContent?: unknown; content
 }
 
 /** A YAML value for an unlock parameter: an array if the schema takes one. */
+/** Does the unlock take a list of values, not one? */
+export function takesList(u: Unlocker): boolean {
+  const schema = u.param ? paramSchema(u.tool, u.param) : undefined;
+  return schema?.type === 'array' || schema?.items !== undefined;
+}
+
 function unlockValue(u: Unlocker, value: unknown): string {
-  const schema = u.tool.inputSchema?.properties?.[u.param!];
-  return schema?.type === 'array' || schema?.items ? `[${JSON.stringify(value)}]` : JSON.stringify(value);
+  return takesList(u) ? `[${JSON.stringify(value)}]` : JSON.stringify(value);
 }
 
 /** At most this many values of one unlock in a scenario; the rest are named in a comment. */

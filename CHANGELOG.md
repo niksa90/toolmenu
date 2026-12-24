@@ -25,7 +25,12 @@
   (`additionalProperties: { … }`), schemas that are just `true` or `false`, and a parameter
   named like something every JavaScript object has (`constructor`). A changed `title`,
   `examples` or `x-google-enum-descriptions` inside a schema is `diff/description`, not an
-  unclassified keyword.
+  unclassified keyword; so is text inside an `allOf` part, a `$ref`'s target or a tuple's place.
+- `diff` follows a recursive `$ref` to compare it with what replaced it, and checks an enum's
+  values one by one against the new schema: an enum loosened to a type that takes them all is
+  safe, a type that doesn't is breaking.
+- A `format` dropped is `diff/constraint-relaxed`. A length that only repeats what the `pattern`
+  beside it says (24 characters, on a 24-character pattern) is no change.
 - **`session --call-everything` makes up values the schema accepts**: strings that match the
   `pattern`, `format` and lengths, numbers within bounds, arrays as long as `minItems`, and
   parameters behind a `$ref` or `allOf`. On the 308 menus the bench keeps, 325 of 7,206

@@ -35,12 +35,12 @@ export function stringFor(schema: JsonSchema, base: string): string | undefined 
   };
   const candidates = format ? [format] : [base, sized(base)];
   if (typeof schema.pattern === 'string') {
-    // Values people have patterns for, before one built from the pattern: they mean something to the tool.
-    candidates.push(FORMATS.uuid, FORMATS.date, FORMATS['date-time'], FORMATS.uri);
     for (const more of [0, 1, min, 8]) {
       const built = fromPattern(schema.pattern, more);
       if (built !== undefined) candidates.push(built);
     }
+    // A pattern the builder can't read (a lookahead) may still be one people have values for.
+    candidates.push(FORMATS.uuid, FORMATS.date, FORMATS['date-time'], FORMATS.uri);
   }
   return candidates.find((c) => valueBounds(c, schema) && c.length <= MAX_LENGTH);
 }

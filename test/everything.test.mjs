@@ -171,3 +171,23 @@ test('--call-everything --save-scenario: the file allows the writes it lists', (
   assert.match(yaml, /--call-everything.*writes included/);
   assert.equal(parseScenario(parseYaml(yaml)).allowWrites, true);
 });
+
+test('made-up arguments stay cheap: a pattern that backtracks without end, and lists in lists', () => {
+  const one = (p) => ({ type: 'object', properties: { p }, required: ['p'] });
+  const email = { type: 'string', pattern: '^([a-zA-Z0-9_.-]+)+@([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}$' };
+  assert.equal(synthesizeArgs(one(email), {}, { invent: true }).args.p, 'a@a.aa');
+  // No value found in time: the made-up string, and the run goes on.
+  assert.match(synthesizeArgs(one({ ...email, minLength: 40 }), {}, { invent: true }).args.p, /^toolmenu-test/);
+  let nested = { type: 'integer' };
+  for (let i = 0; i < 6; i++) nested = { type: 'array', minItems: 50, items: nested };
+  assert.deepEqual(synthesizeArgs(one(nested)), { ok: false, missing: ['p'] });
+  assert.ok(JSON.stringify(synthesizeArgs(one(nested), {}, { invent: true })).length < 10_000);
+});
+
+test('an unlock whose values stand behind a $ref (pydantic) is called with every one of them', () => {
+  for (const [toolset, wrap] of [[{ $ref: '#/$defs/Toolset' }, (v) => v], [{ type: 'array', items: { $ref: '#/$defs/Toolset' } }, (v) => [v]]]) {
+    const tool = { name: 'enable_toolset', description: 'Enable a toolset.', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', $defs: { Toolset: { type: 'string', enum: ['issues', 'repos', 'actions'] } }, properties: { toolset }, required: ['toolset'] } };
+    const { scenario } = autoScenario(menuOf([tool]));
+    assert.deepEqual(scenario.steps.filter((s) => s.kind === 'call').map((s) => s.args.toolset), ['issues', 'repos', 'actions', 'issues'].map(wrap));
+  }
+});
