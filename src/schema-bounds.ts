@@ -61,6 +61,8 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
     }
     out.add(key);
   }
+  // Dropping a format only loosens. One added or swapped can't be judged: many validators don't check them.
+  if (typeof before.format === 'string' && after.format === undefined) out.add('format');
   return out;
 }
 
@@ -101,6 +103,12 @@ export function valueBounds(value: unknown, s: JsonSchema): boolean {
   return true;
 }
 
+/** The fewest characters that get through: at least one when the pattern refuses an empty string, whatever minLength says. */
+function leastLength(s: JsonSchema): number {
+  const min = num(s.minLength) ?? 0;
+  return min === 0 && typeof s.pattern === 'string' && !valueBounds('', { pattern: s.pattern }) ? 1 : min;
+}
+
 /** Every bound that changed what gets through, for values of these types. */
 export function boundsChange(before: JsonSchema, after: JsonSchema, types: string[]): BoundChange[] {
   const out: BoundChange[] = [];
@@ -108,8 +116,9 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
   for (const [lo, hi, count, type] of COUNTS) {
     if (!types.includes(type)) continue;
     if (can.has(lo)) {
-      const [a, b] = [num(before[lo]) ?? 0, num(after[lo]) ?? 0];
-      if (a !== b) out.push({ tighter: b > a, what: `${lo} ${show(before[lo])} → ${show(after[lo])}`, lost: `fewer than ${count(b)}` });
+      const least = (s: JsonSchema) => (lo === 'minLength' ? leastLength(s) : (num(s[lo]) ?? 0));
+      const [a, b] = [least(before), least(after)];
+      if (a !== b && (num(before[lo]) ?? 0) !== (num(after[lo]) ?? 0)) out.push({ tighter: b > a, what: `${lo} ${show(before[lo])} → ${show(after[lo])}`, lost: `fewer than ${count(b)}` });
     }
     if (can.has(hi)) {
       const [a, b] = [num(before[hi]) ?? Infinity, num(after[hi]) ?? Infinity];
@@ -125,7 +134,7 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
       const tighter = !a ? true : !b ? false : a.at === b.at ? b.open : (b.at - a.at) * sign > 0;
       const keys = sign === 1 ? ['minimum', 'exclusiveMinimum'] : ['maximum', 'exclusiveMaximum'];
       const what = keys.filter((k) => before[k] !== after[k]).map((k) => `${k} ${show(before[k])} → ${show(after[k])}`).join(', ');
-      out.push({ tighter, what, lost: b ? `a number ${sign === 1 ? 'under' : 'over'} ${b.at}${b.open ? `, or ${b.at} itself,` : ''}` : '' });
+      out.push({ tighter, what, lost: b ? b.open ? `a number of ${b.at} or ${sign === 1 ? 'less' : 'more'}` : `a number ${sign === 1 ? 'under' : 'over'} ${b.at}` : '' });
     }
     if (can.has('multipleOf')) {
       const [a, b] = [num(before.multipleOf), num(after.multipleOf)];
@@ -144,6 +153,7 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
     const short = p.length > 60 ? `${p.slice(0, 57)}…` : p;
     out.push({ tighter: after.pattern !== undefined, what: `${after.pattern === undefined ? 'no longer has' : 'now has'} to match the pattern ${short}`, lost: "a value that doesn't match it" });
   }
+  if (can.has('format') && before.format !== undefined) out.push({ tighter: false, what: `format ${show(before.format)} → (unset)`, lost: '' });
   return out;
 }
 
@@ -178,6 +188,7 @@ export function settledBounds(node: JsonSchema): JsonSchema {
     return out;
   }
   for (const [lo] of COUNTS) if (out[lo] === 0) delete out[lo];
+  if (out.minLength === 1 && leastLength({ pattern: out.pattern }) === 1) delete out.minLength;
   if (out.uniqueItems === false) delete out.uniqueItems;
   if (out.type === 'integer') {
     const [low, high] = [end(node, 1, true), end(node, -1, true)];

@@ -7,10 +7,16 @@
 type Node = Record<string, unknown>;
 
 /** Keywords whose value is data, not a schema: nothing inside is a keyword. */
-export const DATA_KEYWORDS = new Set(['default', 'enum', 'const', 'examples']);
+export const DATA_KEYWORDS = new Set(['default', 'enum', 'const', 'examples', 'x-google-enum-descriptions']);
 
-/** Keywords that describe a value and limit nothing: the outermost one wins in a merge. */
-const TEXT = new Set(['description', 'title', 'examples', '$comment', 'default']);
+/**
+ * Keywords that are text about a value and limit nothing. x-google-enum-descriptions is
+ * how Google's hosted servers say what each enum value means.
+ */
+export const DESCRIPTIVE = new Set(['description', 'title', 'examples', '$comment', 'x-google-enum-descriptions']);
+
+/** The outermost of these wins in a merge. */
+const TEXT = new Set([...DESCRIPTIVE, 'default']);
 
 /** Keywords that read their neighbours (additionalProperties sees only the properties next to it), with what they read. */
 const NEIGHBOURS: [string, string[]][] = [
@@ -103,4 +109,50 @@ export function literalUnion(node: Node): Node {
   const unique = [...distinct].map((v) => JSON.parse(v) as unknown);
   const description = [...(typeof node.description === 'string' ? [node.description] : []), ...texts].join(' ');
   return { ...rest, ...(node.type === undefined ? { type: typesOfValues(unique) } : {}), enum: unique, ...(description ? { description } : {}) };
+}
+
+/**
+ * A tuple whose places all take the same and that takes nothing past them, as a list of
+ * that many at most: [name, value] written as two string prefixItems and `items: false`
+ * (draft-07: two items and `additionalItems: false`) is a list of strings, maxItems 2.
+ */
+export function uniformTuple(node: Node): Node {
+  const old = Array.isArray(node.items);
+  const places = (old ? node.items : node.prefixItems) as unknown;
+  if (!Array.isArray(places) || places.length === 0 || (old && 'prefixItems' in node)) return node;
+  const bare = (p: unknown) => (isObject(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => !TEXT.has(k))) : p);
+  if (!isObject(places[0]) || !places.every((p) => same(bare(p), bare(places[0])))) return node;
+  const most = typeof node.maxItems === 'number' ? node.maxItems : Infinity;
+  const closed = takesNone(old ? node.additionalItems : node.items);
+  if (!closed && most > places.length) return node;
+  const { prefixItems: _p, items: _i, additionalItems: _a, ...rest } = node;
+  return { ...rest, items: places.every((p) => same(p, places[0])) ? places[0] : bare(places[0]), maxItems: Math.min(most, places.length) };
+}
+
+/** `false`, as a boolean or written as a schema. */
+const takesNone = (v: unknown) => v === false || (isObject(v) && same(v, { not: {} }));
+
+const TYPES = ['array', 'boolean', 'null', 'number', 'object', 'string'];
+
+/**
+ * All six types, as a list or as an anyOf/oneOf of plain ones, is no limit at all
+ * (Apify's request body): written with no type.
+ */
+export function everyType(node: Node): Node {
+  if (Array.isArray(node.type)) {
+    if (!TYPES.every((t) => (node.type as unknown[]).includes(t))) return node;
+    const { type: _t, ...rest } = node;
+    return rest;
+  }
+  const key = Array.isArray(node.anyOf) ? 'anyOf' : 'oneOf';
+  const options = node[key];
+  if (!Array.isArray(options) || node.type !== undefined || ('anyOf' in node && 'oneOf' in node)) return node;
+  const empty = (v: unknown) => isObject(v) && Object.keys(v).length === 0;
+  // An option with text of its own, or anything besides a type, stays as it is.
+  const types = options.map((o) => (isObject(o) && Object.entries(o).every(([k, v]) => k === 'type' || ((k === 'items' || k === 'properties') && empty(v))) ? o.type : undefined));
+  if (!TYPES.every((t) => types.includes(t))) return node;
+  // A oneOf refuses what two options take: exactly the six, and no integer beside number.
+  if (key === 'oneOf' && options.length !== TYPES.length) return node;
+  const { [key]: _o, ...rest } = node;
+  return rest;
 }

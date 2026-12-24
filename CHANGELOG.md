@@ -15,13 +15,17 @@
 
 - **`diff` reads more spellings as the same schema**: `allOf` around one schema (pydantic),
   an enum written as a `oneOf` of titled `const`s, `const` and a one-value `enum`, a type
-  list and the `anyOf` that says the same. Each could read as a breaking change.
+  list and the `anyOf` that says the same, a pair of strings as a tuple or as a list of two,
+  all six types and no type at all. Each could read as a breaking change.
 - A union that opens to any value is one `diff/type-widened`. `diff` said its options were no
   longer accepted, a false breaking change between two mongodb-mcp-server releases.
+- A union option split in two, its listed values shared between them, is no longer a narrowed
+  enum (`@sentry/mcp-server` 4.9.0).
 - `diff` compares an object that gains its first `properties` or `required`, a map's values
   (`additionalProperties: { … }`), schemas that are just `true` or `false`, and a parameter
-  named like something every JavaScript object has (`constructor`). A changed `title` or
-  `examples` inside a schema is `diff/description`, not an unclassified keyword.
+  named like something every JavaScript object has (`constructor`). A changed `title`,
+  `examples` or `x-google-enum-descriptions` inside a schema is `diff/description`, not an
+  unclassified keyword.
 - **`session --call-everything` makes up values the schema accepts**: strings that match the
   `pattern`, `format` and lengths, numbers within bounds, arrays as long as `minItems`, and
   parameters behind a `$ref` or `allOf`. On the 308 menus the bench keeps, 325 of 7,206
@@ -31,7 +35,6 @@
   One named `null` or `a: b` gave a file that didn't replay, and one with a newline could add
   steps of its own. A file saved from `--call-everything` now says `allow_writes: true`: its
   own steps were refused without it.
-
 - **The SDK client's rejection of a 2026-07-28 result says which clients it reaches.**
   `spec/schema`, `lists/resource-read-schema`, `session/result-type` and
   `session/header-mismatch` said clients built on the official SDK list no tools, can't

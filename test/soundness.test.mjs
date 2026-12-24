@@ -38,7 +38,7 @@ test('diff/constraint-tightened: a limit that turns away values the old one took
   for (const [a, b, message] of [
     [int({ maximum: 100 }), int({ maximum: 50 }), 'maximum 100 → 50. Calls that send a number over 50 fail validation.'],
     [int(), int({ minimum: 1 }), 'minimum (unset) → 1. Calls that send a number under 1 fail validation.'],
-    [{ type: 'number', minimum: 0 }, { type: 'number', exclusiveMinimum: 0 }, 'minimum 0 → (unset), exclusiveMinimum (unset) → 0. Calls that send a number under 0, or 0 itself, fail validation.'],
+    [{ type: 'number', minimum: 0 }, { type: 'number', exclusiveMinimum: 0 }, 'minimum 0 → (unset), exclusiveMinimum (unset) → 0. Calls that send a number of 0 or less fail validation.'],
     [int(), int({ multipleOf: 5 }), "multipleOf (unset) → 5. Calls that send a number that isn't a multiple of 5 fail validation."],
     [str(), str({ minLength: 1 }), 'minLength (unset) → 1. Calls that send fewer than 1 character fail validation.'],
     [str({ maxLength: 200 }), str({ maxLength: 80 }), 'maxLength 200 → 80. Calls that send more than 80 characters fail validation.'],
@@ -175,4 +175,67 @@ test('a union that opens to any value is wider, and the other way round breaks (
   const narrower = diff({}, union);
   assert.deepEqual(said(narrower), ['error t.p accepted any value and now only object{}, array. Calls that send anything else fail validation.']);
   assert.equal(narrower.suggestedBump, 'major');
+});
+
+test('x-google-enum-descriptions is text about the values, not a constraint (mapstools.googleapis.com)', () => {
+  const mode = (texts, values = ['CAR', 'WALK']) => str({ enum: values, 'x-google-enum-descriptions': texts });
+  assert.deepEqual(diff(mode(['By car.', 'On foot.']), mode(['By car.', 'Walking.'])).findings.map((f) => f.rule), ['diff/description']);
+  // A value added brings its text along: wider, and nothing to review by hand.
+  assert.deepEqual(diff(mode(['By car.', 'On foot.']), mode(['By car.', 'On foot.', 'By bike.'], ['CAR', 'WALK', 'BIKE'])).findings.map((f) => f.rule).sort(), ['diff/description', 'diff/enum-widened']);
+});
+
+test('a fixed pair of strings is one schema as a tuple and as a list of two (@sentry/mcp-server headers)', () => {
+  const two = { type: 'array', minItems: 2, maxItems: 2 };
+  const pair = { ...two, items: str() };
+  for (const tuple of [
+    { ...two, prefixItems: [str(), str()], items: false },
+    { type: 'array', minItems: 2, prefixItems: [str(), str()], items: false },
+    { ...two, items: [str(), str()], additionalItems: false },
+    { ...two, prefixItems: [str(), str()] },
+  ]) for (const [x, y] of [[tuple, pair], [pair, tuple]]) assert.deepEqual(diff(x, y).findings.map((f) => f.rule), ['diff/schema-equivalent'], JSON.stringify([x, y]));
+  // Different places, or places past the tuple that take anything: not a plain list.
+  for (const tuple of [{ ...two, prefixItems: [str(), int()], items: false }, { type: 'array', minItems: 2, prefixItems: [str(), str()] }]) {
+    assert.ok(diff(tuple, pair).findings.some((f) => f.rule !== 'diff/schema-equivalent'), JSON.stringify(tuple));
+  }
+});
+
+test('an option split in two loses nothing: its listed values are looked up one by one (@sentry/mcp-server onboarding)', () => {
+  const at = (...stage) => ({ type: 'object', properties: { stage: str({ enum: stage }), note: str() }, required: ['stage'], additionalProperties: false });
+  const one = { type: 'object', properties: { id: str() }, required: ['id'], additionalProperties: false };
+  const whole = { oneOf: [at('connect', 'plan', 'ship'), one] };
+  const split = diff(whole, { oneOf: [at('connect', 'agent'), one, at('plan', 'ship')] });
+  assert.deepEqual(split.findings.map((f) => f.rule), ['diff/type-widened'], said(split).join());
+  // A value neither part takes is still lost.
+  const lost = diff(whole, { oneOf: [at('connect'), one, at('plan')] });
+  assert.ok(lost.findings.some((f) => f.class === 'breaking'), said(lost).join());
+  // Taken by another option, but not with the same fields.
+  const narrower = diff(whole, { oneOf: [at('connect'), one, { ...at('plan', 'ship'), properties: { stage: str({ enum: ['plan', 'ship'] }) } }] });
+  assert.ok(narrower.findings.some((f) => f.class === 'breaking'), said(narrower).join());
+});
+
+test('all six types are any value, listed or as a union (@apify/actors-mcp-server request body)', () => {
+  const six = ['object', 'array', 'string', 'number', 'boolean', 'null'];
+  const union = { anyOf: six.map((type) => ({ type })) };
+  for (const [a, b] of [[{ type: six }, union], [{}, union], [{ type: six }, { ...union, anyOf: [...union.anyOf, { type: 'integer' }] }], [{}, { oneOf: union.anyOf }]])
+    for (const [x, y] of [[a, b], [b, a]]) assert.deepEqual(diff(x, y).findings.filter((f) => f.rule !== 'diff/schema-equivalent'), [], JSON.stringify([x, y]));
+  // One type short, or an integer a oneOf refuses twice over: not any value.
+  assert.ok(diff({}, { anyOf: union.anyOf.slice(1) }).findings.some((f) => f.class === 'breaking'));
+  assert.ok(diff({}, { oneOf: [...union.anyOf, { type: 'integer' }] }).findings.some((f) => f.class !== 'notice' || f.rule === 'diff/schema-other'));
+  // An array of the same again: can't be followed to the end, so a person looks.
+  const self = { description: 'The JSON body.', anyOf: six.map((type) => (type === 'array' ? { type, items: { $ref: '#/properties/p' } } : { type })) };
+  const d = diff({ type: six, description: 'The JSON body.' }, self);
+  assert.deepEqual(d.findings.filter((f) => f.class === 'breaking'), [], said(d).join());
+  assert.ok(d.findings.some((f) => f.rule === 'diff/schema-other'), said(d).join());
+});
+
+test('a pattern that refuses an empty string is a minLength of 1, and a format dropped only loosens (resend-mcp)', () => {
+  const email = str({ format: 'email', pattern: '^[^@]+@[^@]+$' });
+  const d = diff(email, str({ minLength: 1 }));
+  assert.deepEqual(said(d), ['info t.p: no longer has to match the pattern ^[^@]+@[^@]+$, format "email" → (unset).']);
+  assert.equal(d.suggestedBump, 'minor');
+  assert.deepEqual(diff(email, { ...email, minLength: 1 }).findings.map((f) => f.rule), ['diff/schema-equivalent']);
+  // Two characters is more than the pattern asks for.
+  assert.deepEqual(diff(str({ pattern: '^a' }), str({ pattern: '^a', minLength: 2 })).findings.map((f) => f.rule), ['diff/constraint-tightened']);
+  // Added, or swapped for another: a validator may or may not check it.
+  for (const from of [str(), str({ format: 'uri' })]) assert.deepEqual(diff(from, str({ format: 'email' })).findings.map((f) => f.rule), ['diff/schema-other']);
 });

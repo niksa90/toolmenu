@@ -6,7 +6,7 @@ import { headerFaults } from './rules/headers.js';
 import { indexSchema } from './schema-ref.js';
 import { isCalendar, parseSemver } from './semver.js';
 import { bounds, boundsChange, settledBounds, valueBounds } from './schema-bounds.js';
-import { DATA_KEYWORDS, literalUnion, mergeAllOf, typedLiteral } from './schema-spelling.js';
+import { DATA_KEYWORDS, DESCRIPTIVE, everyType, literalUnion, mergeAllOf, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { editDistance } from './words.js';
@@ -832,8 +832,6 @@ interface Walk {
   trial?: number;
 }
 
-const DESCRIPTIVE = new Set(['description', 'title', 'examples', '$comment']);
-
 /** A schema without the keywords that describe it but don't change what it accepts. */
 function shape(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(shape);
@@ -1058,6 +1056,18 @@ function takesAnything(s: JsonSchema): boolean {
   return Object.keys(rest).length === 0 && (anyOf === undefined || (Array.isArray(anyOf) && anyOf.some((o) => takesAnything(asSchema(o)))));
 }
 
+/** A schema with every $ref left in it (a recursive one) taking anything, and without its text. */
+function refsOpened(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(refsOpened);
+  if (!node || typeof node !== 'object') return node;
+  if ('$ref' in node) return {};
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([k]) => !DESCRIPTIVE.has(k))
+      .map(([k, v]) => [k, DATA_KEYWORDS.has(k) ? v : SCHEMA_MAPS.has(k) && v && typeof v === 'object' && !Array.isArray(v) ? mapValues(v as Record<string, unknown>, refsOpened) : refsOpened(v)]),
+  );
+}
+
 /** Bounds, pattern, multipleOf and uniqueness, for the value types both sides take (`types`: only these). */
 function compareBounds(w: Walk, at: string, before: JsonSchema, after: JsonSchema, types: string[]): void {
   const changes = boundsChange(before, after, types);
@@ -1114,6 +1124,10 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
       return labels.slice(0, 8).map(code).join(', ') + (labels.length > 8 ? `, and ${labels.length - 8} more` : '');
     };
     if (takesAnything(after)) say(w, 'diff/type-widened', at, ` now accepts any value, not only ${options(before)}`, '', [before, after]);
+    else if (takesAnything(unspelled(refsOpened(after)) as JsonSchema)) {
+      // A JSON value spelled out: an array of itself, an object of itself.
+      say(w, 'diff/schema-other', at, ' accepted any value and now a union that refers back to itself, further than toolmenu follows', '', [before, after], { fix: 'Review it by hand: if every type is in the union, it still accepts any value.' });
+    }
     else {
       say(w, 'diff/param-type', at, ` accepted any value and now only ${options(after)}`, 'Calls that send anything else fail validation.', [before, after], {
         fix: `Keep accepting other values for one release, or ${BREAKING_RELEASE}.`,
@@ -1330,13 +1344,12 @@ function unspelled(node: unknown): unknown {
   if (integer && out.minimum === Number.MIN_SAFE_INTEGER) delete out.minimum;
   // allOf: [X] is X (pydantic wrapped every $ref with a description that way until 2.9),
   // and a union of literals is an enum (z.union([z.literal("a"), z.literal("b")])).
-  return typedLiteral(literalUnion(mergeAllOf(out)));
+  return everyType(uniformTuple(typedLiteral(literalUnion(mergeAllOf(out)))));
 }
 
 /** A schema without what belongs to the node (its text, default and header), for comparing it as one option among others. */
 function undescribed(s: JsonSchema): JsonSchema {
-  const { description: _d, title: _t, examples: _e, $comment: _c, default: _df, 'x-mcp-header': _h, ...rest } = s as Record<string, unknown>;
-  return rest as JsonSchema;
+  return Object.fromEntries(Object.entries(s).filter(([k]) => !DESCRIPTIVE.has(k) && k !== 'default' && k !== 'x-mcp-header')) as JsonSchema;
 }
 
 /**
@@ -1366,8 +1379,10 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
     const from = w.out.length;
     compareSchema(w, `${at}(${k})`, prev, next, depth + 1);
     const breaks = (r: Raw) => DIFF_RULES[r.rule].class === 'breaking';
-    if (w.out.slice(from).some(breaks) && covered(prev, newOptions.filter((o) => o !== next))) {
+    if (w.out.slice(from).some(breaks) && covered(prev, newOptions)) {
       w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => !breaks(r)));
+      // What it took is still taken; what it takes now may be new, and only the dropped finding said it changed.
+      if (!covered(next, oldOptions)) say(w, 'diff/type-widened', at, ` now also accepts ${article(k)} ${code(k)} option`, '', next);
     }
   }
 }
@@ -1378,7 +1393,8 @@ const MAX_COVER = 40;
 /**
  * Is every value `option` takes taken by one of `by`? Answered by comparing the two as if
  * one became the other: nothing breaking, and nothing to review by hand. Listed values
- * are looked up one at a time, since different options may take them.
+ * are looked up one at a time, since different options may take them; so are the values of
+ * an object's required field (@sentry/mcp-server split one option's `stage` list over two).
  */
 function coveredBy(w: Walk, option: JsonSchema, by: JsonSchema[], depth: number): boolean {
   const fits = (o: JsonSchema) =>
@@ -1389,12 +1405,24 @@ function coveredBy(w: Walk, option: JsonSchema, by: JsonSchema[], depth: number)
       return !trial.out.some((r) => DIFF_RULES[r.rule].class === 'breaking' || NOT_COVER.has(r.rule));
     });
   const listed = allowedValues(option);
-  if (!listed || listed.length > MAX_COVER) return fits(option);
+  if (!listed || listed.length > MAX_COVER) return fits(option) || splits(option).some((parts) => parts.every(fits));
   return listed.every((v) => fits(oneValue(option, v)));
 }
 
 /** Not breaking, but not covering either: unknown, or an open object that takes a field without knowing it. */
 const NOT_COVER = new Set(['diff/schema-other', 'diff/param-dropped']);
+
+/** An object schema as one per value of a required field that lists its values: each way to split it. */
+function splits(option: JsonSchema): JsonSchema[][] {
+  const properties = option.properties;
+  if (!properties || !Array.isArray(option.required)) return [];
+  return option.required.flatMap((name) => {
+    const field = Object.hasOwn(properties, name) ? asSchema(properties[name]) : undefined;
+    const listed = field && allowedValues(field);
+    if (!listed || listed.length < 2 || listed.length > MAX_COVER) return [];
+    return [listed.map((v) => ({ ...option, properties: { ...properties, [name]: oneValue(field, v) } }))];
+  });
+}
 
 function oneValue(option: JsonSchema, v: unknown): JsonSchema {
   const { const: _const, ...rest } = option as Record<string, unknown>;
