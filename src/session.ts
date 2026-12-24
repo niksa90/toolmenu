@@ -1,3 +1,4 @@
+import { commentText, yamlText } from './yaml-text.js';
 import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
 import { cacheBreak, canonical, compareMenus, type ToolChange } from './compare.js';
@@ -1719,9 +1720,9 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     const u = found.find((x) => x.tool === t);
     return u?.param && !required(t).includes(u.param) ? [...required(t), u.param] : required(t);
   };
-  const placeholder = (t: MenuTool) => `{ ${argNames(t).map((p) => `${p}: ${example(t, p)}`).join(', ')} }`;
+  const placeholder = (t: MenuTool) => `{ ${argNames(t).map((p) => `${yamlText(p)}: ${example(t, p)}`).join(', ')} }`;
   const lines = [
-    `# toolmenu session scenario for ${menu.server.name ?? 'the server'} ${menu.server.version ?? ''}`.trimEnd(),
+    `# toolmenu session scenario for ${commentText(`${menu.server.name ?? 'the server'} ${menu.server.version ?? ''}`.trimEnd())}`,
     `# Written by \`toolmenu session --init\`. Every step lists the menu afterwards; toolmenu`,
     `# reports any change, where in the list it happened, and what it may cost the cache.`,
     '#',
@@ -1731,15 +1732,15 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     'steps:',
     '  - list',
   ];
-  for (const t of ready) lines.push(`  - call: ${t.name}`);
+  for (const t of ready) lines.push(`  - call: ${yamlText(t.name)}`);
   if (live) {
     const shown = live.values.slice(0, MAX_UNLOCKS);
-    lines.push('', `  # ${live.tool.name} looks like it unlocks tools. Unlock every ${live.param} (${live.values.length}), listing after each, then the first again:`);
-    for (const v of shown) lines.push(`  - call: ${live.tool.name}`, `    args: { ${live.param}: ${unlockValue(live, v)} }`, '  - list');
+    lines.push('', `  # ${commentText(live.tool.name)} looks like it unlocks tools. Unlock every ${commentText(live.param!)} (${live.values.length}), listing after each, then the first again:`);
+    for (const v of shown) lines.push(`  - call: ${yamlText(live.tool.name)}`, `    args: { ${yamlText(live.param!)}: ${unlockValue(live, v)} }`, '  - list');
     if (live.values.length > shown.length) {
       lines.push(`  # …and ${live.values.length - shown.length} more: ${live.values.slice(shown.length).map((v) => JSON.stringify(v)).join(', ')}`);
     }
-    lines.push('  # The same unlock twice should change nothing.', `  - call: ${live.tool.name}`, `    args: { ${live.param}: ${unlockValue(live, shown[0])} }`, '  - list');
+    lines.push('  # The same unlock twice should change nothing.', `  - call: ${yamlText(live.tool.name)}`, `    args: { ${yamlText(live.param!)}: ${unlockValue(live, shown[0])} }`, '  - list');
   }
   if (changers.length) {
     lines.push('', `  # ${live ? 'These also' : 'These'} look like they could change the menu. Try them:`);
@@ -1749,10 +1750,10 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
       // Every known value, as with a live unlock: each may bring different tools.
       const values = u.param && required(t).every((p) => p === u.param) ? u.values.slice(0, MAX_UNLOCKS) : [];
       if (values.length) {
-        for (const v of values) lines.push(`  # - call: ${t.name}`, `  #   args: { ${u.param}: ${unlockValue(u, v)} }`, '  # - list');
+        for (const v of values) lines.push(`  # - call: ${yamlText(t.name)}`, `  #   args: { ${yamlText(u.param!)}: ${unlockValue(u, v)} }`, '  # - list');
         continue;
       }
-      lines.push(`  # - call: ${t.name}`);
+      lines.push(`  # - call: ${yamlText(t.name)}`);
       if (argNames(t).length) lines.push(`  #   args: ${placeholder(t)}`);
       lines.push('  # - list');
     }
@@ -1760,11 +1761,11 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
   const rest = needsArgs.filter((t) => !changers.includes(t) && t !== live?.tool).slice(0, 10);
   if (rest.length) {
     lines.push('', '  # Read-only tools that need arguments:');
-    for (const t of rest) lines.push(`  # - call: ${t.name}`, `  #   args: ${placeholder(t)}`);
+    for (const t of rest) lines.push(`  # - call: ${yamlText(t.name)}`, `  #   args: ${placeholder(t)}`);
   }
   // The unlock block already ends with a list.
   if (!live) lines.push('', '  - list');
-  if (ready[0]) lines.push(`  # Repeat a call: the menu shouldn't change the second time either.`, `  - call: ${ready[0].name}`, '  - list');
+  if (ready[0]) lines.push(`  # Repeat a call: the menu shouldn't change the second time either.`, `  - call: ${yamlText(ready[0].name)}`, '  - list');
   if (readOnly.length === 0) {
     lines.push('', '# No tool is marked readOnlyHint, so nothing can be called without allow_writes: true.');
   }

@@ -81,7 +81,7 @@ serves, and 23 issue and pull-request tools that only the dynamic mode has.
 
 **No scenario? `session --auto`** builds the steps from the menu: every read-only tool
 whose required arguments the schema itself gives (a `default`, `examples`, an `enum`,
-a type or format), cheapest first, then every value of each read-only unlock (outside
+a type or format, behind a `$ref` too), cheapest first, then every value of each read-only unlock (outside
 `--max-calls`, and the first value twice: a second identical unlock should change
 nothing), then the first call again. It never guesses an ID: a tool that needs
 `owner`, `repo` or an issue key is skipped, and the report names the flag that fills
@@ -110,7 +110,11 @@ not marked `readOnlyHint: true`. `--plan` prints the steps without connecting.
 
 **`--call-everything`** (with `--auto`, stdio only) calls **every** tool once, writes and
 open-world ones included, with a made-up value (`toolmenu-test`, `1`, a one-item list)
-where the schema gives none. It's for a server in a sandbox with nothing to lose: a
+where the schema gives none. A made-up value keeps to the schema's `pattern`, `format`,
+lengths, bounds and item counts, so the call gets past validation to the tool; a pattern
+toolmenu can't write a string for (a lookahead, a backreference) gets `toolmenu-test`
+anyway. `--save-scenario` then writes `allow_writes: true`, since the file lists writes.
+It's for a server in a sandbox with nothing to lose: a
 container with no credentials and no network, as `bench/scripts/batch-full.sh` runs
 them with `SEALED=1`. Every tool's answer is then checked: results against their own
 `outputSchema`, errors flagged as errors, calls that hang. It's refused over HTTP,

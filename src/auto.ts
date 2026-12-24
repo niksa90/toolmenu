@@ -4,6 +4,7 @@ import { synthesizeArgs } from './args.js';
 import { CREATABLE_KINDS, createdKinds, creatorOf, handleParams, type HandleProbe } from './rules/handles.js';
 import { MAX_UNLOCKS, unlockers, type Scenario, type Step } from './session.js';
 import type { JsonSchema, Menu, MenuTool } from './types.js';
+import { commentText, yamlText } from './yaml-text.js';
 import { COLLECTION_VERBS, commonWords, prefixWords, leadingVerb, LOOKUP_VERBS, verbOf, WRITE_VERBS } from './words.js';
 
 /** A value the user gave: `raw` is the text as typed on the command line, when it was typed. */
@@ -490,11 +491,19 @@ export function autoSummary(auto: AutoSummary): string[] {
 
 /** The plan as a scenario file, to commit and run again with --scenario. */
 export function scenarioYaml(plan: AutoPlan, serverName?: string): string {
-  const lines = [
-    `# Written by \`toolmenu session --auto\`${serverName ? ` for ${serverName}` : ''}: every read-only tool whose`,
-    '# required arguments your values and the schema could fill. Edit freely.',
-    'allow_writes: false',
-  ];
+  const server = serverName ? ` for ${commentText(serverName)}` : '';
+  // --call-everything calls the writes too: under allow_writes: false its own steps would be refused.
+  const lines = plan.scenario.allowWrites
+    ? [
+        `# Written by \`toolmenu session --auto --call-everything\`${server}: every tool, writes included,`,
+        '# with made-up values where the schema gives none. Only for a sandbox with nothing to lose.',
+        'allow_writes: true',
+      ]
+    : [
+        `# Written by \`toolmenu session --auto\`${server}: every read-only tool whose`,
+        '# required arguments your values and the schema could fill. Edit freely.',
+        'allow_writes: false',
+      ];
   if (plan.assumed.length) {
     lines.push(
       '# Not marked readOnlyHint by the server; called because you said they only read:',
@@ -507,33 +516,33 @@ export function scenarioYaml(plan: AutoPlan, serverName?: string): string {
     else if (step.kind === 'call' && step.creates) {
       // A write, called only with --create-handles: as written it would be refused under allow_writes: false.
       lines.push(
-        `  # --create-handles called ${step.tool} to create a ${step.creates} (a write); to replay it, set allow_writes: true and uncomment:`,
-        `  # - call: ${step.tool}`,
+        `  # --create-handles called ${commentText(step.tool)} to create a ${step.creates} (a write); to replay it, set allow_writes: true and uncomment:`,
+        `  # - call: ${yamlText(step.tool)}`,
         ...(Object.keys(step.args).length ? [`  #   args: ${JSON.stringify(step.args)}`] : []),
       );
     } else if (step.kind === 'call' && step.probe?.fromCreated) {
       lines.push(
-        `  # --create-handles called ${step.tool} with the ${step.probe.kind} ${step.probe.fromCreated} returned (session/handle-roundtrip); to replay it, put one in:`,
-        `  # - call: ${step.tool}`,
+        `  # --create-handles called ${commentText(step.tool)} with the ${step.probe.kind} ${commentText(step.probe.fromCreated)} returned (session/handle-roundtrip); to replay it, put one in:`,
+        `  # - call: ${yamlText(step.tool)}`,
         `  #   args: ${JSON.stringify({ ...step.args, [step.probe.param]: 'TODO' })}`,
       );
     } else if (step.kind === 'call' && step.probe) {
       // A made-up handle is --auto's check, not a step to replay: as written it would fail as a step.
       lines.push(
-        `  # --auto called ${step.tool} with a made-up ${step.probe.kind} (session/handle-error); to replay it, put a real one in:`,
-        `  # - call: ${step.tool}`,
+        `  # --auto called ${commentText(step.tool)} with a made-up ${step.probe.kind} (session/handle-error); to replay it, put a real one in:`,
+        `  # - call: ${yamlText(step.tool)}`,
         `  #   args: ${JSON.stringify(step.args)}`,
       );
     } else if (step.kind === 'call') {
-      lines.push(`  - call: ${step.tool}`);
+      lines.push(`  - call: ${yamlText(step.tool)}`);
       if (Object.keys(step.args).length) lines.push(`    args: ${JSON.stringify(step.args)}`);
     }
   }
   const needs = plan.skipped.filter((s) => s.reason === 'needs values');
   if (needs.length) {
     lines.push('', '  # Read-only tools that need values the schema doesn\'t give. Fill in the TODOs and uncomment:');
-    for (const s of needs.slice(0, 15)) lines.push(`  # - call: ${s.tool}`, `  #   args: { ${s.missing!.map((m) => `${m}: TODO`).join(', ')} }`);
-    if (needs.length > 15) lines.push(`  # …and ${needs.length - 15} more: ${needs.slice(15).map((s) => s.tool).join(', ')}`);
+    for (const s of needs.slice(0, 15)) lines.push(`  # - call: ${yamlText(s.tool)}`, `  #   args: { ${s.missing!.map((m) => `${yamlText(m)}: TODO`).join(', ')} }`);
+    if (needs.length > 15) lines.push(`  # …and ${needs.length - 15} more: ${needs.slice(15).map((s) => commentText(s.tool)).join(', ')}`);
   }
   return lines.join('\n') + '\n';
 }

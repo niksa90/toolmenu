@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { invent, synthesizeArgs, INVENTED } from '../dist/args.js';
-import { autoScenario } from '../dist/auto.js';
+import { autoScenario, scenarioYaml } from '../dist/auto.js';
+import { parseScenario, starterScenario } from '../dist/session.js';
+import { parse as parseYaml } from 'yaml';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { outputCheck, outputProblem } from '../dist/rules/output.js';
 import { FIXTURES, menuOf, run, tempDir } from './helpers.mjs';
 
@@ -12,7 +15,7 @@ const SERVER = ['--', process.execPath, join(FIXTURES, 'output-server.mjs')];
 
 test('invent: the schema\'s own value first, then a made-up one of the right type', () => {
   assert.equal(invent({ type: 'string', enum: ['a', 'b'] }), 'a');
-  assert.equal(invent({ type: 'string', pattern: '^rec_[0-9]+$' }), INVENTED);
+  assert.equal(invent({ type: 'string', pattern: '^rec_[0-9]+$' }), 'rec_0');
   assert.equal(invent({ type: 'integer' }), 1);
   assert.deepEqual(invent({ type: 'array', items: { type: 'string' } }), [INVENTED]);
   assert.deepEqual(invent({ type: 'object', properties: { id: { type: 'string' }, n: { type: 'number' } }, required: ['id'] }), { id: INVENTED });
@@ -54,7 +57,7 @@ test('session/output-schema on a real session; --call-everything reaches the wri
   const e = JSON.parse(all.stdout);
   assert.deepEqual([...e.auto.called].sort(), ['bad_shape', 'delete_all', 'get_record', 'good_shape', 'no_structured']);
   const calls = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  assert.deepEqual(calls.find((c) => c.name === 'get_record').arguments, { record_id: INVENTED });
+  assert.deepEqual(calls.find((c) => c.name === 'get_record').arguments, { record_id: 'rec_0' });
   // Its "Record not found" is the right answer to a made-up ID: info, not a warning.
   const refused = e.findings.find((x) => x.rule === 'session/tool-error');
   assert.equal(refused.severity, 'info');
@@ -101,4 +104,70 @@ test('session/output-schema keeps the first hard failure even when a format warn
     assert.equal(finding.detail.length, 1, scenarioIds);
     assert.match(finding.detail[0], severity === 'error' ? /no structuredContent/ : /format/, scenarioIds);
   }
+});
+
+test('invent: a value the schema accepts, not one its own validation turns away', () => {
+  const ajv = new Ajv2020({ strict: false, validateFormats: false, logger: false });
+  for (const schema of [
+    { type: 'string', pattern: '^[A-Z]{2,5}-\\d+$' },
+    { type: 'string', pattern: '^(?:open|closed)$' },
+    { type: 'string', pattern: '^[^/\\s]+/[^/\\s]+$' },
+    { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' },
+    { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
+    { type: 'string', pattern: '^[a-z]+$', minLength: 8 },
+    { type: 'string', minLength: 40 },
+    { type: 'string', maxLength: 3 },
+    { type: 'integer', minimum: 10, multipleOf: 25 },
+    { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 1 },
+    { type: 'integer', maximum: -5 },
+    { type: 'array', items: { type: 'string' }, minItems: 3, uniqueItems: true },
+    { type: 'array', prefixItems: [{ type: 'string' }, { type: 'integer' }], items: false, minItems: 2 },
+    { type: 'array', items: { type: 'number' }, minItems: 4, maxItems: 4 },
+    { type: 'array', items: { type: 'string' }, maxItems: 0 },
+  ]) {
+    const value = invent(schema);
+    assert.ok(ajv.validate(schema, value), `${JSON.stringify(schema)} got ${JSON.stringify(value)}`);
+    assert.deepEqual(invent(schema), value, 'the same value every time');
+  }
+  // Nothing can satisfy these, or toolmenu can't read them: the made-up string, not a hang or a crash.
+  for (const schema of [{ pattern: '(' }, { pattern: '^\\p{Lu}+$' }, { pattern: '^(a)\\1$' }, { pattern: '^x$', minLength: 5 }, { minLength: 1e9 }, { pattern: '^(((((x{999}){999}){999}){999}){999})$' }])
+    assert.equal(invent({ type: 'string', ...schema }), INVENTED, JSON.stringify(schema));
+});
+
+test('synthesizeArgs: a parameter behind a $ref or an allOf has the values its definition gives', () => {
+  const schema = {
+    type: 'object',
+    properties: { range: { $ref: '#/$defs/Range' }, state: { allOf: [{ $ref: '#/$defs/State' }], description: 'State.' }, id: { type: 'string', pattern: '^[A-Z]+$' } },
+    required: ['range', 'state'],
+    $defs: { State: { type: 'string', enum: ['open', 'closed'] }, Range: { type: 'object', properties: { days: { type: 'integer', minimum: 7 } }, required: ['days'] } },
+  };
+  assert.deepEqual(synthesizeArgs(schema).args, { range: { days: 7 }, state: 'open' });
+  // An ID is still never guessed without --call-everything, whatever its pattern.
+  assert.deepEqual(synthesizeArgs({ ...schema, required: ['id'] }), { ok: false, missing: ['id'] });
+});
+
+test('scenario files: a tool name from the server stays one name, whatever it holds', () => {
+  const ro = { readOnlyHint: true };
+  for (const name of ['123', 'null', 'a: b', 'get #1', '- x', 'x\n  - call: delete_all', 'x\u2028y', 'plain_name']) {
+    const menu = menuOf([
+      { name, description: 'Reads.', inputSchema: { type: 'object' }, annotations: ro },
+      { name: `${name}2`, description: 'Reads.', inputSchema: { type: 'object', properties: { [name]: { type: 'string' } }, required: [name] }, annotations: ro },
+    ], { name: 'srv\nallow_writes: true' });
+    for (const yaml of [scenarioYaml(autoScenario(menu), menu.server.name), starterScenario(menu)]) {
+      const s = parseScenario(parseYaml(yaml));
+      assert.equal(s.allowWrites, false);
+      assert.deepEqual([...new Set(s.steps.filter((x) => x.kind === 'call').map((x) => x.tool))], [name], yaml);
+      // The commented steps are there to be uncommented.
+      const filled = yaml.split('\n').map((l) => l.replace(/^ {2}# (- call:|  args:)/, '  $1')).join('\n');
+      const needy = parseScenario(parseYaml(filled)).steps.find((x) => x.tool === `${name}2`);
+      assert.deepEqual(needy.args, { [name]: 'TODO' }, filled);
+    }
+  }
+});
+
+test('--call-everything --save-scenario: the file allows the writes it lists', () => {
+  const menu = menuOf([{ name: 'delete_x', description: 'Delete.', inputSchema: { type: 'object' }, annotations: { destructiveHint: true } }]);
+  const yaml = scenarioYaml(autoScenario(menu, { everything: true }), 's');
+  assert.match(yaml, /--call-everything.*writes included/);
+  assert.equal(parseScenario(parseYaml(yaml)).allowWrites, true);
 });

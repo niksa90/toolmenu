@@ -1,3 +1,6 @@
+import { resolveRefs } from './diff.js';
+import { stringFor } from './pattern.js';
+import { valueBounds } from './schema-bounds.js';
 import type { JsonSchema } from './types.js';
 
 /** A value for a schema, or why there's none. */
@@ -43,6 +46,46 @@ export function fits(value: unknown, schema: JsonSchema | undefined): boolean {
   });
 }
 
+/** The first number the schema's limits allow, trying its lower end first: 1 when nothing says otherwise. */
+function numberFor(schema: JsonSchema): number | undefined {
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+  const [min, above, max, below, step] = [n(schema.minimum), n(schema.exclusiveMinimum), n(schema.maximum), n(schema.exclusiveMaximum), n(schema.multipleOf)];
+  const whole = schema.type === 'integer' || (Array.isArray(schema.type) && !schema.type.includes('number'));
+  const low = Math.max(min ?? -Infinity, above ?? -Infinity);
+  const high = Math.min(max ?? Infinity, below ?? Infinity);
+  const guesses = [min, above === undefined ? undefined : above + 1, Number.isFinite(low) ? undefined : 1, 0, max, below === undefined ? undefined : below - 1, whole ? Math.ceil(low) : (low + high) / 2];
+  if (step) guesses.push(Math.ceil(low / step) * step, (Math.floor(low / step) + 1) * step, Math.floor(high / step) * step);
+  return guesses.find((g): g is number => g !== undefined && Number.isFinite(g) && (!whole || Number.isInteger(g)) && valueBounds(g, schema));
+}
+
+/** The schemas of an array's first items (prefixItems, or draft-07's list under items), and of the rest. */
+function itemSchemas(schema: JsonSchema): { first: JsonSchema[]; rest: JsonSchema | undefined } {
+  const prefix = Array.isArray(schema.prefixItems) ? (schema.prefixItems as JsonSchema[]) : Array.isArray(schema.items) ? (schema.items as unknown as JsonSchema[]) : [];
+  return { first: prefix, rest: Array.isArray(schema.items) ? (schema.additionalItems as JsonSchema | undefined) : schema.items };
+}
+
+/** An array as long as the schema asks for (one item when it doesn't say), each item from `make`. Undefined when an item has no value. */
+function arrayFor(schema: JsonSchema, make: (item: JsonSchema | undefined, index: number) => Synthesized): unknown[] | undefined {
+  const { first, rest } = itemSchemas(schema);
+  const least = typeof schema.minItems === 'number' ? schema.minItems : 0;
+  // A server asking for a thousand items is asking for a real list.
+  if (least > MAX_ITEMS) return undefined;
+  const most = typeof schema.maxItems === 'number' ? schema.maxItems : Infinity;
+  const out: unknown[] = [];
+  for (let i = 0; i < Math.min(Math.max(least, first.length, 1), most); i++) {
+    const v = make(first[i] ?? rest, i);
+    if (!v.ok) return undefined;
+    out.push(v.value);
+  }
+  if (schema.uniqueItems === true && new Set(out.map((v) => JSON.stringify(v))).size !== out.length) {
+    // The values an enum lists are different ones.
+    const listed = rest?.enum;
+    return first.length === 0 && listed && listed.length >= out.length ? listed.slice(0, out.length) : undefined;
+  }
+  return out;
+}
+const MAX_ITEMS = 50;
+
 /**
  * A value the schema itself vouches for: `const`, a `default` or `examples` value
  * that fits the type, `enum`, then by type and format. Never a guess at an ID or
@@ -70,8 +113,8 @@ export function synthesize(schema: JsonSchema | undefined, name = ''): Synthesiz
       return { ok: true, value: false };
     case 'integer':
     case 'number': {
-      const min = typeof schema.minimum === 'number' ? schema.minimum : typeof schema.exclusiveMinimum === 'number' ? schema.exclusiveMinimum + 1 : undefined;
-      return { ok: true, value: min ?? 1 };
+      const value = numberFor(schema);
+      return value === undefined ? { ok: false } : { ok: true, value };
     }
     case 'string': {
       if (typeof schema.pattern === 'string') return { ok: false };
@@ -86,11 +129,11 @@ export function synthesize(schema: JsonSchema | undefined, name = ''): Synthesiz
     case 'array': {
       // A required list is there to be filled: `{"urls": []}` is refused by the
       // server (Exa's web_fetch_exa), or does nothing. No item, no call.
-      const item = synthesize(schema.items, name);
-      return item.ok ? { ok: true, value: [item.value] } : { ok: false };
+      const value = arrayFor(schema, (item) => synthesize(item, name));
+      return value ? { ok: true, value } : { ok: false };
     }
     case 'object': {
-      const args = synthesizeArgs(schema);
+      const args = fillRequired(schema);
       return args.ok ? { ok: true, value: args.args } : { ok: false };
     }
     default:
@@ -105,8 +148,9 @@ export const INVENTED = 'toolmenu-test';
  * A value of the right type where the schema itself vouches for none, for
  * `session --auto --call-everything`: the schema's own value first (synthesize),
  * then a made-up one ("toolmenu-test", 1, a one-item list, an object of invented
- * required fields). A pattern it can't satisfy gets the made-up string anyway: the
- * tool's answer to a value it refuses is part of what's checked.
+ * required fields). A string follows the schema's format, pattern and lengths, so the
+ * call gets past validation to the tool; one it can't build is the made-up string anyway:
+ * the tool's answer to a value it refuses is part of what's checked.
  */
 export function invent(schema: JsonSchema | undefined, name = '', depth = 0): unknown {
   const own = synthesize(schema, name);
@@ -120,9 +164,12 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
       return false;
     case 'integer':
     case 'number':
-      return 1;
-    case 'array':
-      return [invent(schema.items as JsonSchema | undefined, name, depth + 1)];
+      return numberFor(schema) ?? 1;
+    case 'array': {
+      // Told apart where they have to be: "toolmenu-test", "toolmenu-test-2".
+      const distinct = (v: unknown, i: number) => (schema.uniqueItems === true && i > 0 ? (typeof v === 'string' ? `${v}-${i + 1}` : typeof v === 'number' ? v + i : v) : v);
+      return arrayFor(schema, (item, i) => ({ ok: true, value: distinct(invent(item, name, depth + 1), i) })) ?? [invent(itemSchemas(schema).rest, name, depth + 1)];
+    }
     case 'object': {
       const out: Record<string, unknown> = {};
       for (const p of schema.required ?? []) out[p] = invent(schema.properties?.[p], p, depth + 1);
@@ -130,6 +177,8 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
     }
     case 'null':
       return null;
+    case 'string':
+      return stringFor(schema, INVENTED) ?? INVENTED;
     default:
       return INVENTED;
   }
@@ -160,13 +209,21 @@ export function synthesizeArgs(
   schema: JsonSchema | undefined,
   given: Record<string, { raw?: string; value: unknown }> = {},
   options: { invent?: boolean } = {},
-): { ok: true; args: Record<string, unknown>; sources: Record<string, ArgSource> } | { ok: false; missing: string[] } {
+): Filled {
+  // With $refs followed and allOf folded in: a parameter that is only a $ref to an enum
+  // has values to give all the same (awslabs' date_range, Notion's IDs).
+  return fillRequired(resolveRefs(schema), given, options);
+}
+
+type Filled = { ok: true; args: Record<string, unknown>; sources: Record<string, ArgSource> } | { ok: false; missing: string[] };
+
+function fillRequired(schema: JsonSchema | undefined, given: Record<string, { raw?: string; value: unknown }> = {}, options: { invent?: boolean } = {}): Filled {
   const args: Record<string, unknown> = {};
   const sources: Record<string, ArgSource> = {};
   const missing: string[] = [];
   const required = schema?.required ?? [];
   for (const param of required) {
-    if (param in given) {
+    if (Object.hasOwn(given, param)) {
       args[param] = fitValue(given[param], schema?.properties?.[param]);
       sources[param] = 'value';
       continue;
@@ -182,7 +239,7 @@ export function synthesizeArgs(
   }
   if (missing.length) return { ok: false, missing };
   for (const [param, g] of Object.entries(given)) {
-    if (param in args || !schema?.properties || !(param in schema.properties)) continue;
+    if (Object.hasOwn(args, param) || !schema?.properties || !Object.hasOwn(schema.properties, param)) continue;
     args[param] = fitValue(g, schema.properties[param]);
     sources[param] = 'value';
   }
