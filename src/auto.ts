@@ -1,3 +1,4 @@
+import { requiredNames } from './schema-spelling.js';
 import { readFile } from 'node:fs/promises';
 import { isMap, isNode, isScalar, parseDocument, type Document } from 'yaml';
 import { synthesizeArgs } from './args.js';
@@ -134,7 +135,7 @@ export function autoScenario(menu: Menu, options: AutoOptions = {}): AutoPlan {
   // server whose every tool calls an outside service marks its unlock that way too,
   // and --auto then tested nothing.
   const unlocks = unlockers(menu.tools).filter((u) => {
-    const required = u.tool.inputSchema?.required ?? [];
+    const required = requiredNames(u.tool.inputSchema);
     return u.param && u.values.length && readOnly(u.tool) && required.every((p) => p === u.param);
   });
   const unlocking = new Set(unlocks.map((u) => u.tool.name));
@@ -284,7 +285,7 @@ function resolveValues(menu: Menu, values: Record<string, GivenValue>): { perToo
       else targeted.push([toolName, param, v]);
       continue;
     }
-    const takers = menu.tools.filter((t) => (t.inputSchema?.required ?? []).includes(key));
+    const takers = menu.tools.filter((t) => requiredNames(t.inputSchema).includes(key));
     if (takers.length) {
       for (const t of takers) set(t.name, key, v);
       continue;
@@ -392,7 +393,7 @@ function madeUpHandle(schema: JsonSchema | undefined, kind: string): string | un
 /** The one optional handle parameter of a tool, of a kind the menu creates, filled with a made-up handle on top of `args`. */
 function optionalHandleProbe(tool: MenuTool, tools: MenuTool[], args: Record<string, unknown>): { args: Record<string, unknown>; probe: HandleProbe } | undefined {
   const created = createdKinds(tools);
-  const required = new Set(tool.inputSchema?.required ?? []);
+  const required = new Set(requiredNames(tool.inputSchema));
   const handles = [...created].flatMap((kind) => handleParams(tool, kind).filter((p) => !required.has(p) && !(p in args)).map((param) => ({ param, kind })));
   if (handles.length !== 1) return undefined;
   const [{ param, kind }] = handles;

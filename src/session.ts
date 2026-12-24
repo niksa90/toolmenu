@@ -1,3 +1,4 @@
+import { requiredNames } from './schema-spelling.js';
 import { commentText, yamlText } from './yaml-text.js';
 import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
@@ -1595,7 +1596,7 @@ export function unlockers(tools: MenuTool[]): Unlocker[] {
     const lookup = verb !== undefined && LOOKUPS.has(verb);
     if (lookup && !UNLOCK_SAYS.test(description)) continue;
     const backed = UNLOCK_NAME.test(tool.name) || UNLOCK_DESC.test(description);
-    const required = tool.inputSchema?.required ?? [];
+    const required = requiredNames(tool.inputSchema);
     const param =
       Object.keys(props).find((p) => UNLOCK_PARAM.test(p)) ??
       (backed ? Object.keys(props).find((p) => WEAK_UNLOCK_PARAM.test(p)) : undefined) ??
@@ -1627,7 +1628,7 @@ export function unlockListers(tools: MenuTool[]): { unlock: string; lister: stri
     if (!u.param || u.values.length) continue;
     const mine = new Set([...nounSet(u.tool.name), ...nounSet(u.param)]);
     const lister = tools.find((t) => {
-      if (t === u.tool || t.annotations?.readOnlyHint !== true || (t.inputSchema?.required ?? []).length) return false;
+      if (t === u.tool || t.annotations?.readOnlyHint !== true || requiredNames(t.inputSchema).length) return false;
       const verb = verbOf(t.name);
       return !!verb && LOOKUPS.has(verb) && [...nounSet(t.name)].some((n) => mine.has(n));
     });
@@ -1707,7 +1708,7 @@ export interface StarterOptions {
 
 export function starterScenario(menu: Menu, options: StarterOptions = {}): string {
   const readOnly = menu.tools.filter((t) => t.annotations?.readOnlyHint === true);
-  const required = (t: MenuTool) => t.inputSchema?.required ?? [];
+  const required = (t: MenuTool) => requiredNames(t.inputSchema);
   const found = unlockers(menu.tools.filter((t) => t.annotations?.readOnlyHint === true || !isWriteLike(t))).map((u) =>
     u.values.length === 0 && u.param && options.values?.[u.tool.name]?.length ? { ...u, values: options.values[u.tool.name] } : u,
   );

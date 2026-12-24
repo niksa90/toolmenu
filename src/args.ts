@@ -1,4 +1,6 @@
+import { requiredNames } from './schema-spelling.js';
 import { resolveRefs } from './diff.js';
+import { freshPatterns } from './regexp.js';
 import { stringFor } from './pattern.js';
 import { valueBounds } from './schema-bounds.js';
 import type { JsonSchema } from './types.js';
@@ -188,7 +190,7 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
     }
     case 'object': {
       const out: Record<string, unknown> = {};
-      for (const p of schema.required ?? []) out[p] = invent(schema.properties?.[p], p, depth + 1);
+      for (const p of requiredNames(schema)) out[p] = invent(schema.properties?.[p], p, depth + 1);
       return out;
     }
     case 'null':
@@ -228,6 +230,7 @@ export function synthesizeArgs(
 ): Filled {
   // With $refs followed and allOf folded in: a parameter that is only a $ref to an enum
   // has values to give all the same (awslabs' date_range, Notion's IDs).
+  freshPatterns();
   return fillRequired(resolveRefs(schema), given, options);
 }
 
@@ -237,7 +240,7 @@ function fillRequired(schema: JsonSchema | undefined, given: Record<string, { ra
   const args: Record<string, unknown> = {};
   const sources: Record<string, ArgSource> = {};
   const missing: string[] = [];
-  const required = schema?.required ?? [];
+  const required = requiredNames(schema);
   for (const param of required) {
     if (Object.hasOwn(given, param)) {
       args[param] = fitValue(given[param], schema?.properties?.[param]);

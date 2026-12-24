@@ -36,6 +36,11 @@ export function joinText(outer: unknown, inner: unknown): unknown {
   return outer.includes(inner) ? outer : inner.includes(outer) ? inner : `${outer} ${inner}`;
 }
 
+/** The names a schema requires. Draft-03 wrote `required: true` on the field itself: no names. */
+export function requiredNames(schema: { required?: unknown } | undefined): string[] {
+  return Array.isArray(schema?.required) ? (schema.required as string[]) : [];
+}
+
 const isObject = (v: unknown): v is Node => !!v && typeof v === 'object' && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -72,6 +77,9 @@ export function mergeAllOf(node: Node): Node {
       } else return node;
     }
   }
+  // Two unions, or a union and a type or a list of values, are read as one schema only where they were written as one.
+  const unions = ['anyOf', 'oneOf'].filter((k) => k in out);
+  if (unions.length && [...unions, ...['type', 'enum', 'const'].filter((k) => k in out)].length > 1 && !all.some((p) => ['anyOf', 'oneOf', 'type', 'enum', 'const'].every((k) => k in p || !(k in out)))) return node;
   return out;
 }
 
@@ -149,7 +157,14 @@ export function uniformTuple(node: Node): Node {
 }
 
 /** `false`, as a boolean or written as a schema. */
-const takesNone = (v: unknown) => v === false || (isObject(v) && same(v, { not: {} }));
+export const takesNone = (v: unknown) => v === false || (isObject(v) && same(v, { not: {} }));
+
+/** Draft-07's tuple (a list under `items`, `additionalItems` for the rest) as 2020-12's. */
+export function tuple(node: Node): Node {
+  if (!Array.isArray(node.items) || 'prefixItems' in node) return node;
+  const { items, additionalItems, ...rest } = node;
+  return { ...rest, prefixItems: items, ...(additionalItems === undefined ? {} : { items: additionalItems }) };
+}
 
 const TYPES = ['array', 'boolean', 'null', 'number', 'object', 'string'];
 

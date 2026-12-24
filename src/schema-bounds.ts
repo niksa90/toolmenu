@@ -3,7 +3,8 @@
  * lengths and counts, multipleOf, uniqueItems and pattern. Only what can be decided
  * from the two schemas is said; one pattern against another can't be.
  */
-import { matches, patternLengths, type Lengths } from './regexp.js';
+import { letsAllThrough, matches, patternLengths, type Lengths } from './regexp.js';
+import { requiredNames, takesNone } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
 
 export interface BoundChange {
@@ -57,7 +58,10 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
     if (key === 'pattern') {
       // Another pattern may take more or less. One added next to a format the schema had
       // already spells that format out (zod 4 on email, uuid).
-      if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern) continue;
+      const [a, b] = [before, after].map((s) => typeof s.pattern === 'string' && letsAllThrough(s.pattern));
+      if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern && a !== 'all' && b !== 'all') continue;
+      // Tighter for sure only where an empty string got through and now doesn't.
+      if (b === 'nearly' && before.pattern === undefined && (limit(before, 'minLength') > 0 || matches(String(after.pattern), ''))) continue;
       if (typeof before.format === 'string' && before.format === after.format) continue;
     }
     if ((key === 'minLength' || key === 'maxLength') && before[key] !== after[key]) {
@@ -115,14 +119,17 @@ function repeatsFormat(before: JsonSchema, after: JsonSchema): boolean {
 }
 
 /** The lower or upper limit that decides, whatever keyword says it: a pattern has a length, required fields are properties. */
-function limit(s: JsonSchema, key: string): number {
+export function limit(s: JsonSchema, key: string): number {
   if (key === 'minLength' || key === 'maxLength') {
     const own = typeof s.pattern === 'string' ? patternLengths(s.pattern) : undefined;
     // An unreadable pattern can still refuse an empty string.
     const min = own?.min ?? (typeof s.pattern === 'string' && matches(s.pattern, '') === false ? 1 : 0);
     return key === 'minLength' ? Math.max(num(s.minLength) ?? 0, min) : Math.min(num(s.maxLength) ?? Infinity, own?.max ?? Infinity);
   }
-  if (key === 'minProperties') return Math.max(num(s.minProperties) ?? 0, Array.isArray(s.required) ? new Set(s.required).size : 0);
+  if (key === 'minProperties') return Math.max(num(s.minProperties) ?? 0, new Set(requiredNames(s)).size);
+  // Nothing past a closed tuple's places, or a closed object's fields.
+  if (key === 'maxItems') return Math.min(num(s.maxItems) ?? Infinity, takesNone(s.items) ? (Array.isArray(s.prefixItems) ? s.prefixItems.length : 0) : Infinity);
+  if (key === 'maxProperties') return Math.min(num(s.maxProperties) ?? Infinity, takesNone(s.additionalProperties) && !s.patternProperties ? Object.keys(s.properties ?? {}).length : Infinity);
   return num(s[key]) ?? (key.startsWith('min') ? 0 : Infinity);
 }
 
@@ -173,13 +180,29 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
   if (types.includes('array') && can.has('uniqueItems') && (before.uniqueItems === true) !== (after.uniqueItems === true) && !(limit(before, 'maxItems') <= 1 && limit(after, 'maxItems') <= 1)) {
     out.push({ tighter: after.uniqueItems === true, what: `uniqueItems ${show(before.uniqueItems)} → ${show(after.uniqueItems)}`, lost: 'the same item twice' });
   }
-  if (types.includes('string') && can.has('pattern') && before.pattern !== after.pattern) {
-    const p = String(after.pattern ?? before.pattern);
+  if (types.includes('string') && can.has('pattern')) {
+    const [was, is] = [before, after].map((s) => (typeof s.pattern === 'string' && letsAllThrough(s.pattern) !== 'all' ? s.pattern : undefined));
+    if (was === is) return out.concat(formatDropped(before, can));
+    const p = is ?? was!;
     const short = p.length > 60 ? `${p.slice(0, 57)}…` : p;
-    out.push({ tighter: after.pattern !== undefined, what: `${after.pattern === undefined ? 'no longer has' : 'now has'} to match the pattern ${short}`, lost: "a value that doesn't match it" });
+    out.push({ tighter: is !== undefined, what: `${is === undefined ? 'no longer has' : 'now has'} to match the pattern ${short}`, lost: "a value that doesn't match it" });
   }
-  if (can.has('format') && before.format !== undefined) out.push({ tighter: false, what: `format ${show(before.format)} → (unset)`, lost: '' });
-  return out;
+  return out.concat(formatDropped(before, can));
+}
+
+function formatDropped(before: JsonSchema, can: Set<string>): BoundChange[] {
+  return can.has('format') && before.format !== undefined ? [{ tighter: false, what: `format ${show(before.format)} → (unset)`, lost: '' }] : [];
+}
+
+/** Do two number ranges, or two string lengths, share nothing? */
+export function apart(a: JsonSchema, b: JsonSchema): boolean {
+  const over = (x: JsonSchema, y: JsonSchema) => {
+    const [low, high] = [end(x, 1, whole(x)), end(y, -1, whole(y))];
+    return !!low && !!high && (low.at > high.at || (low.at === high.at && (low.open || high.open)));
+  };
+  if (['number', 'integer'].some((t) => t === a.type) && ['number', 'integer'].some((t) => t === b.type)) return over(a, b) || over(b, a);
+  if (a.type === 'string' && b.type === 'string') return limit(a, 'minLength') > limit(b, 'maxLength') || limit(b, 'minLength') > limit(a, 'maxLength');
+  return false;
 }
 
 /** Can the schema's pattern be run on these values (or has it none)? */
@@ -212,8 +235,9 @@ export function settledBounds(node: JsonSchema): JsonSchema {
     return out;
   }
   for (const [lo] of COUNTS) if (out[lo] === 0) delete out[lo];
+  if (typeof out.pattern === 'string' && letsAllThrough(out.pattern) === 'all') delete out.pattern;
   // Limits another keyword already sets.
-  for (const k of ['minLength', 'maxLength', 'minProperties']) if (out[k] !== undefined && limit({ ...node, [k]: undefined }, k) === limit(node, k)) delete out[k];
+  for (const k of ['minLength', 'maxLength', 'minProperties', 'maxItems', 'maxProperties']) if (out[k] !== undefined && limit({ ...node, [k]: undefined }, k) === limit(node, k)) delete out[k];
   if (out.uniqueItems === false || (out.uniqueItems === true && limit(node, 'maxItems') <= 1)) delete out.uniqueItems;
   if (whole(out)) {
     const [low, high] = [end(node, 1, true), end(node, -1, true)];

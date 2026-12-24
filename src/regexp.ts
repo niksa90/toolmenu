@@ -11,12 +11,23 @@ const MATCH_MS = 250;
 const context = createContext(Object.assign(Object.create(null) as object, { pattern: '', text: '' }));
 const script = new Script('new RegExp(pattern, "u").test(text)');
 
+/** Patterns that ran away, asked once: an enum of a thousand values would wait a thousand times. */
+const runaway = new Set<string>();
+const MAX_RUNAWAY = 20;
+
+/** Forget them, so a run's answers don't depend on the one before it. */
+export function freshPatterns(): void {
+  runaway.clear();
+}
+
 /** Does the text match? Undefined when the pattern isn't a regular expression here, or takes too long to say. */
 export function matches(pattern: string, text: string): boolean | undefined {
+  if (runaway.has(pattern)) return undefined;
   try {
     Object.assign(context, { pattern, text });
-    return script.runInContext(context, { timeout: MATCH_MS }) as boolean;
-  } catch {
+    return script.runInContext(context, { timeout: runaway.size < MAX_RUNAWAY ? MATCH_MS : 10 }) as boolean;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') runaway.add(pattern);
     return undefined;
   }
 }
@@ -125,4 +136,15 @@ export function patternLengths(pattern: string): Lengths | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Does the pattern let every string through (`.*`, an empty one)? 'nearly' when it stops
+ * only at a line break or an empty string: a value a person has to think of.
+ */
+export function letsAllThrough(pattern: string): 'all' | 'nearly' | undefined {
+  if (/^\^?\$?$/.test(pattern)) return pattern === '^$' ? undefined : 'all';
+  const m = /^(\^?)\(?(\.|\[\\s\\S\]|\[\\S\\s\]|\[\\w\\W\]|\[\\d\\D\]|\[\^\])([*+])\??\)?(\$?)$/.exec(pattern);
+  if (!m) return undefined;
+  return m[3] === '*' && (m[2] !== '.' || !m[1] || !m[4]) ? 'all' : 'nearly';
 }

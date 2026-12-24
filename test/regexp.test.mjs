@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { passes } from '../dist/accepts.js';
-import { matches, patternLengths } from '../dist/regexp.js';
+import { letsAllThrough, matches, patternLengths } from '../dist/regexp.js';
 
 test('patternLengths: the fewest and most characters, or undefined when it can\'t be read off', () => {
   const any = Infinity;
@@ -36,4 +36,10 @@ test('passes: the validator\'s answer wherever it gives one', () => {
   // What it can't read, it doesn't guess.
   for (const schema of [{ format: 'uuid' }, { patternProperties: { a: {} } }, { $ref: '#/$defs/a' }, { pattern: '(?i)a' }]) assert.equal(passes('a', schema), undefined);
   assert.equal(passes('a', { type: 'integer', format: 'uuid' }), false);
+});
+
+test('letsAllThrough: a pattern that turns nothing away, or only a line break', () => {
+  for (const p of ['', '^', '$', '.*', '^.*', '.*$', '^[\\s\\S]*$', '^(.*)']) assert.equal(letsAllThrough(p), 'all', p);
+  for (const p of ['^.*$', '.+', '^[\\s\\S]+$']) assert.equal(letsAllThrough(p), 'nearly', p);
+  for (const p of ['^$', 'a*', '^a', '^.{3}$', '^\\w*$']) assert.equal(letsAllThrough(p), undefined, p);
 });

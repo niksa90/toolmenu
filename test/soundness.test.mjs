@@ -297,3 +297,58 @@ test('respelled, moved or narrowed: each change is read for what it does to a ca
   sh('no null','soft|same',ne,{anyOf:[{enum:['a','b']},{type:'integer',minimum:1},{type:'boolean'}]});
   sh('gains null','soft',ne,{anyOf:[{enum:['a','b']},{type:'null'}]},{y:e});
 });
+
+test('rules, tuples, recursion and overlapping options: read for what they do to a call, and in reasonable time', () => {
+  const e = { extra: { type: 'string' } };
+  const m = (schema, more = {}, defs) => menuOf([{ name: 't', description: 'T.', inputSchema: { type: 'object', properties: { p: schema, ...more }, ...(defs ? { $defs: defs } : {}) } }]);
+  // BREAK: turns a call away. review: can't be told. soft: said, and safe. same: no change to say.
+  const sh = (label, want, a, b, o = {}) => {
+    const f = diffMenus(m(a, {}, o.d), m(b, o.y, o.d2 ?? o.d)).findings.filter((x) => x.rule !== 'diff/schema-equivalent' && !/extra/.test(x.message));
+    const got = f.some((x) => x.class === 'breaking') ? 'BREAK' : f.some((x) => x.rule === 'diff/schema-other') ? 'review' : f.length ? 'soft' : 'same';
+    assert.ok(want.split('|').includes(got), `${label}: ${got}, not ${want}: ${f.map((x) => x.message).join(' / ')}`);
+  };
+  const st = { type: 'string' };
+  const it = { type: 'integer' };
+  const started = performance.now();
+  const ob=(p,r=[],x={})=>({type:'object',properties:p,required:r,...x});
+  const IF=(v)=>({if:{properties:{k:{const:v}}},then:{required:['z']}});
+  sh('allOf rule + required','BREAK',ob({x:st,k:st},[],{allOf:[IF(1),IF(2)]}),ob({x:st,k:st},['x'],{allOf:[IF(1),IF(3)]}));
+  sh('allOf rule + enum','BREAK',ob({k:{enum:['a','b']}},[],{allOf:[IF(1),IF(2)]}),ob({k:{enum:['a']}},[],{allOf:[IF(1),IF(3)]}));
+  sh('allOf rule only','review',ob({k:st},[],{allOf:[IF(1),IF(2)]}),ob({k:st},[],{allOf:[IF(1),IF(3)]}));
+  sh('enum type refuses','BREAK',{type:'string',enum:['1','2']},{type:'integer',enum:['1','2']},{y:e});
+  sh('enum type refuses items','BREAK',{type:'array',items:{type:'string',enum:['1','2']}},{type:'array',items:{type:'integer',enum:['1','2']}},{y:e});
+  const Nd=(...o)=>({Node:{anyOf:[ob({child:{$ref:'#/$defs/Node'}}),...o]}});
+  sh('recursive hidden','BREAK|review',{anyOf:[{$ref:'#/$defs/Node'},st]},{anyOf:[{$ref:'#/$defs/Node'},st]},{y:e,d:Nd(st,it),d2:Nd(it)});
+  sh('oneOf partial','review|BREAK',{oneOf:[{type:'integer',maximum:10},{type:'number',exclusiveMinimum:10}]},{oneOf:[{type:'integer',maximum:100},{type:'number',exclusiveMinimum:10}]});
+  sh('oneOf disjoint','soft',{oneOf:[{type:'integer',maximum:10},{type:'number',exclusiveMinimum:20}]},{oneOf:[{type:'integer',maximum:15},{type:'number',exclusiveMinimum:20}]});
+  sh('oneOf types','soft',{oneOf:[{type:'integer',maximum:10},st]},{oneOf:[{type:'integer',maximum:15},st]});
+  const A=(n)=>({allOf:[{anyOf:[st,it]},{oneOf:[{type:'string',maxLength:n},it]}]});
+  sh('allOf anyOf oneOf','review|BREAK',A(9),A(5),{y:e});
+  const B=(...v)=>({allOf:[{enum:v},{anyOf:[{type:'string',minLength:1},it]}]});
+  sh('allOf enum anyOf','review|BREAK',B('a','b'),B('a'),{y:e});
+  for(const p of ['.*','','^.*$','^[\\s\\S]*$'])sh('pattern '+p,'same|soft|review',st,{...st,pattern:p});
+  sh('pattern .+','same|soft|review',{...st,minLength:1},{...st,minLength:1,pattern:'.+'});
+  sh('pattern real','BREAK',st,{...st,pattern:'.+'});
+  const tp=(...p)=>({type:'array',prefixItems:p,items:false});
+  sh('tuple max','same|soft',tp(st,it),{...tp(st,it),maxItems:2});
+  sh('closed max','same|soft',ob({a:st,b:st},[],{additionalProperties:false}),ob({a:st,b:st},[],{additionalProperties:false,maxProperties:2}));
+  sh('tuple loosened','soft',tp(st,st),tp(st,{type:['string','null']}));
+  sh('tuple both','soft',tp(st,it),tp({type:['string','integer']},{type:['string','integer']}));
+  sh('tuple narrowed','BREAK',tp(st,{type:['string','null']}),tp(st,st));
+  sh('tuple shorter','BREAK',tp(st,it),tp(st));
+  sh('tuple longer','soft',tp(st),tp(st,it));
+  sh('tuple closed','BREAK',{type:'array',prefixItems:[st,it]},tp(st,it));
+  sh('tuple from list','BREAK',{type:'array',items:st},tp(st,it));
+  sh('tuple d7','same',tp(st,it),{type:'array',items:[st,it],additionalItems:false});
+  const q={type:'object',required:true,additionalProperties:st};
+  sh('required true','soft',{...q,description:'a'},{...q,description:'b'});
+  sh('cover open field','BREAK|review',{anyOf:[ob({mode:{enum:['fast','slow']}},['mode']),ob({mode:st,limit:it},['mode'])]},{anyOf:[ob({mode:{enum:['fast']}},['mode']),ob({mode:st,limit:it},['mode'])]},{y:e});
+  const defs=(n,s,k)=>Object.fromEntries(Array.from({length:n},(_,i)=>['N'+i+s,ob(Object.fromEntries(k.map((d)=>['f'+d,{$ref:'#/$defs/N'+((i+d)%n)+s}])))]));
+  sh('rename','same|soft',{$ref:'#/$defs/N0'},{$ref:'#/$defs/N0Input'},{d:defs(8,'',[1,2]),d2:defs(8,'Input',[1,2])});
+  sh('rename','same|soft',{$ref:'#/$defs/N0'},{$ref:'#/$defs/N0Input'},{d:defs(4,'',[0,1,2,3]),d2:defs(4,'Input',[0,1,2,3])});
+  sh('redos','review|BREAK',{type:'string',enum:Array.from({length:20},(_,i)=>'a'.repeat(40)+'!'+i)},{type:'string',enum:Array.from({length:20},(_,i)=>'a'.repeat(40)+'!'+i),pattern:'^(a+)+$'});
+  const U=(n,L)=>({anyOf:Array.from({length:n},(_,i)=>ob({['f'+i]:{type:'string',maxLength:L}},['f'+i]))});const many=(k,n,L)=>ob(Object.fromEntries(Array.from({length:k},(_,i)=>['u'+i,U(n,L+i)])));
+  sh('many','BREAK',many(100,40,500),many(100,40,300));
+  // Definitions that refer to each other, a pattern that runs away on every value, a hundred unions: seconds each, or minutes, when nothing is remembered.
+  assert.ok(performance.now() - started < 30_000);
+});
