@@ -11,7 +11,11 @@
 //   properties-opened   additionalProperties: false removed → only diff/properties-opened, minor
 //   properties-closed   additionalProperties: false added   → only diff/properties-closed, major
 //   option-removed      one union option          → only diff/param-type, major
+//   literal-removed     one of a union of literals → only diff/enum-narrowed, major
 //   options-reordered   a union's options         → nothing
+//   bound-tightened     a limit moved in, or added → only diff/constraint-tightened, major
+//   bound-relaxed       a limit dropped           → only diff/constraint-relaxed, minor
+//   wrapped-in-allof    X written allOf: [X]      → only diff/schema-equivalent
 //   moved-to-defs       a block into $defs + $ref → only diff/schema-equivalent
 //   description-changed a field's description     → only diff/description, patch
 //
@@ -111,8 +115,44 @@ export const MUTATIONS = {
     rules: ['diff/param-added'],
     bump: 'minor',
   },
+  'literal-removed': {
+    applies: (n) => distinctOptions(n) >= 3 && options(n).every(literal),
+    edit: (n) => void options(n).pop(),
+    rules: ['diff/enum-narrowed'],
+    bump: 'major',
+  },
+  'bound-tightened': {
+    applies: (n, ptr, root) => bounded(n) !== undefined && !typeElsewhere(n, ptr, root),
+    edit: (n) => {
+      const [, hi] = bounded(n);
+      n[hi] = typeof n[hi] === 'number' ? n[hi] - 1 : 1000;
+    },
+    rules: ['diff/constraint-tightened'],
+    bump: 'major',
+  },
+  'bound-relaxed': {
+    applies: (n, ptr, root) => bounded(n) !== undefined && !typeElsewhere(n, ptr, root) && typeof n[bounded(n)[1]] === 'number' && n[bounded(n)[1]] !== Number.MAX_SAFE_INTEGER,
+    edit: (n) => void delete n[bounded(n)[1]],
+    rules: ['diff/constraint-relaxed'],
+    bump: 'minor',
+  },
+  'wrapped-in-allof': {
+    applies: (n, ptr) => ptr.length > 0 && typeof n.type === 'string' && !('allOf' in n) && ptr.at(-2) === 'properties',
+    edit: (n) => {
+      const inner = { ...n };
+      for (const k of Object.keys(n)) delete n[k];
+      n.allOf = [inner];
+      if (inner.description !== undefined) {
+        n.description = inner.description;
+        delete inner.description;
+      }
+    },
+    rules: ['diff/schema-equivalent'],
+    bump: 'patch',
+  },
   'option-removed': {
-    applies: (n) => distinctOptions(n) >= 2,
+    // Two literals left as one, and literals beside others, are literal-removed's.
+    applies: (n) => distinctOptions(n) >= 2 && !options(n).every(literal),
     edit: (n) => void options(n).pop(),
     rules: ['diff/param-type'],
     bump: 'major',
@@ -156,6 +196,15 @@ function optionalFields(n) {
 function requiredFields(n) {
   if (!isObject(n)) return [];
   return (n.required ?? []).filter((p) => p in n.properties && !fixed(n.properties[p]));
+}
+const literal = (o) => o && typeof o === 'object' && ('const' in o || Array.isArray(o.enum));
+/** The upper limit a plain value has or could have. Not where another option of a union may take what it turns away. */
+function bounded(n) {
+  if (Array.isArray(n.enum) || 'const' in n || n.anyOf || n.oneOf) return undefined;
+  if (n.type === 'string') return ['minLength', 'maxLength'];
+  if (n.type === 'array') return ['minItems', 'maxItems'];
+  if ((n.type === 'integer' || n.type === 'number') && n.exclusiveMaximum === undefined) return ['minimum', 'maximum'];
+  return undefined;
 }
 function options(n) {
   return n.anyOf ?? n.oneOf;

@@ -27,8 +27,8 @@ the way OpenAPI breaking-change checkers do it:
 
 | Class | Changes | Rules |
 |---|---|---|
-| **breaking** (error) | tool removed or renamed, parameter removed, new required parameter, narrower or different type, enum narrowed, unlisted properties now rejected (`additionalProperties: false` added), a tool becoming less safe (no longer read-only, or additive → destructive); with `--lists` on both sides, a prompt removed or newly requiring an argument, a resource template removed | `diff/tool-removed`, `diff/tool-renamed`, `diff/param-removed`, `diff/param-required`, `diff/param-type`, `diff/enum-narrowed`, `diff/properties-closed`, `diff/safety-hint`, `diff/prompt-removed`, `diff/prompt-argument-required`, `diff/resource-template-removed` |
-| **minor** (info) | tool added, new optional parameter, parameter now optional, type or enum widened, unlisted properties now accepted (`additionalProperties: false` removed), a prompt or resource template added | `diff/tool-added`, `diff/param-added`, `diff/param-relaxed`, `diff/type-widened`, `diff/enum-widened`, `diff/properties-opened`, `diff/prompt-added`, `diff/resource-template-added` |
+| **breaking** (error) | tool removed or renamed, parameter removed, new required parameter, narrower or different type, enum narrowed, a limit added or tightened (`maximum` 100 → 50, a new `pattern`, `minItems`), unlisted properties now rejected (`additionalProperties: false` added), a tool becoming less safe (no longer read-only, or additive → destructive); with `--lists` on both sides, a prompt removed or newly requiring an argument, a resource template removed | `diff/tool-removed`, `diff/tool-renamed`, `diff/param-removed`, `diff/param-required`, `diff/param-type`, `diff/enum-narrowed`, `diff/constraint-tightened`, `diff/properties-closed`, `diff/safety-hint`, `diff/prompt-removed`, `diff/prompt-argument-required`, `diff/resource-template-removed` |
+| **minor** (info) | tool added, new optional parameter, parameter now optional, type or enum widened, a limit loosened or dropped, unlisted properties now accepted (`additionalProperties: false` removed), a prompt or resource template added | `diff/tool-added`, `diff/param-added`, `diff/param-relaxed`, `diff/type-widened`, `diff/enum-widened`, `diff/constraint-relaxed`, `diff/properties-opened`, `diff/prompt-added`, `diff/resource-template-added` |
 | **notice** (info) | optional parameter dropped (extra properties still allowed), description changed (with the text diff: it changes what the agent does), output schema, annotations, other fields, order, a schema restructured but accepting the same input, only the declared `$schema` dialect changed, a prompt's description or optional arguments, resources added or gone (data, so no bump) | `diff/param-dropped`, `diff/description`, `diff/schema-other`, `diff/annotations`, `diff/other`, `diff/order`, `diff/schema-equivalent`, `diff/schema-dialect`, `diff/prompt-changed`, `diff/resources` |
 
 The same rules apply inside parameters: fields of an object parameter, array items,
@@ -46,12 +46,19 @@ notice with its token change ("accepts the same input: ~899 tokens fewer"), and 
 breaking change inside `$defs` is breaking. A schema change no rule classifies is
 never silent: it's a `diff/schema-other` "review it".
 
+A limit is judged by the values it lets through, not by the keyword: `minimum: 1` →
+`exclusiveMinimum: 0` on an integer is no change, and a `maxLength` added to an enum is
+breaking only if one of the enum's values is longer. Whether one `pattern` accepts all
+that another did can't be told in general, so a pattern that changed is a "review it"; one
+added where there was none is breaking.
+
 On mongodb-mcp-server 2.1.2 → 3.0.0 this finds `aggregate.pipeline[]…$vectorSearch.numCandidates`
 and `.limit` narrowed from `number` to `integer` inside a union, where the whole
 `pipeline` used to be one "review it".
 
 Different spellings of the same schema are one schema (`additionalProperties` absent,
-`true` or `{}`; zod 4's safe-integer bounds), and a change every tool shares is said
+`true` or `{}`; zod 4's safe-integer bounds; pydantic's `allOf` around one `$ref`; an enum
+written as a `oneOf` of titled `const`s), and a change every tool shares is said
 once for the menu: a server moving from zod 3 to zod 4 reads as its real changes (a
 field that became required, the patterns zod 4 adds to `email` and `uuid`) plus one
 `diff/properties-opened` line ("27 tools now accept properties they don't list … most

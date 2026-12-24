@@ -2,8 +2,26 @@
 
 ## Unreleased
 
+### New
+
+- **`diff` and `review` judge limits on values.** `diff/constraint-tightened` (error,
+  breaking) says a parameter's `maximum`, `maxLength`, `pattern`, `minItems` or another
+  limit was added or tightened, and which calls stop working; `diff/constraint-relaxed`
+  (info, minor) is the other way. Until now `maximum` 100 → 50 was a "review it" notice: `diff`
+  suggested a patch bump and `review` accepted the menu. **A CI job that runs either can
+  start failing on such a change.**
+
 ### Changes
 
+- **`diff` reads more spellings as the same schema**: `allOf` around one schema (pydantic),
+  an enum written as a `oneOf` of titled `const`s, `const` and a one-value `enum`, a type
+  list and the `anyOf` that says the same. Each could read as a breaking change.
+- A union that opens to any value is one `diff/type-widened`. `diff` said its options were no
+  longer accepted, a false breaking change between two mongodb-mcp-server releases.
+- `diff` compares an object that gains its first `properties` or `required`, a map's values
+  (`additionalProperties: { … }`), schemas that are just `true` or `false`, and a parameter
+  named like something every JavaScript object has (`constructor`). A changed `title` or
+  `examples` inside a schema is `diff/description`, not an unclassified keyword.
 - **The SDK client's rejection of a 2026-07-28 result says which clients it reaches.**
   `spec/schema`, `lists/resource-read-schema`, `session/result-type` and
   `session/header-mismatch` said clients built on the official SDK list no tools, can't
