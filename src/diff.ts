@@ -1961,9 +1961,11 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
     }
     if (!Array.isArray(after.oneOf) || after.oneOf.length > MAX_COVER || (w.trial ?? 0) > 1) return;
     // An option that sits inside another: nothing it takes gets through.
-    const next = after.oneOf.map(asSchema);
+    // The type beside the union is each option's, as compareUnion read them.
+    const typed = (s: JsonSchema) => (s.oneOf as JsonSchema[]).map((o) => beside(s, asSchema(o), false));
+    const next = typed(after);
     // As written, so two options of a union inside an option aren't taken for two of the oneOf's.
-    const old = Array.isArray(before.oneOf) ? before.oneOf.map(asSchema) : optionsOf(before);
+    const old = Array.isArray(before.oneOf) ? typed(before) : optionsOf(before);
     // A recursive definition that changed below: what it takes may have grown.
     const redefined = (n: JsonSchema) => typeof n.$ref === 'string' && old.some((o) => o.$ref === n.$ref) && canonical(w.open?.[0](n.$ref)) !== canonical(w.open?.[1](n.$ref));
     const [back, among] = [opening(w, 1, 0), opening(w, 1, 1)];

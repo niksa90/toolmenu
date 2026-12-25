@@ -98,15 +98,24 @@ function end(s: JsonSchema, sign: 1 | -1, integer: boolean, steps = false): { at
   const [closed, open] = sign === 1 ? [num(s.minimum), num(s.exclusiveMinimum)] : [num(s.maximum), num(s.exclusiveMaximum)];
   let e: { at: number; open: boolean } | undefined = closed === undefined ? undefined : { at: closed, open: false };
   if (open !== undefined && (!e || (open - e.at) * sign >= 0)) e = { at: open, open: true };
-  // The last value included, where there are steps: whole numbers, or a whole multipleOf.
-  const by = steps && num(s.multipleOf) !== undefined && Number.isInteger(s.multipleOf) ? (s.multipleOf as number) : integer ? 1 : undefined;
+  // The last value included, where there are steps: whole numbers, or a multipleOf.
+  const own = steps ? num(s.multipleOf) : undefined;
+  const by = integer ? (wholeStep(own) ?? 1) : own !== undefined && own > 0 ? own : undefined;
   // A float's largest value is how some generators write no limit.
   if (e && Math.abs(e.at) >= FLOAT_MAX && Math.sign(e.at) === -sign) return undefined;
   // zod 4 writes these on every integer: they exclude nothing a call can send.
   if (e && integer && Math.abs(e.at) >= Number.MAX_SAFE_INTEGER && Math.sign(e.at) === -sign) return undefined;
   if (!e || !by) return e;
-  const step = (sign === 1 ? Math.ceil(e.at / by) : Math.floor(e.at / by)) * by;
-  return { at: e.open && step === e.at ? step + sign * by : step, open: false };
+  if (Number.isInteger(by)) {
+    const step = (sign === 1 ? Math.ceil(e.at / by) : Math.floor(e.at / by)) * by;
+    return { at: e.open && step === e.at ? step + sign * by : step, open: false };
+  }
+  // In steps of 0.01, counted: 0.07 is the seventh, whatever the float says.
+  const count = e.at / by;
+  if (Math.abs(count) > 1e9) return e;
+  const near = Math.abs(count - Math.round(count)) < 1e-6;
+  const n = near ? Math.round(count) + (e.open ? sign : 0) : sign === 1 ? Math.ceil(count) : Math.floor(count);
+  return { at: Number((n * by).toPrecision(12)), open: false };
 }
 
 /** Is `a` a multiple of `b`, within what floating point keeps (0.3 is one of 0.1)? */

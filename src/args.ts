@@ -191,7 +191,9 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
   const others = branches.filter((b) => b && typeof b === 'object' && b.type !== 'null').map((b: JsonSchema) =>
     invent({ ...beside, ...b, ...(schema.properties || b.properties ? { properties: { ...schema.properties, ...b.properties } } : {}), required: [...new Set([...requiredNames(schema), ...requiredNames(b)])] }, name, depth + 1),
   );
-  return [...others, INVENTED, 1].find((v) => passes(v, schema) === true) ?? witnesses(schema, hints(schema))[0] ?? first;
+  const tried = [...others, INVENTED, 1].map((v) => [v, passes(v, schema)] as const);
+  // Then one nothing says no to: a format can't be told.
+  return tried.find(([, yes]) => yes === true)?.[0] ?? witnesses(schema, hints(schema))[0] ?? tried.find(([, yes]) => yes === undefined)?.[0] ?? first;
 }
 
 function inventFirst(schema: JsonSchema | undefined, name: string, depth: number): unknown {

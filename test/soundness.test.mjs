@@ -785,3 +785,27 @@ test('a number format\'s own range written out, and a oneOf with an option that 
   go('2 same','silent',{oneOf:[{},N]},{oneOf:[N,{}]});
   assert.match(M({anyOf:[{},N]},{oneOf:[{},N]})[0],/refuses what the others take \(`null`\)/);
 });
+
+test('a oneOf with its type beside it, and limits between two steps of a multipleOf', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const T=(n,x={type:'string'},y={})=>({...x,oneOf:[{...y,minLength:n},{...y,pattern:'^https://'}]});
+  go('1 beside','BREAK review',T(20),T(5));
+  go('1 inside','BREAK review',T(20,{},{type:'string'}),T(5,{},{type:'string'}));
+  go('1 narrower','BREAK review',T(5),T(20));
+  go('1 same','silent',T(5),T(5));
+  const m=(by,lo,hi)=>({...nu,multipleOf:by,...(lo===undefined?{}:{minimum:lo}),...(hi===undefined?{}:{maximum:hi})});
+  go('2 cents','silent soft',m(.01,.001),m(.01,.01));
+  go('2 half','silent soft',m(.5,.2),m(.5,.5));
+  go('2 max','silent soft',m(.1,0,.75),m(.1,0,.7));
+  go('2 real','BREAK',m(.01,.001),m(.01,.02));
+  go('2 max real','BREAK',m(.1,0,.75),m(.1,0,.6));
+  go('2 looser','soft',m(.5,1),m(.5,.2));
+  go('2 open','silent soft',{...nu,multipleOf:.5,exclusiveMinimum:0},m(.5,.5));
+  go('2 integer','silent soft',{...it,multipleOf:1.5,minimum:1},{...it,multipleOf:1.5,minimum:3});
+});

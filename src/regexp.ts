@@ -37,6 +37,25 @@ export function freshPatterns(): void {
  */
 const quick = (pattern: string, text: string) => text.length <= 200 && !/\)[*+?{]/.test(pattern) && (pattern.match(/[*+{?|]/g)?.length ?? 0) <= 2;
 
+/**
+ * The match, cut off after this much of the process's own time. The timeout is by the clock:
+ * when it cuts one off that got only part of that (other programs were running), it goes again with longer.
+ */
+function run(limit: number): [boolean, number] {
+  for (let wait = limit, tries = 0; ; wait *= 2, tries++) {
+    const from = process.cpuUsage();
+    const took = () => {
+      const used = process.cpuUsage(from);
+      return (used.user + used.system) / 1000;
+    };
+    try {
+      return [script.runInContext(context, { timeout: wait }) as boolean, took()];
+    } catch (e) {
+      if ((e as { code?: string }).code !== 'ERR_SCRIPT_EXECUTION_TIMEOUT' || took() >= limit * 0.8 || tries === 6) throw e;
+    }
+  }
+}
+
 /** Does the text match? Undefined when the pattern isn't a regular expression here, or takes too long to say. */
 export function matches(pattern: string, text: string): boolean | undefined {
   if (runaway.has(pattern)) return undefined;
@@ -44,10 +63,7 @@ export function matches(pattern: string, text: string): boolean | undefined {
     if (quick(pattern, text)) return new RegExp(pattern, 'u').test(text);
     Object.assign(context, { pattern, text });
     // This process's own time, so a busy machine gives the same answer.
-    const from = process.cpuUsage();
-    const answer = script.runInContext(context, { timeout: runaway.size < MAX_RUNAWAY ? MATCH_MS : 10 }) as boolean;
-    const used = process.cpuUsage(from);
-    const took = (used.user + used.system) / 1000;
+    const [answer, took] = run(runaway.size < MAX_RUNAWAY ? MATCH_MS : 10);
     if (took > SLOW_MS) {
       const total = (spent.get(pattern) ?? 0) + took;
       spent.set(pattern, total);

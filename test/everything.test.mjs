@@ -247,3 +247,12 @@ test('--auto sends no object that breaks the schema\'s own if/then', () => {
   const plan = autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { c }, required: ['c'] } }] }, {});
   assert.deepEqual(plan.skipped.map((s) => s.reason), ['needs values']);
 });
+
+test('one of two fields asked for is filled when a format says what they hold', () => {
+  const field = { type: 'string', format: 'uri' };
+  for (const key of ['anyOf', 'oneOf']) {
+    const x = { type: 'object', properties: { url: field, site: field }, [key]: [{ required: ['url'] }, { required: ['site'] }] };
+    const plan = autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, inputSchema: { type: 'object', properties: { x }, required: ['x'] } }] }, { everything: true });
+    assert.deepEqual(plan.scenario.steps.find((s) => s.kind === 'call').args.x, { url: 'https://example.com' });
+  }
+});
