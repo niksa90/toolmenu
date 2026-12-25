@@ -669,7 +669,7 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
   compareObject(walk, name, ownA, ownB, 0);
   drain(walk);
   if (walk.memory!.dropped.length) compareDeeper(walk);
-  proveBreaks(walk, a!, b!);
+  proveBreaks(walk, withParts(a!), withParts(b!));
   if (expanded) neverSilent(walk, a!, b!);
   // Compared as written (too large to expand): the parameters hold $refs, so
   // what they point to is compared here, definition by definition, by name. A
@@ -680,9 +680,11 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
   }
   collapsePlaces(out, found);
   const shell = (s: JsonSchema | undefined) => {
-    // additionalProperties and the property counts are said by compareObject, as properties and required are.
+    // additionalProperties and the property counts are said by compareObject, as properties and required are: where it can read them.
     const { properties: _p, required: _r, $defs: _d, definitions: _df, additionalProperties: _ap, minProperties: _min, maxProperties: _max, ...rest } = (s ?? {}) as Record<string, unknown>;
-    return rest;
+    const reads = (k: string, v: unknown) => v === undefined || (k === 'required' ? Array.isArray(v) : Number.isInteger(v) && (v as number) >= 0);
+    const unread = ['required', 'minProperties', 'maxProperties'].filter((k) => ![a, b].every((x) => reads(k, x?.[k])));
+    return { ...rest, ...Object.fromEntries(unread.flatMap((k) => (s?.[k] === undefined ? [] : [[k, s[k]]]))) } as Record<string, unknown>;
   };
   const [sa, sb] = [shell(a), shell(b)];
   if (canonical(sa) !== canonical(sb)) {
@@ -845,25 +847,40 @@ function compareDefinitions(w: Walk, name: string, oldS: JsonSchema, newS: JsonS
  */
 function proveBreaks(w: Walk, before: JsonSchema, after: JsonSchema): void {
   const spend = budget();
+  const of = parameterOf(w.tool, before, after);
   for (const [p, schema] of Object.entries(before.properties ?? {})) {
     const next = after.properties && Object.hasOwn(after.properties, p) ? asSchema(after.properties[p]) : undefined;
     if (!next || canonical(schema) === canonical(next)) continue;
     const at = `${w.tool}.${p}`;
-    const inside = (place: string | undefined) => place !== undefined && (place === at || (place.startsWith(at) && /^[.[(]/.test(place.slice(at.length))));
-    if (w.out.some((r) => r.tool === w.tool && DIFF_RULES[r.rule].class === 'breaking' && inside(r.place))) continue;
+    if (w.out.some((r) => r.tool === w.tool && DIFF_RULES[r.rule].class === 'breaking' && of(r.place) === p)) continue;
     const lost = lostValue(asSchema(schema), next, w.open, spend);
     if (lost) say(w, 'diff/constraint-tightened', at, `: no longer lets through ${values([lost.value])}`, 'Calls that send it fail validation.', [schema, next], { fix: `Keep accepting it for one release, or ${BREAKING_RELEASE}.` });
   }
+}
+
+/** Whose finding is one at this place? The parameter with the longest name that fits: `filter[x]` may be one beside `filter`. */
+function parameterOf(tool: string, ...schemas: JsonSchema[]): (place: string | undefined) => string | undefined {
+  const names = [...new Set(schemas.flatMap((s) => Object.keys(s.properties ?? {})))].sort((a, b) => b.length - a.length);
+  const known = new Map<string, string | undefined>();
+  return (place) => {
+    if (place === undefined) return undefined;
+    if (!known.has(place)) {
+      const rest = place.startsWith(`${tool}.`) ? place.slice(tool.length + 1) : undefined;
+      known.set(place, rest === undefined ? undefined : names.find((n) => rest === n || (rest.startsWith(n) && /^[.[(]/.test(rest.slice(n.length)))));
+    }
+    return known.get(place);
+  };
 }
 
 /** A parameter that changed, with nothing said of it: said as such, whatever else the tool's findings are. */
 function neverSilent(w: Walk, before: JsonSchema, after: JsonSchema): void {
   const next = oldNames(after, w.memory!.pairs) as JsonSchema;
   const written = (s: unknown) => canonical(sortSets(sameTypes(s)));
+  const of = parameterOf(w.tool, before, after);
   for (const [p, schema] of Object.entries(before.properties ?? {})) {
     if (!next.properties || !Object.hasOwn(next.properties, p) || written(schema) === written(next.properties[p])) continue;
     const at = `${w.tool}.${p}`;
-    if (w.out.some((r) => r.tool === w.tool && r.place !== undefined && (r.place === at || (r.place.startsWith(at) && /^[.[(]/.test(r.place.slice(at.length)))))) continue;
+    if (w.out.some((r) => r.tool === w.tool && of(r.place) === p)) continue;
     say(w, 'diff/schema-other', at, " changed in a way toolmenu doesn't classify", '', [schema, next.properties[p]], { fix: 'Review it by hand.' });
   }
 }
@@ -1037,7 +1054,8 @@ function values(list: unknown[]): string {
  * added, or became required or optional; each one that's in both is compared by
  * compareSchema, under a path (`gen.body.text`).
  */
-function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSchema, depth: number): void {
+function compareObject(outer: Walk, path: string, wasS: JsonSchema, isS: JsonSchema, depth: number): void {
+  const [oldS, newS] = [withParts(wasS), withParts(isS)];
   // Findings inside this object group only with findings inside one that accepts
   // the same (descriptions aside: a $ref with its own description is the same
   // definition).
@@ -1275,6 +1293,9 @@ function refsOpened(node: unknown): unknown {
   );
 }
 
+/** Keywords that turn values away without saying which: a limit that got tighter may take nothing they left. */
+const UNNAMED = ['not', 'if', 'contains', 'propertyNames', 'dependentSchemas', 'dependentRequired', 'dependencies', 'allOf', 'unevaluatedItems', 'unevaluatedProperties'];
+
 /** Bounds, pattern, multipleOf and uniqueness, for the value types both sides take (`types`: only these). */
 function compareBounds(w: Walk, at: string, before: JsonSchema, after: JsonSchema, types: string[]): void {
   const changes = boundsChange(before, after, types);
@@ -1283,6 +1304,13 @@ function compareBounds(w: Walk, at: string, before: JsonSchema, after: JsonSchem
     const some = changes.filter((c) => c.tighter === tighter);
     if (!some.length) continue;
     const what = some.map((c) => c.what).join(', ');
+    if (tighter && UNNAMED.some((k) => before[k] !== undefined)) {
+      const limits = Object.fromEntries(['type', ...BOUND_KEYS].filter((k) => after[k] !== undefined).map((k) => [k, after[k]])) as JsonSchema;
+      if (!lostValue(before, limits, w.open, (w.asked ??= { answers: [], left: MAX_TRIALS, values: budget() }).values, hints(before, after))) {
+        unsure(w, at, `: ${what}`, [before, after]);
+        continue;
+      }
+    }
     if (tighter) say(w, 'diff/constraint-tightened', at, `: ${what}`, `Calls that send ${some.map((c) => c.lost).join(', or ')} fail validation.`, [before, after], { fix: `Keep accepting what the old limit did for one release, or ${BREAKING_RELEASE}.` });
     else say(w, 'diff/constraint-relaxed', at, `: ${what}`, '', [before, after]);
   }
@@ -1534,6 +1562,18 @@ function compareAllOf(w: Walk, at: string, before: JsonSchema, after: JsonSchema
   });
 }
 
+/** An object whose fields also hold what the parts of its allOf always ask of them. */
+function withParts(s: JsonSchema): JsonSchema {
+  if (!Array.isArray(s.allOf) || !hasProperties(s)) return s;
+  const parts = (x: JsonSchema): JsonSchema[] => (Array.isArray(x.allOf) ? x.allOf.map(asSchema).flatMap((p) => [p, ...parts(p)]) : []);
+  const said = parts(s);
+  const fields = Object.entries(s.properties!).map(([p, field]) => {
+    const more = said.filter((x) => x.properties && Object.hasOwn(x.properties, p)).map((x) => x.properties![p]);
+    return [p, more.length ? unspelled({ allOf: [field, ...more] }) : field];
+  });
+  return { ...s, properties: Object.fromEntries(fields) as JsonSchema['properties'] };
+}
+
 /** Both schemas without their allOf, and without what a changed part of it speaks of. */
 function besideAllOf(before: JsonSchema, after: JsonSchema): [JsonSchema, JsonSchema] {
   const parts = (s: JsonSchema) => (Array.isArray(s.allOf) ? s.allOf.map(asSchema) : []);
@@ -1549,7 +1589,9 @@ function besideAllOf(before: JsonSchema, after: JsonSchema): [JsonSchema, JsonSc
   const types = [typesOf(before), typesOf(after)];
   const own = (s: JsonSchema, i: 0 | 1): JsonSchema => {
     const out = Object.fromEntries(Object.entries(s).filter(([k]) => !keys.has(k))) as JsonSchema;
-    if (hasProperties(s)) out.properties = Object.fromEntries(Object.entries(s.properties!).filter(([p]) => !names.has(p) || after.additionalProperties === false || [before, after].every((x) => Object.hasOwn(x.properties ?? {}, p))));
+    if (hasProperties(s)) {
+      out.properties = Object.fromEntries(Object.entries(withParts(s).properties!).filter(([p]) => !names.has(p) || after.additionalProperties === false || [before, after].every((x) => Object.hasOwn(x.properties ?? {}, p))));
+    }
     if (Array.isArray(s.required)) out.required = s.required.filter((p) => !names.has(p));
     const type = types[i] ?? (unionOf(before) || unionOf(after) ? undefined : types[1 - i]);
     if (type && !unionOf(s)) out.type = type as JsonSchema['type'];

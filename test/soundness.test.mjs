@@ -910,3 +910,37 @@ test('a oneOf that starts to overlap with a keyword added beside it, and a list 
   go('2 tuple','BREAK',li(ab,{prefixItems:[st]}),li(ab,{prefixItems:[st],maxItems:2}));
   go('2 free','BREAK',li(st),li(st,{maxItems:2}));
 });
+
+test('limits a not or an allOf part held already, parameters whose names start alike, and counts that are no counts', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const root=(s,d='T.')=>({toolmenu:1,server:{},capturedAt:'',totalTokens:1,tools:[{name:'t',description:d,tokens:1,inputSchema:s}]});
+  const F=(a,b)=>diffMenus(root(a),root(b)).findings;
+  const O=(properties,x={})=>({type:'object',properties,...x});
+  const b1=(m)=>({b:{...it,minimum:m}});
+  const closed=(m)=>O(b1(m),{additionalProperties:false});
+  go('1 closed part','silent soft review',O({b:it},{allOf:[closed(1)]}),closed(1));
+  go('1 looser','silent soft review',O({b:it},{allOf:[closed(-1)]}),closed(-5));
+  go('1 same part','silent soft review',O({b:it},{allOf:[closed(1)]}),O(b1(1),{allOf:[closed(1)]}));
+  go('1 tighter','BREAK',O({b:it},{allOf:[closed(1)]}),closed(3));
+  for(const [a,b] of [[O({b:it},{allOf:[closed(1)]}),closed(1)],[O({b:it},{allOf:[closed(1)]}),O(b1(1),{allOf:[closed(1)]})]])assert.ok(!F(a,b).some(f=>f.class==='breaking'));
+  go('2 number','review soft silent',{...it,minimum:0,not:{const:0}},{...it,minimum:1});
+  go('2 empty','review soft silent',{...st,not:{const:''}},{...st,minLength:1});
+  go('2 items','review soft silent',{type:'array',not:{maxItems:0}},{type:'array',minItems:1});
+  go('2 contains','review soft silent',{type:'array',contains:it},{type:'array',minItems:1});
+  go('2 real','BREAK',{...it,minimum:0,not:{const:0}},{...it,minimum:3});
+  go('2 real text','BREAK',{...st,not:{const:''}},{...st,minLength:3});
+  go('2 real max','BREAK',{...it,maximum:100,not:{const:7}},{...it,maximum:50,not:{const:7}});
+  const two=(n,p,m)=>O({user:{...st,pattern:p},[n]:{...st,maxLength:m}});
+  for(const n of ['user.name','user[x]','username'])assert.deepEqual(F(two(n,'^a',9),two(n,'^b',5)).filter(f=>f.class==='breaking').length,2,n);
+  const fi=(m,d)=>O({filter:{...it,minimum:m,multipleOf:5},'filter[x]':{...st,description:d}});
+  assert.ok(F(fi(1,'A.'),fi(3,'B.')).some(f=>/`t\.filter`/.test(f.message)));
+  for(const k of ['minProperties','maxProperties'])for(const v of ['1',-1.5,null,true]){const f=F(O({a:{...st,description:'A.'}}),O({a:{...st,description:'B.'}},{[k]:v}));
+  assert.ok(f.some(x=>x.message.includes(k)),k+' '+v+' '+JSON.stringify(f))}
+  for(const x of [{required:'a'},{additionalProperties:5},{additionalProperties:'x'},{required:[1]},{patternProperties:5},{propertyNames:3}])if(!F(O({a:{...st,description:'A.'}}),O({a:{...st,description:'B.'}},x)).some(f=>f.rule!=='diff/description'))assert.fail('silent: '+JSON.stringify(x));
+});
