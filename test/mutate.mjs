@@ -239,7 +239,9 @@ const ANY_OBJECT_BESIDE = new RegExp(
   '^(API-patch-block-children/\\$defs/(blockObject|paragraphBlock|bulletedListItemBlock|richText)Request' +
     '|API-create-a-comment/properties/rich_text/items/anyOf/0' +
     '|API-query-data-source/\\$defs/sortObject' +
-    '|API-(update|create)-a-data-source/\\$defs/richTextRequest)(/|$)',
+    '|API-(update|create)-a-data-source/\\$defs/richTextRequest' +
+    // MongoDB's pipeline: a $vectorSearch stage, or any other.
+    '|(aggregate|explain|export)/.*properties/pipeline/items/anyOf/0)(/|$)',
 );
 
 /**
@@ -262,7 +264,9 @@ export function check(tool, ptr, kind) {
   } else if (m.bump === 'major' && ANY_OBJECT_BESIDE.test(`${tool.name}/${ptr.join('/')}`)) {
     if (d.findings.some((f) => f.class === 'breaking') || !d.findings.some((f) => f.rule === 'diff/schema-other' && /takes any object/.test(f.message))) problems.push(`nothing is lost, and it said ${rules.join(', ')}`);
   } else {
-    const beside = m.beside?.(node) ?? [];
+    // Without its one field the option takes any object, so the oneOf refuses what its others take: said as well.
+    const overlaps = kind === 'property-removed' && `${tool.name}/${ptr.join('/')}` === 'API-post-page/$defs/pageIdParentRequest' ? ['diff/schema-other'] : [];
+    const beside = [...(m.beside?.(node) ?? []), ...overlaps];
     const unexpected = rules.filter((r) => !m.rules.includes(r) && !beside.includes(r));
     if (unexpected.length) problems.push(`unexpected ${unexpected.join(', ')}`);
     for (const r of m.rules) if (!rules.includes(r)) problems.push(`missing ${r}`);

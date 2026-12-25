@@ -958,3 +958,31 @@ test('a limit the patternProperties at the root held already is no break when th
   const names={propertyNames:{pattern:'^z'}};
   assert.deepEqual(broke({...p({pattern:'^a'}),...names},{...p({pattern:'^b'}),...names}),[]);
 });
+
+test('an open object with empty lists, a type no option fits, and a format spelled out as a pattern', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const an=(...o)=>({anyOf:o});
+  const A=(n)=>({type:'object',properties:{a:{...st,maxLength:n}},required:['a']});
+  for(const [n,free] of [['properties',{type:'object',properties:{}}],['required',{type:'object',required:[]}],['both',{type:'object',properties:{},required:[],additionalProperties:true}]])go('1 '+n,'review soft',an(free,A(9)),an(free,A(5)));
+  go('1 closed','BREAK',an({type:'object',properties:{},additionalProperties:false},A(9)),an({type:'object',properties:{},additionalProperties:false},A(5)));
+  const odd={...st,pattern:'^(?=x)\\p{L}+$'};
+  const O=(p,x={})=>({type:'object',properties:{...p,...x},required:Object.keys(p)});
+  const two=(x)=>an(O({a:odd},x),O({b:odd}));
+  go('2 nothing left','BREAK',two({c:{...st,maxLength:3}}),{type:'string',...two({c:st})});
+  go('2 back','soft review',{type:'string',...two({c:st})},two({c:st}));
+  go('2 some left','BREAK',an(st,it),{type:'string',...an(st,it)});
+  const iso='^\\d{4}-\\d{2}-\\d{2}$';
+  const f=(format,x={})=>({...st,format,...x});
+  go('3 date','review soft',f('date'),{...st,pattern:iso});
+  go('3 kept','review',f('date'),f('date',{pattern:iso}));
+  go('3 other','BREAK',f('date'),{...st,pattern:'^\\d{8}$'});
+  go('3 unknown','review soft',f('ulid'),{...st,pattern:'^[0-9A-Z]{26}$'});
+  go('3 email','review soft',f('email'),{...st,pattern:'^[^@]+@[^@]+\\.[a-z]+$'});
+  go('3 none','BREAK',st,{...st,pattern:iso});
+});

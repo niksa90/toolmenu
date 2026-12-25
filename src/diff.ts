@@ -1260,9 +1260,11 @@ export function asSchema(node: unknown): JsonSchema {
   return { 'x-toolmenu-not-a-schema': node } as JsonSchema;
 }
 
-/** Accepts no value at all: `false`, written as a schema. */
+/** Accepts no value at all: `false`, written as a schema, or a union of nothing its own type takes. */
 function acceptsNothing(s: JsonSchema): boolean {
-  return canonical(s.not) === '{}';
+  if (canonical(s.not) === '{}') return true;
+  const options = s.type === undefined ? undefined : unionOptions(s);
+  return !!options?.length && options.every((o) => within(asSchema(o), typesOf({ type: s.type } as JsonSchema)) === undefined);
 }
 
 /** Accepts every value: no keyword that limits one, or an anyOf with such an option. */
@@ -1276,7 +1278,7 @@ function takesAnything(s: JsonSchema): boolean {
 /** Any object at all: a type, and nothing that limits one. */
 function anyObject(s: JsonSchema): boolean {
   const { type, ...rest } = undescribed(s);
-  return (Array.isArray(type) ? type : [type]).includes('object') && Object.keys(rest).every((k) => limitsNothing(k) || (k === 'additionalProperties' && rest[k] === true));
+  return (Array.isArray(type) ? type : [type]).includes('object') && Object.keys(rest).every((k) => limitsNothing(k) || (k === 'additionalProperties' && rest[k] === true) || ((k === 'properties' || k === 'required') && !Object.keys((rest[k] ?? {}) as object).length));
 }
 
 /** Is one of these an option any object fits, whatever this one asked for? */
@@ -1868,7 +1870,8 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
     if (allowedValues(next)?.every((v) => passes(v, before, w.open?.[0]) === true)) w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => r.rule !== 'diff/enum-widened'));
     // A field added to a closed option is a call it refused; to an open one, a narrower option.
     if (w.out.slice(from).some((r) => WIDER.has(r.rule) || (r.rule === 'diff/param-added' && prev.additionalProperties === false))) wider.push(next);
-    if (w.out.slice(from).some(breaks) && covered(prev, newOptions)) {
+    // An option that lost its fields and takes any object now doesn't make up for them itself.
+    if (w.out.slice(from).some(breaks) && covered(prev, anyObject(next) && !anyObject(prev) ? newOptions.filter((o) => o !== next) : newOptions)) {
       w.memory?.dropped.push(at);
       const narrower = w.trial || !freeBeside(prev, newOptions.filter((o) => o !== next)) ? [] : w.out.slice(from).filter(breaks);
       w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => !breaks(r)));

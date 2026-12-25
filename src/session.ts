@@ -1584,8 +1584,8 @@ function paramSchema(tool: MenuTool, param: string): MenuTool['inputSchema'] {
 function enumOf(schema: MenuTool['inputSchema']): unknown[] {
   if (!schema) return [];
   // null unlocks nothing.
-  if (schema.enum?.length) return schema.enum.filter((v) => v !== null);
-  if (schema.items?.enum?.length) return schema.items.enum.filter((v) => v !== null);
+  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum.filter((v) => v !== null);
+  if (Array.isArray(schema.items?.enum)) return schema.items.enum.filter((v) => v !== null);
   return [];
 }
 
@@ -1728,7 +1728,7 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     const schema = t.inputSchema?.properties?.[p];
     const u = found.find((x) => x.tool === t && x.param === p);
     if (u?.values.length) return unlockValue(u, u.values[0]);
-    if (schema?.enum?.length) return JSON.stringify(schema.enum[0]);
+    if (Array.isArray(schema?.enum) && schema.enum.length) return JSON.stringify(schema.enum[0]);
     if (schema?.type === 'boolean') return 'false';
     if (schema?.type === 'integer' || schema?.type === 'number') return '1';
     return 'TODO';

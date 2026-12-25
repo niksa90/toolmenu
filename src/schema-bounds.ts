@@ -59,15 +59,15 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
     const type = typeOfKey(key);
     if (!takes(before, type) || !takes(after, type)) continue;
     if (key === 'pattern') {
-      // Another pattern may take more or less. One added next to a format the schema had
-      // already spells that format out (zod 4 on email, uuid).
+      // Another pattern may take more or less. One added to a format the schema had, or in
+      // its place, spells that format out (zod 4 on email, uuid), unless a value of the format doesn't match it.
       const [a, b] = [before, after].map((s) => typeof s.pattern === 'string' && letsAllThrough(s.pattern));
       if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern && a !== 'all' && b !== 'all' && ![before, after].every((s) => anyOfLength(String(s.pattern)))) continue;
       // Tighter for sure only where an empty string got through and now doesn't.
       // A length, whatever says it: compared as one.
       const asLength = [before, after].every((s) => s.pattern === undefined || anyOfLength(String(s.pattern)));
       if (!asLength && b === 'nearly' && before.pattern === undefined && (limit(before, 'minLength') > 0 || matches(String(after.pattern), ''))) continue;
-      if (before.pattern === undefined && typeof before.format === 'string' && before.format === after.format) continue;
+      if (before.pattern === undefined && typeof before.format === 'string' && !(Object.hasOwn(FORMAT_VALUES, before.format) && matches(String(after.pattern), FORMAT_VALUES[before.format]) === false)) continue;
     }
     if (key === 'multipleOf' && num(before[key]) !== undefined && num(after[key]) !== undefined && multipleUnsure(num(before[key])!, num(after[key])!)) continue;
     if ((key === 'minLength' || key === 'maxLength') && before[key] !== after[key]) {
@@ -160,6 +160,9 @@ export function valueBounds(value: unknown, s: JsonSchema): boolean {
 
 /** How long a string of these formats is. A validator may not check formats, so a length that repeats one is for a person to judge. */
 const FORMAT_LENGTHS: Record<string, Lengths> = { uuid: { min: 36, max: 36 }, date: { min: 10, max: 10 }, 'date-time': { min: 20, max: Infinity }, ipv4: { min: 7, max: 15 }, ipv6: { min: 2, max: 45 }, email: { min: 3, max: Infinity }, 'idn-email': { min: 3, max: Infinity }, uri: { min: 2, max: Infinity }, url: { min: 2, max: Infinity }, iri: { min: 2, max: Infinity }, hostname: { min: 1, max: 253 }, time: { min: 8, max: Infinity }, duration: { min: 3, max: Infinity } };
+
+/** A value every reading of the format takes. */
+const FORMAT_VALUES: Record<string, string> = { uuid: '7f1d2c3a-5b6e-4f70-8a9b-0c1d2e3f4a5b', date: '2025-01-15', 'date-time': '2025-01-15T09:30:00Z', email: 'user@example.com', uri: 'https://example.com', url: 'https://example.com', hostname: 'example.com', ipv4: '192.0.2.1' };
 
 /** What an integer format holds, and a validator may or may not check. */
 const FORMAT_RANGES: Record<string, [number, number]> = {

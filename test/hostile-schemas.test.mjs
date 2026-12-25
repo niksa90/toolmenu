@@ -2,6 +2,8 @@
 // patterns that backtrack. diff says what it can, never throws, and doesn't take all day.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { autoScenario } from '../dist/auto.js';
+import { starterScenario } from '../dist/session.js';
 import { diffMenus } from '../dist/diff.js';
 
 const menu = (x) => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, inputSchema: { type: 'object', properties: { x } } }] });
@@ -79,4 +81,21 @@ test('a pattern slow on every listed value is given up on, not waited for a thou
   const start = performance.now();
   diffMenus(menu('A.'), menu('B.'));
   assert.ok(performance.now() - start < 15_000);
+});
+
+test('a session is planned for an unlock whose parameter holds the wrong thing', () => {
+  const plans = [(m) => autoScenario(m), (m) => autoScenario(m, { everything: true }), (m) => starterScenario(m)];
+  for (const base of BASES) {
+    for (const k of KEYWORDS) {
+      for (const v of JUNK) {
+        const odd = { ...base, [k]: v };
+        for (const toolset of [odd, { anyOf: [odd, { type: 'null' }] }, { type: 'array', items: odd }]) {
+          for (const inputSchema of [{ type: 'object', properties: { toolset }, required: ['toolset'] }, { type: 'object', properties: { toolset }, [k]: v }]) {
+            const menu = { toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 'enable_toolset', description: 'Enable a toolset.', tokens: 1, inputSchema }] };
+            for (const plan of plans) assert.doesNotThrow(() => plan(menu), JSON.stringify(inputSchema));
+          }
+        }
+      }
+    }
+  }
 });

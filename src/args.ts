@@ -22,7 +22,7 @@ const SEARCH_WORDS = /^(q|query|search|search_?query|text|keywords?|terms?|promp
 export function fits(value: unknown, schema: JsonSchema | undefined): boolean {
   if (!schema || typeof schema !== 'object') return true;
   if ('const' in schema && JSON.stringify(schema.const) !== JSON.stringify(value)) return false;
-  if (schema.enum?.length && !schema.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) return false;
+  if (Array.isArray(schema.enum) && schema.enum.length && !schema.enum.some((e) => JSON.stringify(e) === JSON.stringify(value))) return false;
   const branches = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
   if (Array.isArray(branches) && branches.length && !branches.some((b) => fits(value, b))) return false;
   if (schema.type === undefined) return true;
@@ -123,7 +123,7 @@ export function synthesize(schema: JsonSchema | undefined, name = ''): Synthesiz
   if ('default' in schema && fits(schema.default, schema)) return { ok: true, value: schema.default };
   const example = Array.isArray(schema.examples) ? schema.examples.find((e) => fits(e, schema)) : undefined;
   if (example !== undefined) return { ok: true, value: example };
-  if (schema.enum?.length) return { ok: true, value: schema.enum[0] };
+  if (Array.isArray(schema.enum) && schema.enum.length) return { ok: true, value: schema.enum[0] };
   const branches = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
   const type = Array.isArray(schema.type) ? schema.type.find((t) => t !== 'null') : schema.type;
   if (!type && Array.isArray(branches)) {
