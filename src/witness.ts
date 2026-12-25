@@ -3,7 +3,7 @@
  * listed values, and values on and beside each limit. A value the old schema takes and the
  * new one refuses is proof of a breaking change, whatever the comparison made of the rest.
  */
-import { passes } from './accepts.js';
+import { passes, type Open } from './accepts.js';
 import { DATA_KEYWORDS, requiredNames } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
 
@@ -39,42 +39,44 @@ export function hints(...schemas: unknown[]): unknown[] {
 }
 
 /** Values the schema certainly takes, of each kind it has room for. */
-export function witnesses(schema: unknown, pool: unknown[], depth = 0): unknown[] {
-  const s = (isObject(schema) ? schema : {}) as JsonSchema & Record<string, unknown>;
+export function witnesses(schema: unknown, pool: unknown[], open?: Open, depth = 0): unknown[] {
+  const as = (v: unknown) => (isObject(v) ? v : {}) as JsonSchema & Record<string, unknown>;
+  const opened = (n: JsonSchema & Record<string, unknown>) => (typeof n.$ref === 'string' ? { ...as(open?.(n.$ref)), ...n } : n);
+  const s = opened(as(schema));
   const tried: unknown[] = [...pool];
   if (depth < 4) {
     // The node, and each option of its unions and part of its allOf, say what fields and items there are.
-    const nodes = [s, ...[s.anyOf, s.oneOf, s.allOf].flatMap((l) => (Array.isArray(l) ? l.filter(isObject) : []))] as (JsonSchema & Record<string, unknown>)[];
+    const nodes = [s, ...[s.anyOf, s.oneOf, s.allOf].flatMap((l) => (Array.isArray(l) ? l.filter(isObject).map((n) => opened(as(n))) : []))];
     for (const n of nodes) {
-      if (n !== s && (n.anyOf || n.oneOf || n.allOf)) tried.push(...witnesses(n, [], depth + 1));
-      tried.push(...objects(n, s, pool, depth), ...arrays(n, pool, depth));
+      if (n !== s && (n.anyOf || n.oneOf || n.allOf)) tried.push(...witnesses(n, pool, open, depth + 1));
+      tried.push(...objects(n, s, pool, open, depth), ...arrays(n, pool, open, depth));
     }
   }
   const out: unknown[] = [];
   for (const v of tried) {
-    if (passes(v, s) === true) out.push(v);
+    if (passes(v, s, open) === true) out.push(v);
     if (out.length >= MAX_VALUES) break;
   }
   return out;
 }
 
 /** Objects with the required fields, with all of them, and with each field's other values one at a time. */
-function objects(n: JsonSchema, node: JsonSchema, pool: unknown[], depth: number): unknown[] {
+function objects(n: JsonSchema, node: JsonSchema, pool: unknown[], open: Open | undefined, depth: number): unknown[] {
   const properties = { ...(isObject(node.properties) ? node.properties : {}), ...(isObject(n.properties) ? n.properties : {}) } as Record<string, unknown>;
   const required = new Set([...requiredNames(node), ...requiredNames(n)]);
   const names = Object.keys(properties);
   if (!names.length && !required.size) return [{}];
-  const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, witnesses(Object.hasOwn(properties, p) ? properties[p] : {}, pool, depth + 1)]));
+  const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, witnesses(Object.hasOwn(properties, p) ? properties[p] : {}, pool, open, depth + 1)]));
   const of = (list: Iterable<string>) => Object.fromEntries([...list].flatMap((p) => (values.get(p)?.length ? [[p, values.get(p)![0]]] : [])));
   const [least, most] = [of(required), of(values.keys())];
   return [least, most, ...[...values].flatMap(([p, vs]) => vs.slice(0, 12).map((v) => ({ ...least, [p]: v })))];
 }
 
-function arrays(n: JsonSchema, pool: unknown[], depth: number): unknown[] {
+function arrays(n: JsonSchema, pool: unknown[], open: Open | undefined, depth: number): unknown[] {
   const places = Array.isArray(n.prefixItems) ? (n.prefixItems as unknown[]) : [];
   if (!places.length && n.items === undefined && n.type !== 'array' && !(Array.isArray(n.type) && n.type.includes('array'))) return [];
-  const first = places.map((p) => witnesses(p, pool, depth + 1));
-  const rest = witnesses(isObject(n.items) ? n.items : {}, pool, depth + 1);
+  const first = places.map((p) => witnesses(p, pool, open, depth + 1));
+  const rest = witnesses(isObject(n.items) ? n.items : {}, pool, open, depth + 1);
   const least = typeof n.minItems === 'number' ? n.minItems : 0;
   const most = typeof n.maxItems === 'number' ? n.maxItems : Infinity;
   const at = (i: number, pick = i) => (first[i] ?? rest)[pick % Math.max(1, (first[i] ?? rest).length)];
@@ -88,7 +90,7 @@ function arrays(n: JsonSchema, pool: unknown[], depth: number): unknown[] {
 }
 
 /** A value the old schema takes and the new one refuses: undefined when none of those tried is one. */
-export function lostValue(before: JsonSchema, after: JsonSchema, pool = hints(before, after)): { value: unknown } | undefined {
-  for (const value of witnesses(before, pool)) if (passes(value, after) === false) return { value };
+export function lostValue(before: JsonSchema, after: JsonSchema, open: [Open?, Open?] = [], pool = hints(before, after)): { value: unknown } | undefined {
+  for (const value of witnesses(before, pool, open[0])) if (passes(value, after, open[1]) === false) return { value };
   return undefined;
 }

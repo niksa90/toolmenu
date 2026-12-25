@@ -89,6 +89,18 @@ export function mergeAllOf(node: Node): Node {
   return out;
 }
 
+/** anyOf or oneOf with one option, which is that option. Not next to a type: `type: object, anyOf: [{required}]` reads as one union. */
+export function onlyOption(node: Node): Node {
+  const key = Array.isArray(node.anyOf) ? 'anyOf' : 'oneOf';
+  const options = node[key];
+  if (!Array.isArray(options) || options.length !== 1 || !isObject(options[0]) || 'allOf' in node) return node;
+  // Its own text stays its own: a union that lost its other options didn't change its description.
+  if ('description' in options[0]) return node;
+  const { [key]: _o, ...rest } = node;
+  const out = mergeAllOf({ ...rest, allOf: options });
+  return 'allOf' in out ? node : out;
+}
+
 const typeOfValue = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v === 'number' ? (Number.isInteger(v) ? 'integer' : 'number') : typeof v);
 /** The type or types a list of values has: 1 and 2.5 together are numbers. */
 function typesOfValues(values: unknown[]): string | string[] {

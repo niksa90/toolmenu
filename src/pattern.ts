@@ -37,7 +37,8 @@ export function stringFor(schema: JsonSchema, base: string): string | undefined 
   if (typeof schema.pattern === 'string') {
     for (const more of [0, 1, min, 8]) {
       const built = fromPattern(schema.pattern, more);
-      if (built !== undefined) candidates.push(built);
+      // `^cus_` with a minLength of 10 takes more after it.
+      if (built !== undefined) candidates.push(built, sized(built));
     }
     // A pattern the builder can't read (a lookahead) may still be one people have values for.
     candidates.push(FORMATS.uuid, FORMATS.date, FORMATS['date-time'], FORMATS.uri);

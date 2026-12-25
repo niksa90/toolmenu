@@ -16,6 +16,7 @@ const SERVER = ['--', process.execPath, join(FIXTURES, 'output-server.mjs')];
 test('invent: the schema\'s own value first, then a made-up one of the right type', () => {
   assert.equal(invent({ type: 'string', enum: ['a', 'b'] }), 'a');
   assert.equal(invent({ type: 'string', pattern: '^rec_[0-9]+$' }), 'rec_0');
+  assert.equal(invent({ type: 'string', pattern: '^cus_', minLength: 10 }), 'cus_xxxxxx');
   assert.equal(invent({ type: 'integer' }), 1);
   assert.deepEqual(invent({ type: 'array', items: { type: 'string' } }), [INVENTED]);
   assert.deepEqual(invent({ type: 'object', properties: { id: { type: 'string' }, n: { type: 'number' } }, required: ['id'] }), { id: INVENTED });

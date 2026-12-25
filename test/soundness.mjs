@@ -51,7 +51,34 @@ function leaf(r) {
   }
 }
 
+/** The shapes generators write less often: tuples, oneOf over objects, keywords beside a union, definitions that hold themselves. */
+function rare(r, depth) {
+  const sub = () => schema(r, depth + 1);
+  const some = () => Array.from({ length: r.int(2, 3) }, sub);
+  switch (r.pick(['tuple', 'tuple', 'oneOf', 'objects', 'objects', 'beside', 'required', 'nested', 'self', 'self', 'parts'])) {
+    case 'tuple':
+      return { type: 'array', prefixItems: some(), ...(r.chance(0.6) ? { items: r.chance(0.8) ? false : leaf(r) } : {}), ...(r.chance(0.3) ? { minItems: r.int(0, 2) } : {}), ...(r.chance(0.3) ? { maxItems: r.int(1, 3) } : {}) };
+    case 'oneOf':
+      return { oneOf: some() };
+    case 'objects':
+      return { [r.pick(['oneOf', 'anyOf'])]: Array.from({ length: r.int(2, 3) }, () => object(r, depth + 1)) };
+    case 'beside':
+      return { type: 'string', ...(r.chance(0.5) ? { maxLength: r.int(1, 4) } : {}), [r.pick(['anyOf', 'oneOf'])]: [{ minLength: r.int(0, 2) }, { const: r.pick(WORDS) }, { pattern: '^x' }].slice(0, r.int(2, 3)) };
+    case 'required': {
+      const o = object(r, depth + 1);
+      return { ...o, [r.pick(['anyOf', 'oneOf'])]: ['a', 'b'].map((n) => ({ required: [n] })) };
+    }
+    case 'nested':
+      return { anyOf: [{ [r.pick(['oneOf', 'anyOf'])]: some() }, { type: 'null' }] };
+    case 'self':
+      return { $ref: `#/$defs/${r.pick(['E', 'F'])}` };
+    default:
+      return { type: 'object', properties: { a: sub() }, allOf: [{ if: { properties: { a: { const: 'x' } } }, then: { required: ['b'] } }, ...(r.chance(0.5) ? [{ required: ['a'] }] : [])] };
+  }
+}
+
 export function schema(r, depth = 0) {
+  if (r.wild && depth < 3 && r.chance(0.35)) return rare(r, depth);
   if (depth >= 3 || r.chance(0.45)) return leaf(r);
   const maybe = (p, o) => (r.chance(p) ? o() : {});
   switch (r.pick(['object', 'object', 'array', 'map', 'union', 'allOf', 'ref'])) {
@@ -89,7 +116,7 @@ function edited(r, s) {
       if (!node || typeof node !== 'object') return;
       nodes.push([node, set]);
       for (const m of ['properties', '$defs']) for (const k of Object.keys(node[m] ?? {})) visit(node[m][k], (v) => void (node[m][k] = v));
-      for (const l of ['anyOf', 'oneOf', 'allOf']) (node[l] ?? []).forEach((o, i) => visit(o, (v) => void (node[l][i] = v)));
+      for (const l of ['anyOf', 'oneOf', 'allOf', 'prefixItems']) (node[l] ?? []).forEach((o, i) => visit(o, (v) => void (node[l][i] = v)));
       for (const k of ['items', 'additionalProperties']) if (typeof node[k] === 'object') visit(node[k], (v) => void (node[k] = v));
     };
     visit(next, undefined);
@@ -112,6 +139,40 @@ function edited(r, s) {
   return next;
 }
 
+/** The same schema written another way: whatever diff says of it, it isn't a breaking change. */
+function respelled(r, s) {
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (!node || typeof node !== 'object') return node;
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'enum' || k === 'const' || k === 'required') out[k] = v;
+      else if (k === 'properties' || k === '$defs') out[k] = Object.fromEntries(Object.entries(v).map(([n, x]) => [n, walk(x)]));
+      else if (k === '$ref') out[k] = v.replace(/F$/, 'FInput');
+      else out[k] = walk(v);
+    }
+    if (out.$defs) {
+      out.$defs.FInput = out.$defs.F;
+      delete out.$defs.F;
+      return out;
+    }
+    if (!r.chance(0.25)) return out;
+    if ('const' in out && !('enum' in out) && r.chance(0.5)) return { ...Object.fromEntries(Object.entries(out).filter(([k]) => k !== 'const')), enum: [out.const] };
+    if (Array.isArray(out.type) && Object.keys(out).length === 1) return { anyOf: out.type.map((type) => ({ type })) };
+    if (Array.isArray(out.prefixItems) && r.chance(0.5)) {
+      const { prefixItems, items, ...rest } = out;
+      return { ...rest, items: prefixItems, ...(items === undefined ? {} : { additionalItems: items }) };
+    }
+    if (out.type === 'integer' && Number.isInteger(out.minimum) && out.exclusiveMinimum === undefined) return { ...Object.fromEntries(Object.entries(out).filter(([k]) => k !== 'minimum')), exclusiveMinimum: out.minimum - 1 };
+    const pick = r.pick(['allOf', 'anyOf', 'oneOf', 'label', 'description', 'order']);
+    if (pick === 'label') return { ...out, deprecated: true };
+    if (pick === 'description') return { ...out, description: 'Said.' };
+    if (pick === 'order' && Array.isArray(out.anyOf)) return { ...out, anyOf: [...out.anyOf].reverse() };
+    return pick === 'order' ? out : { [pick]: [out] };
+  };
+  return walk(s);
+}
+
 /** A value near what the schema takes: mostly right, sometimes at a limit or past it. */
 function value(r, s, defs, depth = 0) {
   if (s === true || s === undefined || r.chance(0.06)) return r.pick(['x', 'xyz', '', 0, 1, 3, 2.5, true, null, [], ['x', 'x'], {}, { a: 'x' }]);
@@ -119,6 +180,11 @@ function value(r, s, defs, depth = 0) {
   if (s.$ref) return value(r, defs[s.$ref.split('/').pop()], defs, depth + 1);
   if ('const' in s) return s.const;
   if (s.enum) return r.pick(s.enum);
+  // A union or conditions beside fields of its own: the fields, mostly.
+  if (s.properties && (s.anyOf || s.oneOf || s.allOf)) {
+    const { anyOf: _a, oneOf: _o, allOf: _l, ...own } = s;
+    return value(r, { ...own, required: [...(own.required ?? []), ...(r.chance(0.6) ? ['a'] : []), ...(r.chance(0.6) ? ['b'] : [])] }, defs, depth);
+  }
   if (s.allOf) {
     const parts = s.allOf.map((p) => value(r, p, defs, depth + 1));
     return parts.every((p) => p && typeof p === 'object' && !Array.isArray(p)) ? Object.assign({}, ...parts) : parts[0];
@@ -135,7 +201,9 @@ function value(r, s, defs, depth = 0) {
     return type === 'number' && r.chance(0.3) ? n + 0.5 : n;
   }
   if (type === 'array') {
-    const n = r.pick([s.minItems ?? 0, s.maxItems ?? 4, 1, 2]);
+    const places = s.prefixItems ?? [];
+    const n = r.pick([s.minItems ?? 0, s.maxItems ?? 4, 1, 2, places.length]);
+    if (places.length) return Array.from({ length: Math.min(n, 5) }, (_, i) => value(r, places[i] ?? s.items, defs, depth + 1));
     const first = value(r, s.items, defs, depth + 1);
     return Array.from({ length: Math.min(n, 5) }, (_, i) => (i && r.chance(0.7) ? value(r, s.items, defs, depth + 1) : first));
   }
@@ -146,17 +214,41 @@ function value(r, s, defs, depth = 0) {
   return out;
 }
 
+/** A definition with itself inside: a list, a tree, a group of leaves and groups. */
+function holdsItself(r) {
+  const self = { $ref: '#/$defs/F' };
+  const o = object(r, 2);
+  const next = r.pick([self, { anyOf: [self, { type: 'null' }] }, { type: 'array', items: self }, { type: 'array', items: { [r.pick(['anyOf', 'oneOf'])]: [leaf(r), self] } }]);
+  const node = { ...o, properties: { ...(o.properties ?? {}), next } };
+  return r.chance(0.2) ? { anyOf: [node, leaf(r)] } : node;
+}
+
 const menu = (inputSchema) => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', inputSchema, tokens: 1 }] });
 
-/** One random pair: what diff said, and a call that worked and now fails, if one was found. */
-export function trial(seed, tries = 60) {
-  const r = random(seed);
-  const root = (props) => ({ type: 'object', properties: props, required: ['p'], $defs: { D: leaf(r), E: object(r, 2) } });
+/** Ajv's 2020-12 has no draft-07 tuples: the same thing, as it writes them. */
+function modern(node) {
+  if (Array.isArray(node)) return node.map(modern);
+  if (!node || typeof node !== 'object') return node;
+  const out = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, k === 'enum' || k === 'const' ? v : modern(v)]));
+  if (!Array.isArray(out.items)) return out;
+  const { items, additionalItems, ...rest } = out;
+  return { ...rest, prefixItems: items, ...(additionalItems === undefined ? {} : { items: additionalItems }) };
+}
+
+/**
+ * One random pair: what diff said, and a call that worked and now fails, if one was found.
+ * `wild`: the rarer shapes too, and a new parameter beside the change, so a change diff
+ * says nothing of shows. `respell`: the new schema is the old one written another way.
+ */
+export function trial(seed, tries = 60, { wild = false, respell = false } = {}) {
+  const r = Object.assign(random(seed), { wild });
+  const root = (props) => ({ type: 'object', properties: props, required: ['p'], $defs: { D: leaf(r), E: object(r, 2), ...(wild ? { F: holdsItself(r) } : {}) } });
   const before = root({ p: schema(r), q: leaf(r) });
-  const after = edited(r, before);
+  const after = respell ? respelled(r, before) : edited(r, before);
+  if (wild) after.properties.extra = {};
   // ownProperties: a parameter named constructor isn't the one every object inherits.
   const ajv = new Ajv({ ownProperties: true, strict: false, validateFormats: false, logger: false });
-  const [was, now] = [ajv.compile(before), ajv.compile(after)];
+  const [was, now] = [ajv.compile(before), ajv.compile(modern(after))];
   let broken;
   for (let i = 0; i < tries && broken === undefined; i++) {
     const v = value(r, i % 4 === 3 ? after : before, before.$defs);

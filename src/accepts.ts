@@ -22,11 +22,14 @@ const isType = (v: unknown, t: unknown): boolean =>
 /** Keywords that limit nothing, or that another one's check reads. */
 const SILENT = new Set(['default', '$schema', '$id', '$defs', 'definitions', 'additionalItems']);
 
-export function passes(value: unknown, schema: unknown, depth = 0): Answer {
+/** What a $ref points to, where the caller knows. */
+export type Open = (ref: string) => JsonSchema | undefined;
+
+export function passes(value: unknown, schema: unknown, open?: Open, depth = 0): Answer {
   if (typeof schema === 'boolean') return schema;
   if (!isObject(schema) || depth > 32) return undefined;
   const s = schema as JsonSchema & Record<string, unknown>;
-  const go = (v: unknown, sub: unknown) => passes(v, sub, depth + 1);
+  const go = (v: unknown, sub: unknown) => passes(v, sub, open, depth + 1);
   const answers: Answer[] = [];
   for (const [k, x] of Object.entries(s)) {
     if (SILENT.has(k) || limitsNothing(k)) continue;
@@ -39,10 +42,17 @@ export function passes(value: unknown, schema: unknown, depth = 0): Answer {
     else if (k === 'allOf') answers.push(Array.isArray(x) ? all(x.map((o) => go(value, o))) : undefined);
     else if (k === 'anyOf') answers.push(Array.isArray(x) ? any(x.map((o) => go(value, o))) : undefined);
     else if (k === 'oneOf') answers.push(Array.isArray(x) ? exactlyOne(x.map((o) => go(value, o))) : undefined);
-    else if (k === 'not') {
+    else if (k === '$ref') {
+      const target = typeof x === 'string' ? open?.(x) : undefined;
+      // Steps through definitions count for more: one that only points to itself has no end.
+      answers.push(target && passes(value, target, open, depth + 8));
+    } else if (k === 'not') {
       const a = go(value, x);
       answers.push(a === undefined ? undefined : !a);
-    } else if (k === 'required') answers.push(!isObject(value) || (Array.isArray(x) && x.every((n) => Object.hasOwn(value, n as string))));
+    } else if (k === 'required') {
+      // Draft-03's `required: true` names nothing.
+      if (Array.isArray(x)) answers.push(!isObject(value) || x.every((n) => Object.hasOwn(value, n as string)));
+    }
     else if (k === 'properties') {
       if (isObject(value) && isObject(x)) answers.push(all(Object.keys(x).filter((n) => Object.hasOwn(value, n)).map((n) => go(value[n], x[n]))));
     } else if (k === 'additionalProperties') {

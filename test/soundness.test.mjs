@@ -27,6 +27,27 @@ test('differential: a random schema change that turns a working call away is bre
   assert.ok(review <= broke / 50, `${review} of ${broke} breaking pairs were left as "review it"`);
 });
 
+test('differential, rarer shapes: tuples, oneOf over objects, keywords beside a union, definitions that hold themselves', () => {
+  const missed = [];
+  let broke = 0;
+  for (let seed = 1; seed <= 500; seed++) {
+    const t = trial(seed, 40, { wild: true });
+    if (t.broken === undefined) continue;
+    broke++;
+    if (!t.breaking.length && !t.review) missed.push(`seed ${seed}: ${JSON.stringify(t.broken)} passed ${JSON.stringify(t.before)} and fails ${JSON.stringify(t.after)}; diff said ${t.findings.map((f) => f.rule).join(', ')}`);
+  }
+  assert.ok(broke > 100, `only ${broke} pairs broke a call`);
+  assert.deepEqual(missed, []);
+});
+
+test('differential: a schema written another way is never a breaking change', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    const t = trial(seed, 15, { wild: true, respell: true });
+    assert.equal(t.broken, undefined, `seed ${seed}: the generator changed what the schema takes`);
+    assert.deepEqual(t.breaking.map((f) => f.message), [], `seed ${seed}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);
+  }
+});
+
 const p = (schema) => menuOf([{ name: 't', description: 'T.', inputSchema: { type: 'object', properties: { p: schema } } }]);
 const diff = (a, b) => diffMenus(p(a), p(b));
 const said = (d) => d.findings.map((f) => `${f.severity} ${f.message.replace(/`/g, '')}`);
@@ -407,4 +428,37 @@ test('a union with keywords beside it, labels, values its own limits refuse, who
   sh('step 3','BREAK',it,mu(1.5));
   sh('unique one','soft',{type:'array',items:st,maxItems:1},{type:'array',items:st,maxItems:5,uniqueItems:true});
   sh('unique','BREAK',{type:'array',items:st,maxItems:2},{type:'array',items:st,maxItems:2,uniqueItems:true});
+});
+
+test('recursive definitions and oneOf options: what a definition or an option newly takes, or refuses, is said wherever it is used', () => {
+  const e = { extra: { type: 'string' } };
+  const m = (schema, more = {}, defs) => menuOf([{ name: 't', description: 'T.', inputSchema: { type: 'object', properties: { p: schema, ...more }, ...(defs ? { $defs: defs } : {}) } }]);
+  // BREAK: turns a call away. review: can't be told. soft: said, and safe. same: no change to say.
+  const sh = (label, want, a, b, o = {}) => {
+    const f = diffMenus(m(a, {}, o.d), m(b, o.y, o.d2 ?? o.d)).findings.filter((x) => x.rule !== 'diff/schema-equivalent' && !/extra/.test(x.message));
+    const got = f.some((x) => x.class === 'breaking') ? 'BREAK' : f.some((x) => x.rule === 'diff/schema-other') ? 'review' : f.length ? 'soft' : 'same';
+    assert.ok(want.split('|').includes(got), `${label}: ${got}, not ${want}: ${f.map((x) => x.message).join(' / ')}`);
+  };
+  const st={type:'string'},it={type:'integer'},nul={type:'null'};
+  const ob=(p,r=[],x={})=>({type:'object',properties:p,required:r,...x});
+  const ref=(n)=>({$ref:'#/$defs/'+n});
+  const Ki=(F)=>({Filter:ob({kids:{type:'array',items:F}}),Tree:ob({kids:{type:'array',items:{}}})});
+  const an={anyOf:[ref('Filter'),ref('Tree')]};
+  sh('dropped pair, any first','BREAK|review',an,an,{y:{only:ref('Filter')},x:{only:ref('Filter')},d:Ki(ref('Filter')),d2:Ki(st)});
+  sh('oneOf option drops a field','BREAK|review',{oneOf:[ob({url:st},['url']),ob({path:st,url:it},['path'])]},{oneOf:[ob({url:st},['url']),ob({path:st},['path'])]});
+  const cl={additionalProperties:false};
+  sh('oneOf closed option gains a field','BREAK|review',{oneOf:[ob({url:st},['url'],cl),ob({path:st,url:it},['path'],cl)]},{oneOf:[ob({url:st,path:st},['url'],cl),ob({path:st,url:st},['path'],cl)]});
+  const uo=(r)=>({anyOf:[{oneOf:[ob({url:st},['url']),ob({url:st,path:st},r)]},nul]});
+  sh('nullable oneOf','BREAK|review',uo(['url','path']),uo(['url']));
+  const G=(r)=>({Leaf:ob({field:st},['field']),Group:ob({children:{type:'array',items:{oneOf:[ref('Leaf'),ref('Group')]}}},r)});
+  sh('recursive group overlaps','BREAK|review',ref('Group'),ref('Group'),{d:G(['children']),d2:G([])});
+  const NR=(n,x={})=>({[n]:ob({name:st,left:ref(n),right:{...ref(n),...x}})});
+  sh('beside a renamed ref','BREAK',ref('Node'),ref('NodeInput'),{y:e,d:NR('Node'),d2:NR('NodeInput',{required:['name']})});
+  sh('text beside a renamed ref','soft',ref('Node'),ref('NodeInput'),{y:e,d:NR('Node',{description:'a'}),d2:NR('NodeInput',{description:'b'})});
+  const xs={type:'object',properties:{a:st}};for(const r of [true,false])sh('draft-03 required '+r,'same|soft|review',xs,{...xs,required:r});
+  sh('one-option oneOf','same',{},{oneOf:[{}]});sh('one-option oneOf with text','soft|same',{},{oneOf:[{description:'Any.'}]});
+  sh('one-option all types','same',{},{oneOf:[{type:['array','boolean','null','number','object','string']}]});
+  sh('one-option anyOf','same',st,{anyOf:[st]});
+  const Lp={A:{anyOf:[ref('A'),{anyOf:[ref('A'),ref('A')]},st]}};
+  sh('points to itself','soft|same|review',ref('A'),{...ref('A'),description:'x'},{d:Lp});
 });

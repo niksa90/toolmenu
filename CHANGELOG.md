@@ -24,7 +24,7 @@
 - `diff` compares an object that gains its first `properties` or `required`, a map's values
   (`additionalProperties: { … }`), schemas that are just `true` or `false`, and a parameter
   named like something every JavaScript object has (`constructor`). A changed `title`,
-  `examples` or `x-google-enum-descriptions` inside a schema is `diff/description`, not an
+  `examples`, `deprecated` or `x-google-enum-descriptions` inside a schema is `diff/description`, not an
   unclassified keyword; so is text inside an `allOf` part, a `$ref`'s target or a tuple's place.
 - `diff` follows a recursive `$ref` to compare it with what replaced it, and checks an enum's
   values one by one against the new schema: an enum loosened to a type that takes them all is
