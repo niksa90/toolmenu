@@ -944,3 +944,17 @@ test('limits a not or an allOf part held already, parameters whose names start a
   assert.ok(f.some(x=>x.message.includes(k)),k+' '+v+' '+JSON.stringify(f))}
   for(const x of [{required:'a'},{additionalProperties:5},{additionalProperties:'x'},{required:[1]},{patternProperties:5},{propertyNames:3}])if(!F(O({a:{...st,description:'A.'}}),O({a:{...st,description:'B.'}},x)).some(f=>f.rule!=='diff/description'))assert.fail('silent: '+JSON.stringify(x));
 });
+
+test('a limit the patternProperties at the root held already is no break when the field says it too', () => {
+  const st = { type: 'string' };
+  const root=(s)=>({toolmenu:1,server:{},capturedAt:'',totalTokens:1,tools:[{name:'t',description:'T.',tokens:1,inputSchema:{type:'object',...s}}]});
+  const broke=(a,b)=>diffMenus(root(a),root(b)).findings.filter(f=>f.class==='breaking').map(f=>f.message);
+  const five={patternProperties:{'^a':{...st,maxLength:5}}};
+  const p=(x)=>({properties:{ab:{...st,...x}}});
+  assert.deepEqual(broke({...p({}),...five},{...p({maxLength:5}),...five}),[]);
+  assert.deepEqual(broke({...p({}),...five},p({maxLength:5})),[]);
+  assert.equal(broke({...p({}),...five},{...p({maxLength:3}),...five}).length,1);
+  assert.equal(broke(p({}),{...p({maxLength:5}),...five}).length,1);
+  const names={propertyNames:{pattern:'^z'}};
+  assert.deepEqual(broke({...p({pattern:'^a'}),...names},{...p({pattern:'^b'}),...names}),[]);
+});

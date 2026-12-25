@@ -848,12 +848,21 @@ function compareDefinitions(w: Walk, name: string, oldS: JsonSchema, newS: JsonS
 function proveBreaks(w: Walk, before: JsonSchema, after: JsonSchema): void {
   const spend = budget();
   const of = parameterOf(w.tool, before, after);
-  for (const [p, schema] of Object.entries(before.properties ?? {})) {
-    const next = after.properties && Object.hasOwn(after.properties, p) ? asSchema(after.properties[p]) : undefined;
+  // With what the patterns its name matches ask of it, where they can be run.
+  const whole = (s: JsonSchema, p: string): JsonSchema => {
+    const more = Object.entries((s.patternProperties ?? {}) as Record<string, JsonSchema>).filter(([pattern]) => matches(pattern, p)).map(([, v]) => asSchema(v));
+    const own = asSchema(s.properties![p]);
+    return more.length ? (unspelled({ allOf: [own, ...more] }) as JsonSchema) : own;
+  };
+  for (const p of Object.keys(before.properties ?? {})) {
+    // A name no call could send.
+    if (before.propertyNames !== undefined && passes(p, asSchema(before.propertyNames)) === false) continue;
+    const schema = whole(before, p);
+    const next = after.properties && Object.hasOwn(after.properties, p) ? whole(after, p) : undefined;
     if (!next || canonical(schema) === canonical(next)) continue;
     const at = `${w.tool}.${p}`;
     if (w.out.some((r) => r.tool === w.tool && DIFF_RULES[r.rule].class === 'breaking' && of(r.place) === p)) continue;
-    const lost = lostValue(asSchema(schema), next, w.open, spend);
+    const lost = lostValue(schema, next, w.open, spend);
     if (lost) say(w, 'diff/constraint-tightened', at, `: no longer lets through ${values([lost.value])}`, 'Calls that send it fail validation.', [schema, next], { fix: `Keep accepting it for one release, or ${BREAKING_RELEASE}.` });
   }
 }

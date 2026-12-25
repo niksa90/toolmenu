@@ -265,3 +265,21 @@ test('an object its own schema turns away is filled further, union or not', () =
   const ruled = sent({ type: 'object', properties: { k: { enum: ['a', 'b'] }, v: str }, required: ['k'], allOf: [{ if: { properties: { k: { const: 'a' } } }, then: { required: ['v'] } }] });
   assert.ok(ruled.k === 'b' || typeof ruled.v === 'string', JSON.stringify(ruled));
 });
+
+test('an optional unlock parameter runs every value it lists, null aside', () => {
+  const sets = { type: 'string', enum: ['alpha', 'beta', 'gamma'] };
+  const ref = { $ref: '#/$defs/Toolset' };
+  const none = { type: 'null' };
+  for (const [toolset, list] of [
+    [{ anyOf: [ref, none], default: null }, false],
+    [{ anyOf: [none, sets] }, false],
+    [{ oneOf: [ref, { const: null }] }, false],
+    [{ type: ['string', 'null'], enum: ['alpha', 'beta', 'gamma', null] }, false],
+    [{ anyOf: [{ type: 'array', items: ref }, none] }, true],
+  ]) {
+    const tool = { name: 'enable_toolset', description: 'Enable a toolset.', tokens: 1, annotations: { readOnlyHint: true }, inputSchema: { type: 'object', $defs: { Toolset: sets }, properties: { toolset } } };
+    const plan = autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [tool] });
+    const sent = plan.scenario.steps.filter((s) => s.tool === 'enable_toolset').map((s) => s.args.toolset);
+    assert.deepEqual(sent, ['alpha', 'beta', 'gamma', 'alpha'].map((v) => (list ? [v] : v)), JSON.stringify(toolset));
+  }
+});

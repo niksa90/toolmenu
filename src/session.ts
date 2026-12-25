@@ -10,7 +10,7 @@ import { buildMenu, toolDefinition } from './menu.js';
 import { connectPatiently, isContainerWrapper, MAIN_SEED, probeMenu, probeSameEra, probeVariance, seeded } from './probe.js';
 import { outsideModel, varianceFinding } from './rules/determinism.js';
 import { classifyFailure, connectionLost, errorWords, structuredError, FAILURE_LABELS, httpStatus, patiently, RATE_LIMIT_WAITS_MS, quotedSentence, RATE_LIMITED, serverWords, SETUP_FAILURES, setupFailureAdvice, tooMany, waitedFor, whyNot, type FailureClass } from './failures.js';
-import type { Era, Finding, Menu, MenuTool, Severity } from './types.js';
+import type { Era, Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { leadingJson } from './catalog.js';
 import { allDifferences, describeToolDifference } from './difference.js';
@@ -1573,15 +1573,19 @@ function isWriteLike(t: MenuTool): boolean {
   return verb !== undefined && WRITE_VERBS.has(verb);
 }
 
-/** A parameter's schema with its $refs followed: pydantic writes an enum as one. */
+/** A parameter's schema with its $refs followed, and without the null beside it: pydantic writes an enum as a $ref, and an optional one as an anyOf with null. */
 function paramSchema(tool: MenuTool, param: string): MenuTool['inputSchema'] {
-  return resolveRefs(tool.inputSchema)?.properties?.[param];
+  const schema = resolveRefs(tool.inputSchema)?.properties?.[param];
+  const options = schema?.anyOf ?? schema?.oneOf;
+  const real = Array.isArray(options) ? (options as JsonSchema[]).filter((o) => o && typeof o === 'object' && o.type !== 'null' && o.const !== null) : [];
+  return real.length === 1 ? real[0] : schema;
 }
 
 function enumOf(schema: MenuTool['inputSchema']): unknown[] {
   if (!schema) return [];
-  if (schema.enum?.length) return schema.enum;
-  if (schema.items?.enum?.length) return schema.items.enum;
+  // null unlocks nothing.
+  if (schema.enum?.length) return schema.enum.filter((v) => v !== null);
+  if (schema.items?.enum?.length) return schema.items.enum.filter((v) => v !== null);
   return [];
 }
 
