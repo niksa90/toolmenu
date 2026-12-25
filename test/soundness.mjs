@@ -299,6 +299,7 @@ export function trial(seed, tries = 60, { wild = false, respell = false, nullabl
   }
   const d = diffMenus(menu(before), menu(after));
   const breaking = d.findings.filter((f) => f.class === 'breaking');
-  const review = d.findings.some((f) => f.rule === 'diff/schema-other');
+  // Not the last resort, said where nothing else was: here that's a miss.
+  const review = d.findings.some((f) => f.rule === 'diff/schema-other' && !/in a way toolmenu doesn't classify/.test(f.message));
   return { before, after, broken, breaking, review, findings: d.findings };
 }

@@ -665,6 +665,7 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
   drain(walk);
   if (walk.memory!.dropped.length) compareDeeper(walk);
   proveBreaks(walk, a!, b!);
+  if (expanded) neverSilent(walk, a!, b!);
   // Compared as written (too large to expand): the parameters hold $refs, so
   // what they point to is compared here, definition by definition, by name. A
   // narrowed enum inside one is still breaking.
@@ -847,6 +848,18 @@ function proveBreaks(w: Walk, before: JsonSchema, after: JsonSchema): void {
     if (w.out.some((r) => r.tool === w.tool && DIFF_RULES[r.rule].class === 'breaking' && inside(r.place))) continue;
     const lost = lostValue(asSchema(schema), next, w.open, spend);
     if (lost) say(w, 'diff/constraint-tightened', at, `: no longer lets through ${values([lost.value])}`, 'Calls that send it fail validation.', [schema, next], { fix: `Keep accepting it for one release, or ${BREAKING_RELEASE}.` });
+  }
+}
+
+/** A parameter that changed, with nothing said of it: said as such, whatever else the tool's findings are. */
+function neverSilent(w: Walk, before: JsonSchema, after: JsonSchema): void {
+  const next = oldNames(after, w.memory!.pairs) as JsonSchema;
+  const written = (s: unknown) => canonical(sortSets(sameTypes(s)));
+  for (const [p, schema] of Object.entries(before.properties ?? {})) {
+    if (!next.properties || !Object.hasOwn(next.properties, p) || written(schema) === written(next.properties[p])) continue;
+    const at = `${w.tool}.${p}`;
+    if (w.out.some((r) => r.tool === w.tool && r.place !== undefined && (r.place === at || (r.place.startsWith(at) && /^[.[(]/.test(r.place.slice(at.length)))))) continue;
+    say(w, 'diff/schema-other', at, " changed in a way toolmenu doesn't classify", '', [schema, next.properties[p]], { fix: 'Review it by hand.' });
   }
 }
 
@@ -1754,6 +1767,8 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
     compareSchema(own, `${at}(${k})`, prev, next, depth + 1);
     drain(own);
     const breaks = (r: Raw) => DIFF_RULES[r.rule].class === 'breaking';
+    // Values another option of the old union listed: nothing new gets through.
+    if (allowedValues(next)?.every((v) => passes(v, before, w.open?.[0]) === true)) w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => r.rule !== 'diff/enum-widened'));
     // A field added to a closed option is a call it refused; to an open one, a narrower option.
     if (w.out.slice(from).some((r) => WIDER.has(r.rule) || (r.rule === 'diff/param-added' && prev.additionalProperties === false))) wider.push(next);
     if (w.out.slice(from).some(breaks) && covered(prev, newOptions)) {
@@ -1914,14 +1929,16 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
   }
   if (!lost.size) {
     // A oneOf that is an option of another union: what it refuses, another option may take.
+    const unions = (s: JsonSchema): JsonSchema[] => [s, ...[s.anyOf, s.oneOf].flatMap((l) => (Array.isArray(l) ? l.flatMap((x) => unions(asSchema(x))) : []))];
+    const there = [...unions(before), ...(unionOptions(before) ?? []).map(asSchema)];
     const outer = Array.isArray(after.oneOf) ? after.oneOf : Array.isArray(after.anyOf) ? after.anyOf : [];
     for (const o of outer.map(asSchema)) {
       // Only one that wasn't there, as the whole or as one of its options.
-      if (!Array.isArray(o.oneOf) || [before, ...(unionOptions(before) ?? []), ...[before.anyOf, before.oneOf].flatMap((l) => (Array.isArray(l) ? (l as JsonSchema[]) : []))].some((x) => same(asSchema(x), o))) continue;
+      if (!exclusive(o) || there.some((x) => same(x, o))) continue;
       const own: Walk = { ...w, out: [] };
       compareOverlaps(own, at, before, o, depth, wider, whole);
       for (const r of own.out.slice(0, 1)) {
-        say(w, 'diff/schema-other', at, r.rule === 'diff/schema-other' ? r.head! : `${r.head!}, inside one option of the union`, r.tail!, [before, after], { fix: 'Review it by hand, or use anyOf.' });
+        say(w, 'diff/schema-other', at, r.rule === 'diff/schema-other' || r.head!.endsWith('option of the union') ? r.head! : `${r.head!}, inside one option of the union`, r.tail!, [before, after], { fix: 'Review it by hand, or use anyOf.' });
       }
       if (own.out.length) return;
     }

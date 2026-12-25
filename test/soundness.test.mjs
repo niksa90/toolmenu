@@ -9,6 +9,9 @@ import { trial } from './soundness.mjs';
 // says which calls those are (test/soundness.mjs); no such change may read as safe.
 const SEEDS = 1200;
 
+// Said of a parameter that changed when no comparison had anything to say of it.
+const lastResort = (f) => /in a way toolmenu doesn't classify/.test(f.message);
+
 test('differential: a random schema change that turns a working call away is breaking, or a "review it"', () => {
   const missed = [];
   let broke = 0;
@@ -519,7 +522,7 @@ test('definitions written out or renamed, fields moved to a pattern, ranges spli
   const st={type:'string'},it={type:'integer'},nu={type:'number'},nul={type:'null'};const ref=n=>({$ref:'#/$defs/'+n});
   const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
   const go = (name, want, a, b, d, d2) => {
-    const { findings } = diffMenus(menu(a, d), menu(b, d2 ?? d, true));
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => !lastResort(f));
     const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : 'soft';
     assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
   };
@@ -555,7 +558,7 @@ test('keywords beside a $ref, limits only in name, patterns nobody can run, and 
   const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
   const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
   const go = (name, want, a, b, d, d2) => {
-    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
     const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
     assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
   };
@@ -594,7 +597,7 @@ test('a pattern on names, keywords of a type the value may not have, and lengths
   const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
   const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
   const go = (name, want, a, b, d, d2) => {
-    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
     const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
     assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
   };
@@ -621,7 +624,7 @@ test('what reads as a break and no value shows is for review, and a real one sti
   const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
   const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
   const go = (name, want, a, b, d, d2) => {
-    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
     const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
     assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
   };
@@ -661,7 +664,7 @@ test('limits that give way to a list of values, and ranges beside a limit of ano
   const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
   const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
   const go = (name, want, a, b, d, d2) => {
-    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
     const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
     assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
   };
@@ -680,7 +683,7 @@ test('labels and limits beside an option that takes anything, and a field descri
   const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
   const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
   const go = (name, want, a, b, d, d2) => {
-    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
     const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
     assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
   };
@@ -703,4 +706,34 @@ test('labels and limits beside an option that takes anything, and a field descri
   go('4 length','BREAK',{anyOf:[{},bo]},{anyOf:[{},bo],maxLength:5});
   go('4 looser','soft',{anyOf:[{},bo],maxLength:5},{anyOf:[{},bo]});
   go('4 options','BREAK',{anyOf:[{},bo]},{anyOf:[st,bo],maxLength:5});
+});
+
+test('a format on a number, a oneOf two unions deep, and a default on one of the listed values', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const N={type:'null'},ob=(p,x={})=>({type:'object',properties:p,...x});
+  go('1 int32','review',it,{...it,format:'int32'});
+  go('1 number','review',{...nu,format:'float'},{...nu,format:'double'});
+  const U=(k)=>({[k]:['a','b','c'].map(r=>ob({[r]:st},{required:[r]}))});
+  const deep=(u)=>({anyOf:[{anyOf:[u,N]},st]});
+  go('2 deep','BREAK review',deep(U('anyOf')),deep(U('oneOf')));
+  go('2 place','BREAK review',{type:'array',prefixItems:[deep(U('anyOf'))]},{type:'array',prefixItems:[deep(U('oneOf'))]});
+  go('2 same','silent',deep(U('oneOf')),deep(U('oneOf')));
+  go('2 third','BREAK review',deep({oneOf:U('oneOf').oneOf.slice(0,2)}),deep(U('oneOf')));
+  const L=(x,y={})=>({anyOf:[{...st,const:'a',...x},{...st,const:'b',...y}]});
+  const M=(a,b)=>diffMenus(menu(a),menu(b)).findings.map(f=>f.rule);
+  assert.deepEqual(M(L({default:'a'}),L({})),['diff/param-default']);
+  assert.ok(!M(L({maxLength:5},{maxLength:5}),L({})).includes('diff/enum-widened'));
+  assert.ok(M(L({maxLength:5}),{anyOf:[...L({}).anyOf,{const:'c'}]}).some(r=>/widened/.test(r)));
+});
+
+test('a parameter that changed is never left out because another one has findings', () => {
+  const pair = (x) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: x } }]);
+  const d = diffMenus(pair({ a: { type: 'string', minLength: 1, maxLength: 10 }, b: { type: 'string' } }), pair({ a: { type: 'string', pattern: '^[\\s\\S]{1,10}$' }, b: { type: 'integer' } }));
+  assert.deepEqual(d.findings.map((f) => f.message.split('.')[1].slice(0, 2) + ' ' + f.class), ['b` breaking', 'a` notice']);
 });

@@ -84,7 +84,7 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
 
 /** Bound keywords of a type one of the two doesn't take: a call sends no value they'd read on both sides. */
 export function idle(before: JsonSchema, after: JsonSchema): string[] {
-  return [...BOUND_KEYS, 'format'].filter((k) => [before, after].some((s) => !takes(s, k === 'format' ? 'string' : typeOfKey(k))));
+  return [...BOUND_KEYS, 'format'].filter((k) => [before, after].some((s) => (k === 'format' ? !takes(s, 'string') && !takes(s, 'number') : !takes(s, typeOfKey(k)))));
 }
 
 interface End {

@@ -171,21 +171,25 @@ export function literalUnion(node: Node): Node {
   const values: unknown[] = [];
   const texts: string[] = [];
   for (const o of options) {
-    if (!isObject(o) || !Object.keys(o).every((k) => LITERAL_KEYS.has(k) || (limitsNothing(k) && k !== 'x-mcp-header'))) return node;
+    if (!isObject(o) || !Object.keys(o).every((k) => LITERAL_KEYS.has(k) || (k === 'default' && !('default' in node)) || (limitsNothing(k) && k !== 'x-mcp-header'))) return node;
     const own = 'const' in o ? [o.const] : Array.isArray(o.enum) ? o.enum : undefined;
     if (!own || ('const' in o && 'enum' in o)) return node;
     // A type its values don't have rejects them: leave that alone.
     const types = o.type === undefined ? undefined : Array.isArray(o.type) ? o.type : [o.type];
     if (types && !own.every((v) => types.includes(typeOfValue(v)) || (typeOfValue(v) === 'integer' && types.includes('number')))) return node;
     values.push(...own);
-    const labels = Object.entries(o).filter(([k, v]) => !LITERAL_KEYS.has(k) && v !== false).map(([k, v]) => (v === true ? k : `${k} ${JSON.stringify(v)}`));
+    const labels = Object.entries(o).filter(([k, v]) => !LITERAL_KEYS.has(k) && k !== 'default' && v !== false).map(([k, v]) => (v === true ? k : `${k} ${JSON.stringify(v)}`));
     const text = [o.title, o.description, ...labels].filter((t): t is string => typeof t === 'string' && t !== '').join(': ');
     if (text) texts.push(`${own.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join(', ')}: ${text}`);
   }
   // oneOf takes a value exactly one option has: a repeated one is refused.
   const distinct = new Set(values.map((v) => JSON.stringify(v)));
   if (distinct.size !== values.length && key === 'oneOf') return node;
+  // A default on an option is the parameter's. Two of them say nothing one place can.
+  const defaults = options.filter((o: Node) => 'default' in o) as Node[];
+  if (defaults.length > 1) return node;
   const { [key]: _options, ...rest } = node;
+  if (defaults.length) rest.default = defaults[0].default;
   const unique = [...distinct].map((v) => JSON.parse(v) as unknown);
   const description = [...(typeof node.description === 'string' ? [node.description] : []), ...texts].join(' ');
   return { ...rest, ...(node.type === undefined ? { type: typesOfValues(unique) } : {}), enum: unique, ...(description ? { description } : {}) };

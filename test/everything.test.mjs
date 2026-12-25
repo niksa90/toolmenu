@@ -234,3 +234,10 @@ test('a number is the first the limits allow from the low end, not the largest',
   assert.equal(value({ type: 'integer', maximum: -5, multipleOf: 10 }), -10);
   assert.equal(value({ type: 'number', exclusiveMinimum: 0, maximum: 0.5 }), 0.5);
 });
+
+test("a draft-07 tuple's default is judged place by place", () => {
+  const args = (cell) => autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { cell }, required: ['cell'] } }] }, {}).scenario.steps.find((s) => s.kind === 'call')?.args.cell;
+  const tuple = { type: 'array', items: [{ type: 'string', pattern: '^[A-Z]+$' }, { type: 'integer' }], additionalItems: { type: 'boolean' } };
+  assert.deepEqual(args({ ...tuple, default: ['A', 1] }), ['A', 1]);
+  assert.deepEqual(args({ type: 'array', items: [{ type: 'number' }, { type: 'number' }], additionalItems: { type: 'boolean' }, default: [3, 4] }), [3, 4]);
+});

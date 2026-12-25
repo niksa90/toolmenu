@@ -40,7 +40,10 @@ export function fits(value: unknown, schema: JsonSchema | undefined): boolean {
       case 'number':
         return typeof value === 'number' && Number.isFinite(value);
       case 'array':
-        return Array.isArray(value) && (!schema.items || value.every((v) => fits(v, schema.items)));
+        {
+        const { first, rest } = itemSchemas(schema);
+        return Array.isArray(value) && value.every((v, i) => fits(v, i < first.length ? first[i] : rest));
+      }
       case 'object':
         return !!value && typeof value === 'object' && !Array.isArray(value);
       default:
