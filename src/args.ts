@@ -1,6 +1,8 @@
 import { requiredNames } from './schema-spelling.js';
 import { resolveRefs } from './diff.js';
+import { passes } from './accepts.js';
 import { freshPatterns } from './regexp.js';
+import { hints, witnesses } from './witness.js';
 import { stringFor } from './pattern.js';
 import { valueBounds } from './schema-bounds.js';
 import type { JsonSchema } from './types.js';
@@ -185,8 +187,13 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
       return numberFor(schema) ?? 1;
     case 'array': {
       // Told apart where they have to be: "toolmenu-test", "toolmenu-test-2".
-      const distinct = (v: unknown, i: number) => (schema.uniqueItems === true && i > 0 ? (typeof v === 'string' ? `${v}-${i + 1}` : typeof v === 'number' ? v + i : v) : v);
-      return arrayFor(schema, (item, i) => ({ ok: true, value: distinct(invent(item, name, depth + 1), i) })) ?? [invent(itemSchemas(schema).rest, name, depth + 1)];
+      const used = new Set<string>();
+      const distinct = (v: unknown, item: JsonSchema | undefined, i: number) => {
+        const value = schema.uniqueItems === true && used.has(JSON.stringify(v)) ? (another(v, item ?? {}, i).find((x) => !used.has(JSON.stringify(x)) && passes(x, item ?? {}) !== false) ?? v) : v;
+        used.add(JSON.stringify(value));
+        return value;
+      };
+      return arrayFor(schema, (item, i) => ({ ok: true, value: distinct(invent(item, name, depth + 1), item, i) })) ?? [invent(itemSchemas(schema).rest, name, depth + 1)];
     }
     case 'object': {
       const out: Record<string, unknown> = {};
@@ -200,6 +207,24 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
     default:
       return INVENTED;
   }
+}
+
+/** Other values like `v`, for a list that takes each one once: in the item's format, or a little further along. */
+function another(v: unknown, item: JsonSchema, i: number): unknown[] {
+  if (typeof v === 'number') {
+    const step = typeof item.multipleOf === 'number' ? item.multipleOf : 1;
+    return [v + i * step, v - i * step];
+  }
+  if (typeof v !== 'string') return witnesses(item, hints(item));
+  if (typeof item.format === 'string') {
+    if (item.format === 'uuid') return [`${v.slice(0, -2)}${(16 + i).toString(16)}`];
+    if (item.format === 'date' || item.format === 'date-time') return [v.replace(/^(\d{4}-\d\d)-\d\d/, `$1-${String(2 + (i % 27)).padStart(2, '0')}`)];
+    if (item.format === 'email') return [v.replace('@', `${i + 1}@`)];
+    if (item.format === 'uri' || item.format === 'url') return [`${v.replace(/\/$/, '')}/${i + 1}`];
+  }
+  const tail = String(i + 1);
+  // One more, or the last characters changed: in letters where a digit doesn't fit.
+  return [`${v}-${tail}`, ...[tail, String.fromCharCode(97 + (i % 26))].flatMap((t) => [v.slice(0, -t.length) + t, t + v.slice(t.length)]), ...witnesses(item, hints(item))];
 }
 
 /**

@@ -82,9 +82,14 @@ test('limits written another way, or that no value can meet, are no constraint c
   // Defaults written out.
   assert.ok(!diff(str(), str({ minLength: 0 })).findings.some((f) => /constraint/.test(f.rule)));
   // One pattern for another, a new format, draft-04's boolean: can't be decided from the schemas.
-  for (const [a, b] of [[str({ pattern: '^a' }), str({ pattern: '^b' })], [str(), str({ format: 'email' })], [int({ minimum: 0 }), int({ minimum: 0, exclusiveMinimum: true })], [str({ format: 'email' }), str({ format: 'email', pattern: '@' })]]) {
+  for (const [a, b] of [[str({ pattern: '^ab{4}$' }), str({ pattern: '^ab{4,5}$' })], [str(), str({ format: 'email' })], [int({ minimum: 0 }), int({ minimum: 0, exclusiveMinimum: true })], [str({ format: 'email' }), str({ format: 'email', pattern: '@' })]]) {
     assert.deepEqual(diff(a, b).findings.map((f) => f.rule), ['diff/schema-other'], JSON.stringify([a, b]));
   }
+  // Unless a value shows it.
+  assert.ok(said(diff(str({ pattern: '^a' }), str({ pattern: '^b' }))).includes('error t.p: no longer lets through a. Calls that send it fail validation.'));
+  // The same multiples of 4, and the same value, still taken once by the oneOf.
+  assert.ok(!diff(int({ minimum: -2, multipleOf: 4 }), int({ minimum: -1, multipleOf: 4 })).findings.some((f) => f.class === 'breaking'));
+  assert.ok(!diff({ anyOf: [{ enum: ['x', 1] }, str()] }, { anyOf: [{ oneOf: [{ const: 'x' }, { enum: ['x', 'y'] }, { const: 1 }] }, str()] }).findings.some((f) => f.class === 'breaking'));
 });
 
 test('one schema in two spellings is no breaking change', () => {
@@ -274,7 +279,7 @@ test('respelled, moved or narrowed: each change is read for what it does to a ca
   sh('nullint','same',{...ni,exclusiveMinimum:0},{...ni,minimum:1});
   sh('mult','same|soft',ni,{...ni,multipleOf:1});
   const ob=(p,r)=>({type:'object',properties:p,required:r});
-  sh('allOf','review',ob({a:st,b:{type:'string'}},['a']),{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]});
+  sh('allOf','BREAK',ob({a:st,b:{type:'string'}},['a']),{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]});
   sh('back','review',{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]},ob({a:st,b:{type:'string'}},['a']));
   sh('min','review|soft|same',{allOf:[{type:'integer',minimum:1},{minimum:5}]},{type:'integer',minimum:5});
   sh('map field','BREAK|review',{type:'object',additionalProperties:it},{type:'object',additionalProperties:it,properties:{b:{type:'integer',minimum:5}}});
@@ -351,4 +356,55 @@ test('rules, tuples, recursion and overlapping options: read for what they do to
   sh('many','BREAK',many(100,40,500),many(100,40,300));
   // Definitions that refer to each other, a pattern that runs away on every value, a hundred unions: seconds each, or minutes, when nothing is remembered.
   assert.ok(performance.now() - started < 30_000);
+});
+
+test('a union with keywords beside it, labels, values its own limits refuse, whole-number steps', () => {
+  const e = { extra: { type: 'string' } };
+  const m = (schema, more = {}, defs) => menuOf([{ name: 't', description: 'T.', inputSchema: { type: 'object', properties: { p: schema, ...more }, ...(defs ? { $defs: defs } : {}) } }]);
+  // BREAK: turns a call away. review: can't be told. soft: said, and safe. same: no change to say.
+  const sh = (label, want, a, b, o = {}) => {
+    const f = diffMenus(m(a, {}, o.d), m(b, o.y, o.d2 ?? o.d)).findings.filter((x) => x.rule !== 'diff/schema-equivalent' && !/extra/.test(x.message));
+    const got = f.some((x) => x.class === 'breaking') ? 'BREAK' : f.some((x) => x.rule === 'diff/schema-other') ? 'review' : f.length ? 'soft' : 'same';
+    assert.ok(want.split('|').includes(got), `${label}: ${got}, not ${want}: ${f.map((x) => x.message).join(' / ')}`);
+  };
+  const st={type:'string'},it={type:'integer'},nul={type:'null'};
+  const ob=(p,r=[],x={})=>({type:'object',properties:p,required:r,...x});
+  sh('sibling type','BREAK',{type:'string',enum:['web','api']},{type:'object',properties:{id:st,name:st},anyOf:[{required:['id']},{required:['name']}]});
+  sh('sibling limit','BREAK',st,{type:'string',maxLength:5,anyOf:[{minLength:0},{const:'x'}]});
+  sh('sibling required','soft|review',ob({id:st,name:st},['id']),{...ob({id:st,name:st}),anyOf:[{required:['id']},{required:['name']}]});
+  sh('twins','BREAK',{oneOf:[{type:'string',format:'date'},{type:'string',format:'date-time'}]},{oneOf:[st,st]});
+  sh('twins numbers','BREAK',{oneOf:[{type:'integer',maximum:3},{type:'integer',minimum:4}]},{oneOf:[it,it]});
+  const S=(n)=>({type:'string',minLength:n});
+  sh('replaced overlap','BREAK|review',{oneOf:[S(3),S(2),{type:'number',minimum:1}]},{oneOf:[{type:'number',maximum:5},S(2),{type:'number',minimum:1}]});
+  sh('large multiple','BREAK',{type:'integer',enum:[4294967297,4294967298]},{type:'integer',multipleOf:2});
+  const L=(x)=>({oneOf:[{const:'fast'},{const:'legacy',...x}]});
+  sh('deprecated','soft|review',L({}),L({deprecated:true}));
+  sh('undeprecated','soft|review',L({deprecated:true}),L({}));
+  sh('label','soft|review',L({}),L({'x-note':'old'}));
+  const dead={type:'integer',enum:[10,50,100],maximum:50};
+  sh('dead value','same',dead,dead,{y:e});
+  const dn={allOf:[{enum:['a','b','c']},{not:{enum:['c']}}]};
+  sh('dead not','same',dn,dn,{y:e});
+  const nl={type:['string','null'],maxLength:100};
+  sh('nullable gains','soft',nl,{anyOf:[nl,ob({a:st})]});
+  const ne={type:['string','null'],enum:['a','b',null]};
+  sh('nullable enum gains','soft',ne,{anyOf:[ne,ob({a:st})]});
+  const na={type:['array','null'],items:st};
+  sh('nullable array gains','soft',na,{anyOf:[na,ob({a:st})]});
+  const al={allOf:[{type:'string',maxLength:9},{maxLength:5}]};
+  sh('allOf beside union','soft|review',al,{anyOf:[al,nul]});
+  sh('allOf beside union back','BREAK',{anyOf:[al,nul]},al);
+  const nest={oneOf:[st,{anyOf:[{type:'string',maxLength:5},{type:'string',pattern:'^x'}]}]};
+  sh('nested same','same',nest,nest,{y:e});
+  sh('null const','same',nul,{const:null});
+  sh('null const union','soft',{anyOf:[{const:null},{enum:['a','b']}]},{anyOf:[{const:null},{enum:['a','b'],default:'a'}]});
+  sh('booleans','same|soft',{type:'boolean'},{type:'boolean',enum:[true,false]});
+  sh('one boolean','BREAK',{type:'boolean'},{type:'boolean',enum:[true]});
+  const mu=(m)=>({type:'integer',multipleOf:m});
+  sh('step 1.5','same',mu(1.5),mu(3));
+  sh('step 2.5','same',mu(2.5),mu(5));
+  sh('step .5','same',it,mu(0.5));
+  sh('step 3','BREAK',it,mu(1.5));
+  sh('unique one','soft',{type:'array',items:st,maxItems:1},{type:'array',items:st,maxItems:5,uniqueItems:true});
+  sh('unique','BREAK',{type:'array',items:st,maxItems:2},{type:'array',items:st,maxItems:2,uniqueItems:true});
 });

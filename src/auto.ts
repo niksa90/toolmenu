@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { isMap, isNode, isScalar, parseDocument, type Document } from 'yaml';
 import { synthesizeArgs } from './args.js';
 import { CREATABLE_KINDS, createdKinds, creatorOf, handleParams, type HandleProbe } from './rules/handles.js';
+import { resolveRefs } from './diff.js';
 import { matches } from './regexp.js';
 import { MAX_UNLOCKS, takesList, unlockers, type Scenario, type Step } from './session.js';
 import type { JsonSchema, Menu, MenuTool } from './types.js';
@@ -267,12 +268,15 @@ function resolveValues(menu: Menu, values: Record<string, GivenValue>): { perToo
   const ignored: AutoPlan['ignored'] = [];
   const set = (tool: string, param: string, v: GivenValue) => perTool.set(tool, { ...perTool.get(tool), [param]: v });
   const byName = new Map(menu.tools.map((t) => [t.name, t]));
+  // As synthesizeArgs reads them: with $refs followed.
+  const schemas = new Map(menu.tools.map((t) => [t.name, resolveRefs(t.inputSchema)]));
+  const takes = (tool: string, param: string) => Object.hasOwn(schemas.get(tool)?.properties ?? {}, param);
   const targeted: [string, string, GivenValue][] = [];
   for (const [key, v] of Object.entries(values)) {
     // A values file can group by tool: `get_issue: { issue_key: ABC-1 }`.
     if (byName.has(key) && v.raw === undefined && v.value && typeof v.value === 'object' && !Array.isArray(v.value)) {
       for (const [param, pv] of Object.entries(v.value)) {
-        if (!byName.get(key)!.inputSchema?.properties?.[param]) ignored.push({ input: `${key}.${param}`, why: `${key} has no parameter ${param}` });
+        if (!takes(key, param)) ignored.push({ input: `${key}.${param}`, why: `${key} has no parameter ${param}` });
         else targeted.push([key, param, v.fields?.[param] ?? { value: pv, ...(typeof pv === 'string' ? { raw: pv } : {}) }]);
       }
       continue;
@@ -281,16 +285,16 @@ function resolveValues(menu: Menu, values: Record<string, GivenValue>): { perToo
     const toolName = dot > 0 ? key.slice(0, dot) : '';
     if (toolName && byName.has(toolName)) {
       const param = key.slice(dot + 1);
-      if (!byName.get(toolName)!.inputSchema?.properties?.[param]) ignored.push({ input: `--value ${key}`, why: `${toolName} has no parameter ${param}` });
+      if (!takes(toolName, param)) ignored.push({ input: `--value ${key}`, why: `${toolName} has no parameter ${param}` });
       else targeted.push([toolName, param, v]);
       continue;
     }
-    const takers = menu.tools.filter((t) => requiredNames(t.inputSchema).includes(key));
+    const takers = menu.tools.filter((t) => requiredNames(schemas.get(t.name)).includes(key));
     if (takers.length) {
       for (const t of takers) set(t.name, key, v);
       continue;
     }
-    const optional = menu.tools.filter((t) => t.inputSchema?.properties?.[key]).map((t) => t.name);
+    const optional = menu.tools.filter((t) => takes(t.name, key)).map((t) => t.name);
     ignored.push({
       input: `--value ${key}`,
       why: optional.length

@@ -77,19 +77,33 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
 }
 
 /** The lower (`sign` 1) or upper (-1) end of the range: the bound that decides, and whether it's excluded. For integers, always the last value included. */
-function end(s: JsonSchema, sign: 1 | -1, integer: boolean): { at: number; open: boolean } | undefined {
+function end(s: JsonSchema, sign: 1 | -1, integer: boolean, steps = false): { at: number; open: boolean } | undefined {
   const [closed, open] = sign === 1 ? [num(s.minimum), num(s.exclusiveMinimum)] : [num(s.maximum), num(s.exclusiveMaximum)];
   let e: { at: number; open: boolean } | undefined = closed === undefined ? undefined : { at: closed, open: false };
   if (open !== undefined && (!e || (open - e.at) * sign >= 0)) e = { at: open, open: true };
-  if (!e || !integer) return e;
-  const step = sign === 1 ? Math.ceil(e.at) : Math.floor(e.at);
-  return { at: e.open && step === e.at ? step + sign : step, open: false };
+  // The last value included, where there are steps: whole numbers, or a whole multipleOf.
+  const by = steps && num(s.multipleOf) !== undefined && Number.isInteger(s.multipleOf) ? (s.multipleOf as number) : integer ? 1 : undefined;
+  if (!e || !by) return e;
+  const step = (sign === 1 ? Math.ceil(e.at / by) : Math.floor(e.at / by)) * by;
+  return { at: e.open && step === e.at ? step + sign * by : step, open: false };
 }
 
 /** Is `a` a multiple of `b`, within what floating point keeps (0.3 is one of 0.1)? */
 function multiple(a: number, b: number): boolean {
+  if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) return a % b === 0;
   const q = a / b;
-  return Math.abs(q - Math.round(q)) < 1e-9 * Math.max(1, Math.abs(q));
+  return Math.abs(q - Math.round(q)) < Math.max(1e-9, Math.abs(q) * 4 * Number.EPSILON);
+}
+
+/** The step whole numbers take under a multipleOf: 1.5 lets 3, 6, 9 through. Undefined when any whole number passes, or it isn't a short decimal. */
+function wholeStep(step: number | undefined): number | undefined {
+  if (step === undefined) return undefined;
+  const scale = [1, 10, 100, 1e3, 1e4, 1e5, 1e6].find((x) => Number.isInteger(Number((step * x).toPrecision(12))));
+  if (!scale) return step;
+  const top = Number((step * scale).toPrecision(12));
+  const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : x);
+  const out = top / gcd(top, scale);
+  return out === 1 ? undefined : out;
 }
 
 /** Does one known value pass the schema's bounds? A keyword it can't read, or a pattern that isn't a regular expression here, turns nothing away. */
@@ -161,23 +175,24 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
     // Whole numbers on the old side are all the old calls sent.
     const integer = whole(before);
     for (const sign of can.has('minimum') ? ([1, -1] as const) : []) {
-      const [a, b] = [end(before, sign, integer), end(after, sign, integer)];
+      const [a, b] = [end(before, sign, integer, true), end(after, sign, integer, true)];
       if (a?.at === b?.at && a?.open === b?.open) continue;
       const tighter = !a ? true : !b ? false : a.at === b.at ? b.open : (b.at - a.at) * sign > 0;
       const keys = sign === 1 ? ['minimum', 'exclusiveMinimum'] : ['maximum', 'exclusiveMaximum'];
+      // Only multipleOf changed, and has its own line.
+      if (keys.every((k) => before[k] === after[k])) continue;
       const what = keys.filter((k) => before[k] !== after[k]).map((k) => `${k} ${show(before[k])} → ${show(after[k])}`).join(', ');
-      out.push({ tighter, what, lost: b ? b.open ? `a number of ${b.at} or ${sign === 1 ? 'less' : 'more'}` : `a number ${sign === 1 ? 'under' : 'over'} ${b.at}` : '' });
+      out.push({ tighter, what, lost: b ? (b.open ? `a number of ${b.at} or ${sign === 1 ? 'less' : 'more'}` : `a number ${sign === 1 ? 'under' : 'over'} ${b.at}`) : '' });
     }
     if (can.has('multipleOf')) {
-      const [a, b] = [num(before.multipleOf), num(after.multipleOf)];
-      const same = a === b || (integer && [a, b].every((x) => x === undefined || x === 1));
-      if (!same) {
-        const ok = b === undefined || (a !== undefined && multiple(a, b)) || (integer && multiple(1, b));
-        out.push({ tighter: !ok, what: `multipleOf ${show(before.multipleOf)} → ${show(after.multipleOf)}`, lost: `a number that isn't a multiple of ${b}` });
+      const [a, b] = [num(before.multipleOf), num(after.multipleOf)].map((x) => (integer ? wholeStep(x) : x));
+      if (a !== b) {
+        const ok = b === undefined || (a !== undefined && multiple(a, b));
+        out.push({ tighter: !ok, what: `multipleOf ${show(before.multipleOf)} → ${show(after.multipleOf)}`, lost: `a number that isn't a multiple of ${num(after.multipleOf)}` });
       }
     }
   }
-  if (types.includes('array') && can.has('uniqueItems') && (before.uniqueItems === true) !== (after.uniqueItems === true) && !(limit(before, 'maxItems') <= 1 && limit(after, 'maxItems') <= 1)) {
+  if (types.includes('array') && can.has('uniqueItems') && (before.uniqueItems === true) !== (after.uniqueItems === true) && limit(after.uniqueItems === true ? before : after, 'maxItems') > 1) {
     out.push({ tighter: after.uniqueItems === true, what: `uniqueItems ${show(before.uniqueItems)} → ${show(after.uniqueItems)}`, lost: 'the same item twice' });
   }
   if (types.includes('string') && can.has('pattern')) {
@@ -224,6 +239,9 @@ export function settledBounds(node: JsonSchema): JsonSchema {
     out.enum = [out.const];
     delete out.const;
   }
+  // null has one value, a boolean two: the type and the list say the same.
+  const every = out.enum === undefined ? smallType(out.type) : undefined;
+  if (every) out.enum = every;
   if (Array.isArray(out.enum) && !('const' in out) && patternRuns(out, out.enum)) {
     const kept = out.enum.filter((v) => ofType(v, node.type) && valueBounds(v, node));
     // An enum nothing in passes takes no value: left as written.
@@ -233,6 +251,10 @@ export function settledBounds(node: JsonSchema): JsonSchema {
     delete out.type;
     for (const k of BOUND_KEYS) delete out[k];
     return out;
+  }
+  if (whole(out) && typeof out.multipleOf === 'number') {
+    out.multipleOf = wholeStep(out.multipleOf);
+    if (out.multipleOf === undefined) delete out.multipleOf;
   }
   for (const [lo] of COUNTS) if (out[lo] === 0) delete out[lo];
   if (typeof out.pattern === 'string' && letsAllThrough(out.pattern) === 'all') delete out.pattern;
@@ -247,6 +269,12 @@ export function settledBounds(node: JsonSchema): JsonSchema {
     if (out.multipleOf === 1) delete out.multipleOf;
   }
   return out;
+}
+
+/** Every value of a type that has few: null, a boolean, or both. */
+export function smallType(type: unknown): unknown[] | undefined {
+  const types = Array.isArray(type) ? type : [type];
+  return types.length && types.every((t) => t === 'null' || t === 'boolean') ? types.flatMap((t) => (t === 'null' ? [null] : [true, false])) : undefined;
 }
 
 /** Is the value of one of the schema's types (any, when it names none)? */

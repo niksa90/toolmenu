@@ -20,10 +20,17 @@ export function freshPatterns(): void {
   runaway.clear();
 }
 
+/**
+ * Can this pattern not run away on this text? No repeated group and at most two open repeats:
+ * the most a match can cost is the text's length cubed. Most are; the rest run on the clock.
+ */
+const quick = (pattern: string, text: string) => text.length <= 200 && !/\)[*+?{]/.test(pattern) && (pattern.match(/[*+{]/g)?.length ?? 0) <= 2;
+
 /** Does the text match? Undefined when the pattern isn't a regular expression here, or takes too long to say. */
 export function matches(pattern: string, text: string): boolean | undefined {
   if (runaway.has(pattern)) return undefined;
   try {
+    if (quick(pattern, text)) return new RegExp(pattern, 'u').test(text);
     Object.assign(context, { pattern, text });
     return script.runInContext(context, { timeout: runaway.size < MAX_RUNAWAY ? MATCH_MS : 10 }) as boolean;
   } catch (e) {

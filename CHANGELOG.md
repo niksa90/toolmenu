@@ -33,6 +33,8 @@
   beside it says (24 characters, on a 24-character pattern) is no change.
 - Tuples are compared place by place. A changed `if`/`then` rule in an `allOf` stays a "review it",
   and the rest of the parameter is compared beside it.
+- `diff` tries values, from the limits and lists in both schemas, on each parameter it found no
+  breaking change in: one that passed and now fails is `diff/constraint-tightened`.
 - A `oneOf` option that takes more than it did, next to one it may now overlap, is a "review it".
 - **`session --call-everything` makes up values the schema accepts**: strings that match the
   `pattern`, `format` and lengths, numbers within bounds, arrays as long as `minItems`, and

@@ -191,3 +191,21 @@ test('an unlock whose values stand behind a $ref (pydantic) is called with every
     assert.deepEqual(scenario.steps.filter((s) => s.kind === 'call').map((s) => s.args.toolset), ['issues', 'repos', 'actions', 'issues'].map(wrap));
   }
 });
+
+test('a list that takes each item once gets different items that each fit', () => {
+  const ajv = new Ajv2020({ strict: false, formats: { uuid: /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, date: /^\d{4}-\d\d-[0-2]\d$/, email: /^[^@]+@[^@]+$/ } });
+  for (const items of [{ type: 'string', format: 'uuid' }, { type: 'string', format: 'date' }, { type: 'string', format: 'email' }, { type: 'string', maxLength: 13 }, { type: 'string', pattern: '^[a-z]{3}$' }, { type: 'integer', maximum: 1 }, { type: 'integer', multipleOf: 5 }, { type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }]) {
+    const schema = { type: 'array', uniqueItems: true, minItems: 3, items };
+    const value = invent(schema);
+    assert.ok(ajv.validate(schema, value), `${JSON.stringify(value)} for ${JSON.stringify(items)}`);
+  }
+});
+
+test('--value reaches a parameter behind a root $ref', () => {
+  const tool = { name: 't', description: 'T.', annotations: { readOnlyHint: true }, inputSchema: { type: 'object', $ref: '#/$defs/A', $defs: { A: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } } } };
+  for (const key of ['id', 't.id']) {
+    const plan = autoScenario(menuOf([tool]), { values: { [key]: { raw: 'abc', value: 'abc' } } });
+    assert.deepEqual(plan.ignored, []);
+    assert.deepEqual(plan.scenario.steps.find((s) => s.kind === 'call')?.args, { id: 'abc' });
+  }
+});

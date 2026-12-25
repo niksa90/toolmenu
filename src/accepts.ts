@@ -5,7 +5,7 @@
  */
 import { BOUND_KEYS, readable, valueBounds } from './schema-bounds.js';
 import { matches } from './regexp.js';
-import { DESCRIPTIVE } from './schema-spelling.js';
+import { limitsNothing } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
 
 type Answer = boolean | undefined;
@@ -20,7 +20,7 @@ const isType = (v: unknown, t: unknown): boolean =>
   t === 'null' ? v === null : t === 'array' ? Array.isArray(v) : t === 'object' ? isObject(v) : t === 'integer' ? Number.isInteger(v) : typeof v === t && v !== null;
 
 /** Keywords that limit nothing, or that another one's check reads. */
-const SILENT = new Set([...DESCRIPTIVE, 'default', '$schema', '$id', '$defs', 'definitions', 'deprecated', 'readOnly', 'writeOnly', 'additionalItems']);
+const SILENT = new Set(['default', '$schema', '$id', '$defs', 'definitions', 'additionalItems']);
 
 export function passes(value: unknown, schema: unknown, depth = 0): Answer {
   if (typeof schema === 'boolean') return schema;
@@ -29,7 +29,7 @@ export function passes(value: unknown, schema: unknown, depth = 0): Answer {
   const go = (v: unknown, sub: unknown) => passes(v, sub, depth + 1);
   const answers: Answer[] = [];
   for (const [k, x] of Object.entries(s)) {
-    if (SILENT.has(k) || k.startsWith('x-')) continue;
+    if (SILENT.has(k) || limitsNothing(k)) continue;
     if (k === 'type') answers.push((Array.isArray(x) ? x : [x]).some((t) => isType(value, t)));
     else if (k === 'enum') answers.push(Array.isArray(x) ? x.some((v) => same(v, value)) : undefined);
     else if (k === 'const') answers.push(same(x, value));
