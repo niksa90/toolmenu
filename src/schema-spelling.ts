@@ -129,6 +129,28 @@ export function mergeAllOf(node: Node): Node {
   return out;
 }
 
+/** What makes a part of an allOf more than limits of its own: a rule or a choice stays a part. */
+const NOT_PLAIN = ['if', 'then', 'else', 'anyOf', 'oneOf', 'allOf', 'not', '$ref', '$id', '$anchor', '$dynamicRef', '$dynamicAnchor', ...UNEVALUATED];
+
+/**
+ * An allOf that can't be folded whole (two if/then rules), with the parts that only list
+ * fields and limits folded into the node: a field's maximum reads the same written on the
+ * field or in a part beside the rules.
+ */
+export function mergePlainParts(node: Node): Node {
+  if (!Array.isArray(node.allOf) || !node.allOf.every(isObject)) return node;
+  const { allOf, ...own } = node;
+  let out: Node = own;
+  const left: Node[] = [];
+  for (const part of allOf as Node[]) {
+    const folded = NOT_PLAIN.some((k) => k in part) ? undefined : mergeAllOf({ ...out, allOf: [part] });
+    if (folded && !('allOf' in folded)) out = folded;
+    else left.push(part);
+  }
+  if (left.length === allOf.length) return node;
+  return left.length ? { ...out, allOf: left } : out;
+}
+
 /** anyOf or oneOf with one option, which is that option. Not next to a type: `type: object, anyOf: [{required}]` reads as one union. */
 export function onlyOption(node: Node): Node {
   const key = Array.isArray(node.anyOf) ? 'anyOf' : 'oneOf';

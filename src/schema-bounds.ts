@@ -312,7 +312,7 @@ export function apart(a: JsonSchema, b: JsonSchema): boolean {
   return false;
 }
 
-/** Do these options, each only a range of numbers or of string lengths, together take every value of the first's range? */
+/** Do these options, each only a range of numbers or of string lengths, or a list of values, together take every value of the first's range? */
 export function rangesCover(s: JsonSchema, by: JsonSchema[]): boolean {
   const kind = s.type === 'string' ? 'string' : s.type === 'integer' || s.type === 'number' ? 'number' : undefined;
   if (!kind) return false;
@@ -320,7 +320,17 @@ export function rangesCover(s: JsonSchema, by: JsonSchema[]): boolean {
   const steps = kind === 'string' || s.type === 'integer';
   const range = (x: JsonSchema) => (kind === 'string' ? [{ at: num(x.minLength) ?? 0, open: false }, x.maxLength === undefined ? undefined : { at: num(x.maxLength)!, open: false }] : [end(x, 1, steps), end(x, -1, steps)]) as [End?, End?];
   const only = by.filter((b) => (b.type === s.type || (kind === 'number' && b.type === 'number')) && Object.keys(b).every((k) => k === 'type' || limitsNothing(k) || (keys.includes(k) ? readable(b, k) : BOUND_KEYS.includes(k) && typeOfKey(k) !== kind)));
-  if (only.length < 2 || !keys.every((k) => readable(s, k))) return false;
+  // A listed number is a range of one, and so is '', the one string of its length.
+  const points = by.flatMap((b): [End, End][] => {
+    if (!Object.keys(b).every((k) => k === 'type' || k === 'enum' || k === 'const' || limitsNothing(k))) return [];
+    const listed = b.const !== undefined ? [b.const] : Array.isArray(b.enum) ? b.enum : [];
+    return listed.flatMap((v): [End, End][] => {
+      if (b.type !== undefined && !ofType(v, [b.type].flat() as string[])) return [];
+      const at = v === '' && kind === 'string' ? 0 : typeof v === 'number' && kind === 'number' && (!steps || Number.isInteger(v)) ? v : undefined;
+      return at === undefined ? [] : [[{ at, open: false }, { at, open: false }]];
+    });
+  });
+  if (!only.length || only.length + points.length < 2 || !keys.every((k) => readable(s, k))) return false;
   const [from, to] = range(s);
   // Taken so far, from the low end up: everything to here.
   let reach: End | undefined = from && { at: steps ? from.at - 1 : from.at, open: steps ? false : !from.open };
@@ -328,7 +338,7 @@ export function rangesCover(s: JsonSchema, by: JsonSchema[]): boolean {
   for (let grew = true; grew; ) {
     if (started && to && reach && (reach.at > to.at || (reach.at === to.at && (!reach.open || to.open)))) return true;
     grew = false;
-    for (const [low, high] of only.map(range)) {
+    for (const [low, high] of [...only.map(range), ...points]) {
       const meets = !low || (started && !!reach && (low.at < reach.at || (low.at === reach.at && !(low.open && reach.open)) || (steps && low.at <= reach.at + 1)));
       if (!meets) continue;
       if (!high) return true;

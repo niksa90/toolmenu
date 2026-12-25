@@ -855,3 +855,37 @@ test('a long value that proves a break is cut in the message', () => {
   const over = (n) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { p: { allOf: [{ type: 'string', maxLength: n }, { if: { minLength: 1 }, then: { minLength: 1 } }] } } } }]);
   for (const f of diffMenus(over(5000), over(4000)).findings) assert.ok(f.message.length < 400, f.message);
 });
+
+test('a range split into listed values and the rest, and a field moved in and out of an allOf beside if/then rules', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const an=(...o)=>({anyOf:o}),c=(v)=>({const:v});
+  go('1 empty','silent soft review',st,an({...st,minLength:1},{...st,const:''}));
+  go('1 zero','silent soft review',{...it,minimum:0},an(c(0),{...it,minimum:1}));
+  go('1 number','silent soft review',{...nu,minimum:0},an(c(0),{...nu,exclusiveMinimum:0}));
+  go('1 enum','silent soft review',{...it,minimum:0},an({enum:[0,1,2]},{...it,minimum:3}));
+  go('1 gap','BREAK',{...it,minimum:0},an(c(0),{...it,minimum:5}));
+  go('1 number gap','BREAK',{...nu,minimum:0},an(c(0),{...nu,minimum:1}));
+  go('1 not empty','BREAK',st,an({...st,minLength:1},c('a')));
+  go('1 other type','BREAK',{...it,minimum:0},an(c('0'),{...it,minimum:1}));
+  const r=(k,f)=>({if:{properties:{k:{const:k}},required:['k']},then:{required:[f]}});
+  const O=(p,req,...parts)=>({type:'object',properties:{k:st,...p},required:req,allOf:[r('a','x'),r('b','y'),...parts]});
+  const m=(x)=>({m:{...it,...x}});
+  const P=(x)=>({properties:m(x)});
+  const cases=[['limit out','silent review',O(m(),[],P({maximum:5})),O(m({maximum:5}),[])],['limit in','silent review',O(m({maximum:5}),[]),O(m(),[],P({maximum:5}))],['enum out','silent review',O(m(),[],P({enum:[1,2]})),O(m({enum:[1,2]}),[])],['field in','silent review',O(m(),['m']),O({},[],{...P(),required:['m']})],['both already','silent soft review',O(m(),[],P({maximum:5})),O(m({maximum:5}),[],P({maximum:5}))],['real','BREAK',O(m(),[],P({maximum:5})),O(m({maximum:4}),[])],['real in part','BREAK',O(m(),[]),O(m(),[],P({maximum:4}))],['asked in part','BREAK',O(m(),[]),O(m(),[],{required:['m']})]];
+  for(const [n,w,a,b] of cases)go('2 '+n,w,a,b);
+  const root=(s)=>({toolmenu:1,server:{},capturedAt:'',totalTokens:1,tools:[{name:'t',description:'T.',tokens:1,inputSchema:s}]});
+  for(const [n,w,a,b] of cases){const f=diffMenus(root(a),root(b)).findings.filter(x=>x.class==='breaking');assert.equal(f.length>0,w==='BREAK','at the root, '+n+': '+f.map(x=>x.message))}
+});
+
+test('what a union of a value and a range leaves out is said of the range', () => {
+  const x = (schema) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x: schema } } }]);
+  const d = diffMenus(x({ type: 'integer', minimum: 0 }), x({ anyOf: [{ const: 0 }, { type: 'integer', minimum: 5 }] }));
+  assert.ok(d.findings.some((f) => f.rule === 'diff/constraint-tightened' && /minimum 0 → 5/.test(f.message)), JSON.stringify(d.findings));
+  assert.ok(!d.findings.some((f) => /now limited to/.test(f.message)));
+});

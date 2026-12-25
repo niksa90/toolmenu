@@ -8,7 +8,7 @@ import { isCalendar, parseSemver } from './semver.js';
 import { passes, type Open } from './accepts.js';
 import { freshPatterns, letsAllThrough, matches } from './regexp.js';
 import { apart, BOUND_KEYS, bounds, boundsChange, few, idle, limit, ofType, settledBounds, smallType, rangesCover } from './schema-bounds.js';
-import { DATA_KEYWORDS, DESCRIPTIVE, everyType, limitsNothing, literalUnion, mergeAllOf, onlyOption, refMerged, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
+import { DATA_KEYWORDS, DESCRIPTIVE, everyType, limitsNothing, literalUnion, mergeAllOf, mergePlainParts, onlyOption, refMerged, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { budget, fieldNames, hints, lostValue, witnesses, type Budget } from './witness.js';
@@ -665,7 +665,8 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
 
   const found = out.length;
   const walk: Walk = { tool: name, out, asked: { answers: [], left: MAX_TRIALS, values: budget() }, memory: memory(), ...(expanded ? { open: [opener(old.inputSchema), opener(t.inputSchema)] as [Opener, Opener] } : {}) };
-  compareObject(walk, name, a!, b!, 0);
+  const [ownA, ownB] = canonical(a!.allOf) === canonical(b!.allOf) ? [a!, b!] : besideAllOf(a!, b!);
+  compareObject(walk, name, ownA, ownB, 0);
   drain(walk);
   if (walk.memory!.dropped.length) compareDeeper(walk);
   proveBreaks(walk, a!, b!);
@@ -1526,6 +1527,15 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
  * of too: a field that moved into one wasn't removed.
  */
 function compareAllOf(w: Walk, at: string, before: JsonSchema, after: JsonSchema, depth: number): void {
+  const [a, b] = besideAllOf(before, after);
+  compareSchema(w, at, a, b, depth);
+  say(w, 'diff/schema-other', at, ` changed in keywords toolmenu doesn't classify: ${changedKeys({ allOf: before.allOf }, { allOf: after.allOf })}`, '', [before, after], {
+    fix: 'Review it: a tighter constraint (a lower maximum, a new pattern or format) rejects calls that met the old one.',
+  });
+}
+
+/** Both schemas without their allOf, and without what a changed part of it speaks of. */
+function besideAllOf(before: JsonSchema, after: JsonSchema): [JsonSchema, JsonSchema] {
   const parts = (s: JsonSchema) => (Array.isArray(s.allOf) ? s.allOf.map(asSchema) : []);
   const [a, b] = [parts(before), parts(after)].map((l) => new Map(l.map((p) => [canonical(p), p])));
   const changed = [...a, ...b].filter(([k]) => !a.has(k) || !b.has(k)).map(([, p]) => p);
@@ -1539,16 +1549,13 @@ function compareAllOf(w: Walk, at: string, before: JsonSchema, after: JsonSchema
   const types = [typesOf(before), typesOf(after)];
   const own = (s: JsonSchema, i: 0 | 1): JsonSchema => {
     const out = Object.fromEntries(Object.entries(s).filter(([k]) => !keys.has(k))) as JsonSchema;
-    if (hasProperties(s)) out.properties = Object.fromEntries(Object.entries(s.properties!).filter(([p]) => !names.has(p) || [before, after].every((x) => Object.hasOwn(x.properties ?? {}, p))));
+    if (hasProperties(s)) out.properties = Object.fromEntries(Object.entries(s.properties!).filter(([p]) => !names.has(p) || after.additionalProperties === false || [before, after].every((x) => Object.hasOwn(x.properties ?? {}, p))));
     if (Array.isArray(s.required)) out.required = s.required.filter((p) => !names.has(p));
     const type = types[i] ?? (unionOf(before) || unionOf(after) ? undefined : types[1 - i]);
     if (type && !unionOf(s)) out.type = type as JsonSchema['type'];
     return out;
   };
-  compareSchema(w, at, own(before, 0), own(after, 1), depth);
-  say(w, 'diff/schema-other', at, ` changed in keywords toolmenu doesn't classify: ${changedKeys({ allOf: before.allOf }, { allOf: after.allOf })}`, '', [before, after], {
-    fix: 'Review it: a tighter constraint (a lower maximum, a new pattern or format) rejects calls that met the old one.',
-  });
+  return [own(before, 0), own(after, 1)];
 }
 
 /** Two arrays' items: a tuple's places one by one, then the rest. */
@@ -1758,7 +1765,7 @@ function unspelled(node: unknown, fold = true): unknown {
   if (integer && out.minimum === Number.MIN_SAFE_INTEGER) delete out.minimum;
   // allOf: [X] is X (pydantic wrapped every $ref with a description that way until 2.9),
   // and a union of literals is an enum (z.union([z.literal("a"), z.literal("b")])).
-  return everyType(uniformTuple(typedLiteral(literalUnion(mergeAllOf(fold ? onlyOption(tuple(out)) : tuple(out))))));
+  return everyType(uniformTuple(typedLiteral(literalUnion(mergePlainParts(mergeAllOf(fold ? onlyOption(tuple(out)) : tuple(out)))))));
 }
 
 /** A schema without what belongs to the node (its text, default and header), for comparing it as one option among others. */
@@ -2077,7 +2084,8 @@ function pairOptions(oldOptions: JsonSchema[], newOptions: JsonSchema[], key: st
       for (const j of newLeft) {
         const [a, b] = [oldOptions[i], newOptions[j]];
         if (types.get(a) !== types.get(b)) continue;
-        let score = 0.5;
+        // A range goes with a range before it goes with a listed value.
+        let score = !allowedValues(a) === !allowedValues(b) ? 0.5 : 0.4;
         if (hasProperties(a) || hasProperties(b)) {
           const [x, y] = [names.get(a)!, names.get(b)!];
           const all = new Set([...x, ...y]).size;
