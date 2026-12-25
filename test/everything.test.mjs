@@ -241,3 +241,9 @@ test("a draft-07 tuple's default is judged place by place", () => {
   assert.deepEqual(args({ ...tuple, default: ['A', 1] }), ['A', 1]);
   assert.deepEqual(args({ type: 'array', items: [{ type: 'number' }, { type: 'number' }], additionalItems: { type: 'boolean' }, default: [3, 4] }), [3, 4]);
 });
+
+test('--auto sends no object that breaks the schema\'s own if/then', () => {
+  const c = { allOf: [{ type: 'object', properties: { k: { enum: ['a', 'b'] }, z: { type: 'string' } }, required: ['k'] }, { if: { properties: { k: { const: 'a' } } }, then: { required: ['z'] } }] };
+  const plan = autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { c }, required: ['c'] } }] }, {});
+  assert.deepEqual(plan.skipped.map((s) => s.reason), ['needs values']);
+});

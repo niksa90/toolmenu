@@ -3,7 +3,7 @@
  * diff can look up one by one instead of reasoning about types. True and false are
  * certain; undefined is a keyword this doesn't read, or a pattern it can't run.
  */
-import { BOUND_KEYS, readable, valueBounds } from './schema-bounds.js';
+import { BOUND_KEYS, multipleUnsure, readable, valueBounds } from './schema-bounds.js';
 import { matches } from './regexp.js';
 import { limitsNothing } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
@@ -37,6 +37,7 @@ export function passes(value: unknown, schema: unknown, open?: Open, depth = 0):
     else if (k === 'enum') answers.push(Array.isArray(x) ? x.some((v) => same(v, value)) : undefined);
     else if (k === 'const') answers.push(same(x, value));
     else if (k === 'pattern') answers.push(typeof value !== 'string' ? true : typeof x === 'string' ? matches(x, value) : undefined);
+    else if (k === 'multipleOf' && typeof value === 'number' && typeof x === 'number' && x > 0 && multipleUnsure(value, x)) answers.push(undefined);
     else if (BOUND_KEYS.includes(k)) answers.push(!readable(s, k) ? undefined : k === 'uniqueItems' ? unique(value, x) : valueBounds(value, { [k]: x }));
     else if (k === 'format') answers.push(typeof value === 'string' ? undefined : true);
     else if (k === 'allOf') answers.push(Array.isArray(x) ? all(x.map((o) => go(value, o))) : undefined);
@@ -49,6 +50,16 @@ export function passes(value: unknown, schema: unknown, open?: Open, depth = 0):
     } else if (k === 'not') {
       const a = go(value, x);
       answers.push(a === undefined ? undefined : !a);
+    } else if (k === 'if') {
+      const a = go(value, x);
+      const [then, or] = [s.then, s.else].map((r) => (r === undefined ? true : go(value, r)));
+      answers.push(a === undefined ? (then === or ? then : undefined) : a ? then : or);
+    } else if (k === 'then' || k === 'else') {
+      // Read with the `if`; without one they say nothing.
+      continue;
+    } else if (k === 'dependentRequired') {
+      if (!isObject(value)) continue;
+      answers.push(!isObject(x) ? undefined : Object.entries(x).every(([n, needs]) => !Object.hasOwn(value, n) || !Array.isArray(needs) || needs.every((m) => Object.hasOwn(value, m as string))));
     } else if (k === 'required') {
       // Draft-03's `required: true` names nothing.
       if (Array.isArray(x)) answers.push(!isObject(value) || x.every((n) => Object.hasOwn(value, n as string)));

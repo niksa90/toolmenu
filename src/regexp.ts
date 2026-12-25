@@ -15,9 +15,10 @@ const script = new Script('new RegExp(pattern, "u").test(text)');
 const runaway = new Set<string>();
 const MAX_RUNAWAY = 20;
 
-/** What a pattern took so far, in the matches slow enough to count: 40 ms a time over a thousand listed values is a wait too. */
+/** What a pattern took so far, in the matches slow enough to count (an ordinary one takes microseconds): 40 ms a time over a thousand listed values is a wait too. */
 const spent = new Map<string, number>();
 const SLOW_MS = 2;
+const SPENT_MS = 1_000;
 
 /** What each pattern lets through, once per pattern. */
 const through = new Map<string, 'all' | 'nearly' | undefined>();
@@ -42,13 +43,15 @@ export function matches(pattern: string, text: string): boolean | undefined {
   try {
     if (quick(pattern, text)) return new RegExp(pattern, 'u').test(text);
     Object.assign(context, { pattern, text });
-    const from = performance.now();
+    // This process's own time, so a busy machine gives the same answer.
+    const from = process.cpuUsage();
     const answer = script.runInContext(context, { timeout: runaway.size < MAX_RUNAWAY ? MATCH_MS : 10 }) as boolean;
-    const took = performance.now() - from;
+    const used = process.cpuUsage(from);
+    const took = (used.user + used.system) / 1000;
     if (took > SLOW_MS) {
       const total = (spent.get(pattern) ?? 0) + took;
       spent.set(pattern, total);
-      if (total > MATCH_MS) runaway.add(pattern);
+      if (total > SPENT_MS) runaway.add(pattern);
     }
     return answer;
   } catch (e) {

@@ -618,8 +618,12 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
 
   // Compared by what they accept, not how they're spelled: a block moved into
   // $defs and referenced is the same schema.
-  const ea = expandRefs(old.inputSchema);
-  const eb = expandRefs(t.inputSchema);
+  let ea = expandRefs(old.inputSchema);
+  let eb = expandRefs(t.inputSchema);
+  // A union of one at the root is its one option, unless the other version has several: then each is a union.
+  const options = (s: JsonSchema | undefined) => Math.max(0, ...[s?.anyOf, s?.oneOf].map((l) => (Array.isArray(l) ? l.length : 0)));
+  if (options(ea.schema) > 1 && options(eb.schema) === 0 && options(t.inputSchema) === 1) eb = expandRefs(t.inputSchema, undefined, false);
+  else if (options(eb.schema) > 1 && options(ea.schema) === 0 && options(old.inputSchema) === 1) ea = expandRefs(old.inputSchema, undefined, false);
   // Too large to expand on either side: compare both as written, so an expanded
   // side isn't read against a $ref on the other ("object → any"), and say so.
   const expanded = ea.expanded && eb.expanded;
@@ -1098,7 +1102,14 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
   const unread = (at: string, s: JsonSchema) =>
     say(w, 'diff/schema-other', at, ": may be a name one of the object's patternProperties speaks of", "toolmenu can't run that pattern.", s.patternProperties, { fix: 'Review it by hand: compare the field with the schema of the pattern that matches its name.' });
   const gone = Object.keys(oldProps).filter((p) => !has(newProps, p));
-  for (const p of gone) {
+  // No longer says which fields it has: any object, or a map. What a field held may still not fit the map.
+  const free = depth > 0 && gone.length > 0 && !newS.properties && !closed && !newS.patternProperties && ![...oldReq].some((p) => newReq.has(p));
+  if (free) {
+    const names = `${gone.slice(0, 6).map(code).join(', ')}${gone.length > 6 ? `, and ${gone.length - 6} more` : ''}`;
+    say(w, 'diff/schema-other', path, `: no longer says what fields it has (${names})`, 'Calls that send them stay valid, but the server may ignore them.', [oldS, newS], { fix: 'Check that the server still reads them.' });
+    for (const p of gone) if (isMap(newS, p)) asKey(`${path}.${p}`, oldProps[p], unlisted(newS, p));
+  }
+  for (const p of free ? [] : gone) {
     // Now under a pattern that matches its name.
     const under = named(newS, p);
     if (under === undefined) {
@@ -1692,8 +1703,8 @@ function unionOptions(s: JsonSchema): JsonSchema[] | undefined {
  * integer's `maximum: 2^53 − 1` / `minimum: −(2^53 − 1)` (zod 4 adds them to every
  * `.int()`) exclude nothing a call can send.
  */
-function unspelled(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(unspelled);
+function unspelled(node: unknown, fold = true): unknown {
+  if (Array.isArray(node)) return node.map((n) => unspelled(n));
   if (!node || typeof node !== 'object') return node;
   const s = node as Record<string, unknown>;
   const out: Record<string, unknown> = Object.fromEntries(
@@ -1720,7 +1731,7 @@ function unspelled(node: unknown): unknown {
   if (integer && out.minimum === Number.MIN_SAFE_INTEGER) delete out.minimum;
   // allOf: [X] is X (pydantic wrapped every $ref with a description that way until 2.9),
   // and a union of literals is an enum (z.union([z.literal("a"), z.literal("b")])).
-  return everyType(uniformTuple(typedLiteral(literalUnion(mergeAllOf(onlyOption(tuple(out)))))));
+  return everyType(uniformTuple(typedLiteral(literalUnion(mergeAllOf(fold ? onlyOption(tuple(out)) : tuple(out))))));
 }
 
 /** A schema without what belongs to the node (its text, default and header), for comparing it as one option among others. */
@@ -2167,8 +2178,9 @@ export function resolveRefs(schema: JsonSchema | undefined): JsonSchema | undefi
 /**
  * resolveRefs, saying whether it finished: past MAX_EXPANDED_NODES the schema
  * comes back as written, and `expanded` is false. With `at`, only what that $ref of the root points to.
+ * Without `fold`, a union of one option at the root stays one.
  */
-function expandRefs(schema: JsonSchema | undefined, at?: string): { schema: JsonSchema | undefined; expanded: boolean } {
+function expandRefs(schema: JsonSchema | undefined, at?: string, fold = true): { schema: JsonSchema | undefined; expanded: boolean } {
   if (!schema || typeof schema !== 'object') return { schema, expanded: true };
   let nodes = 0;
   // The resolver spec/ref uses: pointers, anchors and $id resources alike, and only
@@ -2200,7 +2212,7 @@ function expandRefs(schema: JsonSchema | undefined, at?: string): { schema: Json
   const { $defs: _defs, definitions: _definitions, ...rest } = schema as Record<string, unknown>;
   const from = at === undefined ? rest : { $ref: at };
   try {
-    return { schema: unspelled(walk(from, [])) as JsonSchema, expanded: true };
+    return { schema: unspelled(walk(from, []), fold) as JsonSchema, expanded: true };
   } catch {
     return { schema, expanded: false };
   }

@@ -69,6 +69,7 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
       if (!asLength && b === 'nearly' && before.pattern === undefined && (limit(before, 'minLength') > 0 || matches(String(after.pattern), ''))) continue;
       if (before.pattern === undefined && typeof before.format === 'string' && before.format === after.format) continue;
     }
+    if (key === 'multipleOf' && num(before[key]) !== undefined && num(after[key]) !== undefined && multipleUnsure(num(before[key])!, num(after[key])!)) continue;
     if ((key === 'minLength' || key === 'maxLength') && before[key] !== after[key]) {
       // Tighter than the pattern was already? Only said when the pattern's own lengths can be read.
       if (typeof before.pattern === 'string' && !patternLengths(before.pattern) && limit(after, key) !== limit(before, key) && (key === 'maxLength' ? limit(after, key) < limit(before, key) : limit(after, key) > limit(before, key))) continue;
@@ -113,6 +114,11 @@ function multiple(a: number, b: number): boolean {
   if (Number.isSafeInteger(a) && Number.isSafeInteger(b)) return a % b === 0;
   const q = a / b;
   return Math.abs(q - Math.round(q)) < Math.max(1e-9, Math.abs(q) * 4 * Number.EPSILON);
+}
+
+/** 0.3 is a multiple of 0.1 to a person and to some validators, and not to Ajv, which divides: can't be told. */
+export function multipleUnsure(a: number, b: number): boolean {
+  return multiple(a, b) && !Number.isInteger(a / b);
 }
 
 /** The step whole numbers take under a multipleOf: 1.5 lets 3, 6, 9 through. Undefined when any whole number passes, or it isn't a short decimal. */

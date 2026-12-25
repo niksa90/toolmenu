@@ -737,3 +737,28 @@ test('a parameter that changed is never left out because another one has finding
   const d = diffMenus(pair({ a: { type: 'string', minLength: 1, maxLength: 10 }, b: { type: 'string' } }), pair({ a: { type: 'string', pattern: '^[\\s\\S]{1,10}$' }, b: { type: 'integer' } }));
   assert.deepEqual(d.findings.map((f) => f.message.split('.')[1].slice(0, 2) + ' ' + f.class), ['b` breaking', 'a` notice']);
 });
+
+test('an object that stops listing its fields, steps a float misses, and a root union of one that gains an option', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const ob=(p,x={})=>({type:'object',properties:p,...x});
+  const A=ob({a:st},{required:['a']});
+  for(const t of [{type:'object'},{type:['object','null']}])go('2 free','review soft',A,t);
+  go('2 map refuses','BREAK',A,{type:'object',additionalProperties:it});
+  go('2 closed','BREAK',A,{type:'object',...cl});
+  go('2 other fields','BREAK',A,ob({b:st}));
+  go('5 strict','review',{...nu,enum:[.1,.3]},{...nu,enum:[.1,.3],multipleOf:.1});
+  go('5 whole','silent soft',{...nu,enum:[1,3]},{...nu,enum:[1,3],multipleOf:1});
+  go('5 step','review',{...nu,multipleOf:.3},{...nu,multipleOf:.1});
+  go('5 off','BREAK',{...nu,enum:[.1,.25]},{...nu,enum:[.1,.25],multipleOf:.1});
+  const iff=(then)=>({allOf:[ob({k:{enum:['a','b']},z:st},{required:['k']}),{if:{properties:{k:{const:'a'}}},then}]});
+  go('if new','BREAK review',iff({}),iff({required:['z']}));
+  const root=(...o)=>({toolmenu:1,server:{},capturedAt:'',totalTokens:1,tools:[{name:'t',description:'T.',tokens:1,inputSchema:{type:'object',oneOf:o}}]});
+  const one=ob({action:{const:'get'},id:st},{required:['action','id']}),two=ob({action:{const:'list'},page:it},{required:['action']});
+  for(const [x,y] of [[root(one),root(one,two)],[root(one,two),root(one)]])assert.deepEqual([...new Set(diffMenus(x,y).findings.map(f=>f.rule))],['diff/schema-other']);
+});
