@@ -513,3 +513,39 @@ test('a oneOf of types that overlap refuses what both take, in a map as much as 
   }
   assert.deepEqual(diffMenus(x({ anyOf: [str, nul] }), x({ oneOf: [str, nul] })).findings.filter((f) => f.rule !== 'diff/schema-equivalent'), []);
 });
+
+test('definitions written out or renamed, fields moved to a pattern, ranges split over options, twin options', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'},nul={type:'null'};const ref=n=>({$ref:'#/$defs/'+n});
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const { findings } = diffMenus(menu(a, d), menu(b, d2 ?? d, true));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : 'soft';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const cl={additionalProperties:false};const N=(c)=>({type:'object',properties:{text:st,children:{type:'array',items:c}},...cl});const end=N({type:'object',properties:{text:st},...cl});
+  go('1 written out','BREAK review',ref('Node'),N(end),{Node:N(ref('Node'))},{});
+  go('1 written out 3','BREAK review',ref('Node'),N(N(end)),{Node:N(ref('Node'))},{});
+  const s2=(l)=>({oneOf:[{type:'string',pattern:'^https://'},{type:'string',maxLength:40,anyOf:l.map(p=>({pattern:p}))}]});
+  go('2 inside option','BREAK review',s2(['^/','^\\./']),s2(['^/','^\\./','^[a-z]+:']));
+  const P=(n)=>({[n]:{anyOf:[{type:'object',properties:{name:st,children:{type:'array',items:{oneOf:[st,ref(n)]}}}},st]}});
+  go('3 renamed','soft review',ref('Node'),ref('Node-Input'),P('Node'),P('Node-Input'));
+  const o=(n)=>({type:'object',properties:{[n]:st},required:[n]});
+  go('4 allOf part union','review',{allOf:[o('a'),o('b')]},{allOf:[o('a'),{anyOf:[o('b'),o('c')]}]});
+  go('5 to pattern','soft review',{type:'object',properties:{'x-id':st},...cl},{type:'object',patternProperties:{'^x-':st},...cl});
+  go('5 narrower','BREAK',{type:'object',properties:{'x-id':st},...cl},{type:'object',patternProperties:{'^x-':it},...cl});
+  go('5 closed by all','soft review',{type:'object',properties:{a:st}},{type:'object',properties:{a:st},patternProperties:{'^.*$':{}},...cl});
+  go('6 email min','review',{type:'string',format:'email'},{type:'string',format:'email',minLength:1});
+  go('6 email max','BREAK',{type:'string',format:'email'},{type:'string',format:'email',maxLength:100});
+  go('7 split','soft',it,{anyOf:[{type:'integer',maximum:5},{type:'integer',minimum:6}]});
+  go('7 gap','BREAK',it,{anyOf:[{type:'integer',maximum:5},{type:'integer',minimum:7}]});
+  go('7 numbers','BREAK',nu,{anyOf:[{type:'number',maximum:5},{type:'number',minimum:6}]});
+  go('7 numbers meet','soft',nu,{anyOf:[{type:'number',maximum:5},{type:'number',exclusiveMinimum:5}]});
+  go('7 both open','BREAK',nu,{anyOf:[{type:'number',exclusiveMaximum:5},{type:'number',exclusiveMinimum:5}]});
+  go('7 bounded','soft',{type:'integer',minimum:0,maximum:9},{anyOf:[{type:'integer',minimum:0,maximum:4},{type:'integer',minimum:5,maximum:9}]});
+  go('7 lengths','soft',st,{anyOf:[{type:'string',maxLength:3},{type:'string',minLength:4}]});
+  go('7 oneOf overlap','BREAK review',it,{oneOf:[{type:'integer',maximum:6},{type:'integer',minimum:6}]});
+  go('7 starts late','BREAK',it,{anyOf:[{type:'integer',minimum:0,maximum:5},{type:'integer',minimum:6}]});
+  const tw=(n)=>({oneOf:[{type:'string',maxLength:n},{type:'string',maxLength:n},it]});
+  go('8 twins','soft review',tw(5),tw(10));
+  go('8 become twins','BREAK',{oneOf:[{type:'string',maxLength:5},it]},{oneOf:[{type:'string',maxLength:5},{type:'string',maxLength:5},it]});
+});

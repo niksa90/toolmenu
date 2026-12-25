@@ -4,7 +4,7 @@
  * from the two schemas is said; one pattern against another can't be.
  */
 import { letsAllThrough, matches, patternLengths, type Lengths } from './regexp.js';
-import { requiredNames, takesNone } from './schema-spelling.js';
+import { limitsNothing, requiredNames, takesNone } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
 
 export interface BoundChange {
@@ -67,7 +67,7 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
     if ((key === 'minLength' || key === 'maxLength') && before[key] !== after[key]) {
       // Tighter than the pattern was already? Only said when the pattern's own lengths can be read.
       if (typeof before.pattern === 'string' && !patternLengths(before.pattern) && limit(after, key) !== limit(before, key) && (key === 'maxLength' ? limit(after, key) < limit(before, key) : limit(after, key) > limit(before, key))) continue;
-      const [a, b] = [before, after].map((s) => num(s[key]) ?? (key === 'minLength' ? 0 : Infinity));
+      const [a, b] = [before, after].map((s) => limit(s, key));
       if ((key === 'minLength' ? b > a : b < a) && repeatsFormat(before, after)) continue;
     }
     out.add(key);
@@ -75,6 +75,11 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
   // Dropping a format only loosens. One added or swapped can't be judged: many validators don't check them.
   if (typeof before.format === 'string' && after.format === undefined) out.add('format');
   return out;
+}
+
+interface End {
+  at: number;
+  open: boolean;
 }
 
 /** The lower (`sign` 1) or upper (-1) end of the range: the bound that decides, and whether it's excluded. For integers, always the last value included. */
@@ -127,7 +132,7 @@ export function valueBounds(value: unknown, s: JsonSchema): boolean {
 }
 
 /** How long a string of these formats is. A validator may not check formats, so a length that repeats one is for a person to judge. */
-const FORMAT_LENGTHS: Record<string, Lengths> = { uuid: { min: 36, max: 36 }, date: { min: 10, max: 10 }, 'date-time': { min: 20, max: Infinity }, ipv4: { min: 7, max: 15 }, ipv6: { min: 2, max: 45 } };
+const FORMAT_LENGTHS: Record<string, Lengths> = { uuid: { min: 36, max: 36 }, date: { min: 10, max: 10 }, 'date-time': { min: 20, max: Infinity }, ipv4: { min: 7, max: 15 }, ipv6: { min: 2, max: 45 }, email: { min: 3, max: Infinity }, 'idn-email': { min: 3, max: Infinity }, uri: { min: 2, max: Infinity }, url: { min: 2, max: Infinity }, iri: { min: 2, max: Infinity }, hostname: { min: 1, max: 253 }, time: { min: 8, max: Infinity }, duration: { min: 3, max: Infinity } };
 
 /** Does a changed length only repeat what the format the schema had says? */
 function repeatsFormat(before: JsonSchema, after: JsonSchema): boolean {
@@ -221,6 +226,35 @@ export function apart(a: JsonSchema, b: JsonSchema): boolean {
   };
   if (['number', 'integer'].some((t) => t === a.type) && ['number', 'integer'].some((t) => t === b.type)) return over(a, b) || over(b, a);
   if (a.type === 'string' && b.type === 'string') return limit(a, 'minLength') > limit(b, 'maxLength') || limit(b, 'minLength') > limit(a, 'maxLength');
+  return false;
+}
+
+/** Do these options, each only a range of numbers or of string lengths, together take every value of the first's range? */
+export function rangesCover(s: JsonSchema, by: JsonSchema[]): boolean {
+  const kind = s.type === 'string' ? 'string' : s.type === 'integer' || s.type === 'number' ? 'number' : undefined;
+  if (!kind) return false;
+  const keys = kind === 'string' ? ['minLength', 'maxLength'] : RANGE;
+  const steps = kind === 'string' || s.type === 'integer';
+  const range = (x: JsonSchema) => (kind === 'string' ? [{ at: num(x.minLength) ?? 0, open: false }, x.maxLength === undefined ? undefined : { at: num(x.maxLength)!, open: false }] : [end(x, 1, steps), end(x, -1, steps)]) as [End?, End?];
+  const only = by.filter((b) => (b.type === s.type || (kind === 'number' && b.type === 'number')) && Object.keys(b).every((k) => k === 'type' || limitsNothing(k) || (keys.includes(k) && readable(b, k))));
+  if (only.length < 2 || !keys.every((k) => readable(s, k))) return false;
+  const [from, to] = range(s);
+  // Taken so far, from the low end up: everything to here.
+  let reach: End | undefined = from && { at: steps ? from.at - 1 : from.at, open: steps ? false : !from.open };
+  let started = !!from;
+  for (let grew = true; grew; ) {
+    if (started && to && reach && (reach.at > to.at || (reach.at === to.at && (!reach.open || to.open)))) return true;
+    grew = false;
+    for (const [low, high] of only.map(range)) {
+      const meets = !low || (started && !!reach && (low.at < reach.at || (low.at === reach.at && !(low.open && reach.open)) || (steps && low.at <= reach.at + 1)));
+      if (!meets) continue;
+      if (!high) return true;
+      if (!started || high.at > reach!.at || (high.at === reach!.at && reach!.open && !high.open)) {
+        reach = high;
+        started = grew = true;
+      }
+    }
+  }
   return false;
 }
 

@@ -7,7 +7,7 @@ import { indexSchema, LOCAL } from './schema-ref.js';
 import { isCalendar, parseSemver } from './semver.js';
 import { passes, type Open } from './accepts.js';
 import { freshPatterns, letsAllThrough, matches } from './regexp.js';
-import { apart, BOUND_KEYS, bounds, boundsChange, limit, ofType, settledBounds, smallType } from './schema-bounds.js';
+import { apart, BOUND_KEYS, bounds, boundsChange, limit, ofType, settledBounds, smallType, rangesCover } from './schema-bounds.js';
 import { DATA_KEYWORDS, DESCRIPTIVE, everyType, joinText, limitsNothing, literalUnion, mergeAllOf, onlyOption, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
@@ -939,7 +939,7 @@ function shape(node: unknown): unknown {
   if (!node || typeof node !== 'object') return node;
   return Object.fromEntries(
     Object.entries(node as Record<string, unknown>)
-      .filter(([k]) => !DESCRIPTIVE.has(k))
+      .filter(([k]) => !limitsNothing(k))
       .map(([k, v]) => [k, SCHEMA_MAPS.has(k) && v && typeof v === 'object' && !Array.isArray(v) ? mapValues(v as Record<string, unknown>, shape) : shape(v)]),
   );
 }
@@ -1036,12 +1036,14 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
 
   // Removing an optional parameter only breaks callers if the new schema rejects
   // unknown properties; otherwise calls that still send it stay valid.
-  const closed = newS.additionalProperties === false;
+  // Not where a pattern takes every name.
+  const shut = (s: JsonSchema) => s.additionalProperties === false && !Object.keys((s.patternProperties ?? {}) as object).some(letsAllThrough);
+  const closed = shut(newS);
   // additionalProperties: false removed, or added (absent, true and {} are one
   // spelling after expansion). zod 4 drops it from every object: one finding for
   // the tool (collapsePlaces), and one line for the menu (collapseMenuWide).
-  const wasClosed = oldS.additionalProperties === false;
-  if (wasClosed && newS.additionalProperties !== false) {
+  const wasClosed = shut(oldS);
+  if (wasClosed && !closed) {
     say(w, 'diff/properties-opened', path, ` now accepts properties it doesn't list (additionalProperties: false ${newS.additionalProperties === undefined ? 'removed' : 'replaced by a schema'})`, '', null, { groupAs: 'diff/properties-opened' });
   } else if (!wasClosed && closed) {
     say(w, 'diff/properties-closed', path, ` now rejects properties it doesn't list (additionalProperties: false ${oldS.additionalProperties === undefined ? 'added' : 'replaces a schema'})`, 'Calls that send an extra property fail validation.', null, {
@@ -1071,6 +1073,13 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
   };
   const gone = Object.keys(oldProps).filter((p) => !has(newProps, p));
   for (const p of gone) {
+    // Now under a pattern that matches its name.
+    const named = Object.keys((newS.patternProperties ?? {}) as object).some((pattern) => matches(pattern, p));
+    if (named) {
+      if (oldReq.has(p) && !newReq.has(p)) say(w, 'diff/param-relaxed', `${path}.${p}`, ' was required and is now optional', '', oldProps[p]);
+      compareSchema(w, `${path}.${p}`, oldProps[p], unlisted(newS, p), depth);
+      continue;
+    }
     const fix = `Keep accepting ${code(p)} (marked deprecated) for one release, or ${BREAKING_RELEASE}.`;
     if (oldReq.has(p) && newReq.has(p) && !closed) {
       // Still asked for by name, no longer described.
@@ -1258,10 +1267,11 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     if (a && b && pairs.size < MAX_PAIRS) {
       pairs.set(pair, [before, after]);
       w.memory.queue.push(() => {
-        const found: Raw[] = [];
-        compareSchema({ ...w, out: found }, at, a, b, 1);
+        // Into the same list: what this one meets through a $ref is queued in turn, and reports there too.
+        const from = w.out.length;
+        compareSchema(w, at, a, b, 1);
         // Its text was compared where the definition was first reached.
-        w.out.push(...found.filter((r) => r.rule !== 'diff/description'));
+        w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => r.rule !== 'diff/description'));
       });
       return;
     }
@@ -1270,7 +1280,9 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     return;
   }
   // The same union on both sides, whatever overlaps in it: nothing changed here. Not past a $ref, whose definition may have.
-  if ((unionOf(before) || before.allOf) && canonical(before) === canonical(after) && !canonical(before).includes('"$ref"')) return;
+  // Whether one covers the other, their text says nothing about.
+  const text = (s: JsonSchema) => canonical(w.trial ? shape(undescribed(s)) : s);
+  if ((unionOf(before) || before.allOf) && text(before) === text(after) && !canonical(before).includes('"$ref"')) return;
   // Beside a union, a schema with an allOf is one option among others.
   if (canonical(before.allOf) !== canonical(after.allOf) && !unionOf(before) === !unionOf(after)) return compareAllOf(w, at, before, after, depth);
   const oldOptions = unionOf(before);
@@ -1433,12 +1445,17 @@ function compareAllOf(w: Walk, at: string, before: JsonSchema, after: JsonSchema
   const parts = (s: JsonSchema) => (Array.isArray(s.allOf) ? s.allOf.map(asSchema) : []);
   const [a, b] = [parts(before), parts(after)].map((l) => new Map(l.map((p) => [canonical(p), p])));
   const changed = [...a, ...b].filter(([k]) => !a.has(k) || !b.has(k)).map(([, p]) => p);
-  const names = new Set(changed.flatMap((p) => [...Object.keys(p.properties ?? {}), ...requiredNames(p)]));
+  const speaksOf = (p: JsonSchema): string[] => [
+    ...Object.keys(p.properties ?? {}),
+    ...requiredNames(p),
+    ...[p.anyOf, p.oneOf, p.allOf, p.then, p.else].flat().flatMap((o) => (o && typeof o === 'object' ? speaksOf(o as JsonSchema) : [])),
+  ];
+  const names = new Set(changed.flatMap(speaksOf));
   const keys = new Set(['allOf', ...changed.flatMap((p) => Object.keys(p)).filter((k) => k !== 'properties' && k !== 'required' && k !== 'default' && !DESCRIPTIVE.has(k))]);
   const types = [typesOf(before), typesOf(after)];
   const own = (s: JsonSchema, i: 0 | 1): JsonSchema => {
     const out = Object.fromEntries(Object.entries(s).filter(([k]) => !keys.has(k))) as JsonSchema;
-    if (hasProperties(s)) out.properties = Object.fromEntries(Object.entries(s.properties!).filter(([p]) => !names.has(p)));
+    if (hasProperties(s)) out.properties = Object.fromEntries(Object.entries(s.properties!).filter(([p]) => !names.has(p) || [before, after].every((x) => Object.hasOwn(x.properties ?? {}, p))));
     if (Array.isArray(s.required)) out.required = s.required.filter((p) => !names.has(p));
     const type = types[i] ?? (unionOf(before) || unionOf(after) ? undefined : types[1 - i]);
     if (type && !unionOf(s)) out.type = type as JsonSchema['type'];
@@ -1669,7 +1686,8 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
   const { pairs, gone, fresh } = pairOptions(oldOptions, newOptions, key);
   // Values an option took may still be taken by another one (integer, beside number): then
   // nothing is lost. A discriminator's options never overlap, so they aren't asked.
-  const covered = (o: JsonSchema, by: JsonSchema[]) => key === undefined && (w.trial ?? 0) < 2 && by.length <= MAX_COVER && coveredBy(w, o, by, depth);
+  const covered = (o: JsonSchema, by: JsonSchema[], from = w) => key === undefined && (w.trial ?? 0) < 2 && by.length <= MAX_COVER && coveredBy(from, o, by, depth);
+  const back = opening(w, 1, 0);
   const oldLabels = optionLabels(oldOptions, key);
   const newLabels = optionLabels(newOptions, key);
   for (const o of gone) {
@@ -1679,7 +1697,7 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
     }
     say(w, 'diff/param-type', at, `: no longer accepts the ${code(oldLabels.get(o)!)} option`, 'Calls that send it fail validation.', o, { fix: `Keep accepting that option for one release, or ${BREAKING_RELEASE}.` });
   }
-  for (const o of fresh) if (!covered(o, oldOptions)) say(w, 'diff/type-widened', at, ` now also accepts ${article(newLabels.get(o)!)} ${code(newLabels.get(o)!)} option`, '', o);
+  for (const o of fresh) if (!covered(o, oldOptions, back)) say(w, 'diff/type-widened', at, ` now also accepts ${article(newLabels.get(o)!)} ${code(newLabels.get(o)!)} option`, '', o);
   const wider = [...fresh];
   for (const [prev, next] of pairs) {
     const k = newLabels.get(next)!;
@@ -1696,13 +1714,16 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
       w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => !breaks(r)));
       // What it took is still taken; what it takes now may be new, and only the dropped finding said it changed.
       wider.push(next);
-      if (!covered(next, oldOptions)) say(w, 'diff/type-widened', at, ` now also accepts ${article(k)} ${code(k)} option`, '', next);
+      if (!covered(next, oldOptions, back)) say(w, 'diff/type-widened', at, ` now also accepts ${article(k)} ${code(k)} option`, '', next);
       // A oneOf refuses what two options take: where they overlapped, the value may get through now.
       else if (one) say(w, 'diff/schema-other', at, `: the ${code(k)} option changed where another oneOf option takes the same values`, '', [prev, next], { fix: 'Review it by hand: a oneOf refuses a value two options take.' });
     } else for (const [pair, both] of own.memory?.pairs ?? []) w.memory?.pairs.set(pair, both);
   }
   return wider;
 }
+
+/** One schema twice, their text aside. */
+const same = (a: JsonSchema, b: JsonSchema) => canonical(shape(undescribed(a))) === canonical(shape(undescribed(b)));
 
 /** What says a schema takes values it didn't. */
 const WIDER = new Set(['diff/constraint-relaxed', 'diff/enum-widened', 'diff/type-widened', 'diff/param-relaxed', 'diff/param-dropped', 'diff/properties-opened']);
@@ -1759,6 +1780,8 @@ function coveredBy(w: Walk, option: JsonSchema, by: JsonSchema[], depth: number)
       // Tried on values too: a "yes" is what lets a break go unsaid.
       return settle(covers && !lostValue(o, b, w.open, asked.values));
     });
+  // A range split over several options: 1 to 5, and 6 up.
+  if (rangesCover(option, by)) return true;
   const listed = allowedValues(option);
   if (!listed || listed.length > MAX_COVER) {
     // A union for an option: each of its own may be covered by another.
@@ -1769,6 +1792,9 @@ function coveredBy(w: Walk, option: JsonSchema, by: JsonSchema[], depth: number)
 
 /** How many comparisons one tool may spend on options covering options. Past it, an option counts as not covered. */
 const MAX_TRIALS = 5_000;
+
+/** The walk with $refs looked up in the old (0) or the new (1) schema, for each of its two sides. */
+const opening = (w: Walk, a: 0 | 1, b: 0 | 1): Walk => (w.open ? { ...w, open: [w.open[a], w.open[b]] } : w);
 
 /** Could `b` take all `o` does? No, at a glance, when a type, a required name or a fixed value rules it out. */
 function mayCover(o: JsonSchema, b: JsonSchema): boolean {
@@ -1821,7 +1847,8 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
     // A oneOf that is an option of another union: what it refuses, another option may take.
     const outer = Array.isArray(after.oneOf) ? after.oneOf : Array.isArray(after.anyOf) ? after.anyOf : [];
     for (const o of outer.map(asSchema)) {
-      if (!Array.isArray(o.oneOf) || before === after) continue;
+      // Only one that wasn't there, as the whole or as one of its options.
+      if (!Array.isArray(o.oneOf) || [before, ...(unionOptions(before) ?? []), ...(((before.anyOf ?? before.oneOf) as JsonSchema[] | undefined) ?? [])].some((x) => same(asSchema(x), o))) continue;
       const own: Walk = { ...w, out: [] };
       compareOverlaps(own, at, before, o, depth, wider, whole);
       for (const r of own.out.slice(0, 1)) {
@@ -1836,13 +1863,16 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
     const old = Array.isArray(before.oneOf) ? before.oneOf.map(asSchema) : optionsOf(before);
     // A recursive definition that changed below: what it takes may have grown.
     const redefined = (n: JsonSchema) => typeof n.$ref === 'string' && old.some((o) => o.$ref === n.$ref) && canonical(w.open?.[0](n.$ref)) !== canonical(w.open?.[1](n.$ref));
-    const isWider = (n: JsonSchema) => redefined(n) || (unionOf(n) ? optionsOf(n) : optionsOf({ oneOf: [n] })).some((o) => wider.some((x) => canonical(undescribed(x)) === canonical(undescribed(o))));
-    const takers = (options: JsonSchema[], o: JsonSchema) => options.filter((b) => coveredBy(w, o, [b], depth)).length;
+    const [back, among] = [opening(w, 1, 0), opening(w, 1, 1)];
+    const takers = (options: JsonSchema[], o: JsonSchema) => options.filter((b) => coveredBy(options === old ? back : among, o, [b], depth)).length;
+    // Said to be wider, or a union with an option that is.
+    const isWider = (n: JsonSchema) =>
+      redefined(n) || [n, ...(unionOf(n) ? optionsOf(n) : optionsOf({ oneOf: [n] }))].some((o) => wider.some((x) => same(x, o)));
     const labels = optionLabels(next, discriminator(next));
     const opened = (n: JsonSchema) => (typeof n.$ref === 'string' ? (w.open?.[1](n.$ref) ?? n) : n);
     // Where nothing was exclusive, whatever two options take got through before.
     const added = !exclusive(before);
-    const twin = next.find((n, i) => (isWider(n) || (added && takers(old, n) > 0)) && next.some((m, j) => j !== i && canonical(undescribed(m)) === canonical(undescribed(n))));
+    const twin = next.find((n, i) => (isWider(n) || (added && takers(old, n) > 0)) && next.some((m, j) => j !== i && same(m, n)) && old.some((o) => old.filter((x) => same(x, o)).length === 1 && coveredBy(w, o, [n], depth)));
     const inside = twin ?? next.find((n, i) => takers(next.filter((_, j) => j !== i), n) > 0 && !allowedValues(n) && (added ? takers(old, n) > 0 : takers(old, n) === 1));
     if (inside) {
       const name = code(labels.get(inside)!);

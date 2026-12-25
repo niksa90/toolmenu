@@ -97,6 +97,8 @@ export function onlyOption(node: Node): Node {
   // Its own text stays its own: a union that lost its other options didn't change its description.
   if ('description' in options[0]) return node;
   const { [key]: _o, ...rest } = node;
+  // Only a label beside it, however the option is written.
+  if (Object.keys(rest).every(limitsNothing)) return { ...options[0], ...rest };
   const out = mergeAllOf({ ...rest, allOf: options });
   return 'allOf' in out ? node : out;
 }

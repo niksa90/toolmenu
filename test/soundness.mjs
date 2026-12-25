@@ -163,6 +163,7 @@ function respelled(r, s) {
       return out;
     }
     if (!r.chance(0.25)) return out;
+    if (out.type === 'integer' && Object.keys(out).length === 1 && r.chance(0.5)) return { [r.pick(['anyOf', 'oneOf'])]: [{ type: 'integer', maximum: 2 }, { type: 'integer', minimum: 3 }] };
     if ('const' in out && !('enum' in out) && r.chance(0.5)) return { ...Object.fromEntries(Object.entries(out).filter(([k]) => k !== 'const')), enum: [out.const] };
     if (Array.isArray(out.type) && Object.keys(out).length === 1) return { anyOf: out.type.map((type) => ({ type })) };
     if (Array.isArray(out.prefixItems) && r.chance(0.5)) {
