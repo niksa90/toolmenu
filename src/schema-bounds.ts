@@ -199,6 +199,15 @@ const FLOAT_MAX = 3.4e38;
 const SIZE_MAX = 2 ** 31 - 1;
 const size = (v: unknown): number => (num(v) === undefined || (v as number) >= SIZE_MAX ? Infinity : (v as number));
 
+/** How many items a list without repeats can hold, when its items are listed values. */
+function differentItems(s: JsonSchema): number {
+  const items = s.items as JsonSchema | undefined;
+  if (s.uniqueItems !== true || !items || typeof items !== 'object' || Array.isArray(items)) return Infinity;
+  const types = [items.type].flat();
+  const values = items.const !== undefined ? 1 : Array.isArray(items.enum) ? new Set(items.enum.map((v) => JSON.stringify(v))).size : types.every((t) => t === 'boolean' || t === 'null') ? types.reduce((n, t) => n + (t === 'null' ? 1 : 2), 0) : Infinity;
+  return values + (Array.isArray(s.prefixItems) ? s.prefixItems.length : 0);
+}
+
 /** The lower or upper limit that decides, whatever keyword says it: a pattern has a length, required fields are properties. */
 export function limit(s: JsonSchema, key: string): number {
   if (key === 'minLength' || key === 'maxLength') {
@@ -209,7 +218,7 @@ export function limit(s: JsonSchema, key: string): number {
   }
   if (key === 'minProperties') return Math.max(num(s.minProperties) ?? 0, new Set(requiredNames(s)).size);
   // Nothing past a closed tuple's places, or a closed object's fields.
-  if (key === 'maxItems') return Math.min(size(s.maxItems), takesNone(s.items) ? (Array.isArray(s.prefixItems) ? s.prefixItems.length : 0) : Infinity);
+  if (key === 'maxItems') return Math.min(size(s.maxItems), differentItems(s), takesNone(s.items) ? (Array.isArray(s.prefixItems) ? s.prefixItems.length : 0) : Infinity);
   if (key === 'maxProperties') return Math.min(size(s.maxProperties), takesNone(s.additionalProperties) && !s.patternProperties ? Object.keys(s.properties ?? {}).length : Infinity);
   return num(s[key]) ?? (key.startsWith('min') ? 0 : Infinity);
 }

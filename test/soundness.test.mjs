@@ -889,3 +889,24 @@ test('what a union of a value and a range leaves out is said of the range', () =
   assert.ok(d.findings.some((f) => f.rule === 'diff/constraint-tightened' && /minimum 0 → 5/.test(f.message)), JSON.stringify(d.findings));
   assert.ok(!d.findings.some((f) => /now limited to/.test(f.message)));
 });
+
+test('a oneOf that starts to overlap with a keyword added beside it, and a list of different listed values', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const ar=(x)=>({type:'array',...x});
+  const has=ar({contains:it});
+  for(const [n,x] of [['none',{}],['minItems',{minItems:0}],['unique',{uniqueItems:false}],['format',{format:'list'}],['limit',{maxItems:9}]])go('1 '+n,'review BREAK',{oneOf:[has,ar({items:st})]},{...x,oneOf:[has,ar({})]});
+  go('1 no change','silent soft review',{oneOf:[has,ar({items:st})]},{minItems:0,oneOf:[has,ar({items:st})]});
+  const li=(e,x)=>ar({uniqueItems:true,items:e,...x}),ab={...st,enum:['a','b']};
+  go('2 enum','silent soft review',li(ab),li(ab,{maxItems:2}));
+  go('2 bool','silent soft review',li({type:'boolean'}),li({type:'boolean'},{maxItems:2}));
+  go('2 fewer','BREAK',li(ab),li(ab,{maxItems:1}));
+  go('2 repeats','BREAK',ar({items:ab}),ar({items:ab,maxItems:2}));
+  go('2 tuple','BREAK',li(ab,{prefixItems:[st]}),li(ab,{prefixItems:[st],maxItems:2}));
+  go('2 free','BREAK',li(st),li(st,{maxItems:2}));
+});

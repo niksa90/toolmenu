@@ -2002,9 +2002,9 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
     const redefined = (n: JsonSchema) => typeof n.$ref === 'string' && old.some((o) => o.$ref === n.$ref) && canonical(w.open?.[0](n.$ref)) !== canonical(w.open?.[1](n.$ref));
     const [back, among] = [opening(w, 1, 0), opening(w, 1, 1)];
     const takers = (options: JsonSchema[], o: JsonSchema) => options.filter((b) => coveredBy(options === old ? back : among, o, [b], depth)).length;
-    // Said to be wider, or a union with an option that is.
+    // Said to be wider (perhaps with what stands beside the oneOf), or a union with an option that is.
     const isWider = (n: JsonSchema) =>
-      redefined(n) || [n, ...(unionOf(n) ? optionsOf(n) : optionsOf({ oneOf: [n] }))].some((o) => wider.some((x) => same(x, o)));
+      redefined(n) || [n, beside(after, n, true), ...(unionOf(n) ? optionsOf(n) : optionsOf({ oneOf: [n] }))].some((o) => wider.some((x) => same(x, o)));
     const labels = optionLabels(next, discriminator(next));
     const opened = (n: JsonSchema) => (typeof n.$ref === 'string' ? (w.open?.[1](n.$ref) ?? n) : n);
     // Where nothing was exclusive, whatever two options take got through before.
