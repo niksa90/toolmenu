@@ -64,7 +64,9 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
       const [a, b] = [before, after].map((s) => typeof s.pattern === 'string' && letsAllThrough(s.pattern));
       if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern && a !== 'all' && b !== 'all' && ![before, after].every((s) => anyOfLength(String(s.pattern)))) continue;
       // Tighter for sure only where an empty string got through and now doesn't.
-      if (b === 'nearly' && before.pattern === undefined && (limit(before, 'minLength') > 0 || matches(String(after.pattern), ''))) continue;
+      // A length, whatever says it: compared as one.
+      const asLength = [before, after].every((s) => s.pattern === undefined || anyOfLength(String(s.pattern)));
+      if (!asLength && b === 'nearly' && before.pattern === undefined && (limit(before, 'minLength') > 0 || matches(String(after.pattern), ''))) continue;
       if (before.pattern === undefined && typeof before.format === 'string' && before.format === after.format) continue;
     }
     if ((key === 'minLength' || key === 'maxLength') && before[key] !== after[key]) {

@@ -110,8 +110,12 @@ export function mergeAllOf(node: Node): Node {
       else if (k === 'required' && Array.isArray(v) && Array.isArray(out[k])) out[k] = [...new Set([...(out[k] as unknown[]), ...v])];
       else if (k === 'properties' && isObject(v) && isObject(out[k])) {
         const mine = out[k] as Node;
-        if (Object.keys(v).some((p) => Object.hasOwn(mine, p) && !same(mine[p], v[p]))) return node;
-        out[k] = { ...mine, ...v };
+        const shared = Object.keys(v).filter((p) => Object.hasOwn(mine, p) && !same(mine[p], v[p]));
+        if (!shared.every((p) => isObject(mine[p]) && isObject(v[p]))) return node;
+        // Said in both: what each asks for holds.
+        const fields = shared.map((p) => [p, mergeAllOf({ allOf: [mine[p], v[p]] })] as const);
+        if (fields.some(([, f]) => 'allOf' in f)) return node;
+        out[k] = { ...mine, ...v, ...Object.fromEntries(fields) };
       } else {
         const one = both(k, out[k], v);
         if (one === undefined) return node;

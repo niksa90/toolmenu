@@ -1063,6 +1063,12 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     const named = Object.entries((s.patternProperties ?? {}) as Record<string, JsonSchema>).filter(([pattern]) => matches(pattern, p));
     return asSchema(named.length > 1 ? { allOf: named.map(([, v]) => v) } : (named[0]?.[1] ?? s.additionalProperties ?? {}));
   };
+  // What a listed field may hold: its own schema, and that of every pattern its name matches.
+  const field = (s: JsonSchema, p: string, own: JsonSchema): JsonSchema => {
+    if (!s.patternProperties || !named(s, p)) return own;
+    const both = unspelled({ allOf: [own, unlisted({ patternProperties: s.patternProperties } as JsonSchema, p)] }) as JsonSchema;
+    return both.allOf ? own : both;
+  };
   const isMap = (s: JsonSchema, p: string) => !takesNone(unlisted(s, p)) && !takesAnything(unlisted(s, p));
   // A field that was a key of the map before, or is one now: only what that costs a call.
   const asKey = (at: string, a: JsonSchema, b: JsonSchema) => {
@@ -1088,7 +1094,7 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     }
     if (under) {
       if (oldReq.has(p) && !newReq.has(p)) say(w, 'diff/param-relaxed', `${path}.${p}`, ' was required and is now optional', '', oldProps[p]);
-      compareSchema(w, `${path}.${p}`, oldProps[p], unlisted(newS, p), depth);
+      compareSchema(w, `${path}.${p}`, field(oldS, p, oldProps[p]), unlisted(newS, p), depth);
       continue;
     }
     const fix = `Keep accepting ${code(p)} (marked deprecated) for one release, or ${BREAKING_RELEASE}.`;
@@ -1130,7 +1136,7 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     if (!oldReq.has(p) && newReq.has(p)) {
       say(w, 'diff/param-required', at, ' was optional and is now required', `Calls that leave it out fail validation.${defaulted(schema)}`, [before, schema], { fix: requiredFix(p, schema, 'Keep') });
     } else if (oldReq.has(p) && !newReq.has(p)) say(w, 'diff/param-relaxed', at, ' was required and is now optional', '', [before, schema]);
-    compareSchema(w, at, before, schema, depth);
+    compareSchema(w, at, field(oldS, p, before), field(newS, p, schema), depth);
   }
   if (described.length) {
     const more = described.length > 6 ? `, and ${described.length - 6} more` : '';
@@ -1211,7 +1217,14 @@ function takesAnything(s: JsonSchema): boolean {
   const { anyOf, oneOf, ...rest } = undescribed(s);
   // A oneOf takes anything only when its one option does: two would both match.
   const open = (l: unknown, most = Infinity) => l === undefined || (Array.isArray(l) && l.length <= most && l.some((o) => takesAnything(asSchema(o))));
-  return Object.keys(rest).length === 0 && open(anyOf) && open(oneOf, 1);
+  return Object.keys(rest).every(limitsNothing) && open(anyOf) && open(oneOf, 1);
+}
+
+/** A schema without an anyOf that has an option taking anything: only the keywords beside it say something. */
+function withoutOpen(s: JsonSchema): JsonSchema {
+  if (!Array.isArray(s.anyOf) || !s.anyOf.some((o) => takesAnything(asSchema(o)))) return s;
+  const { anyOf: _a, ...rest } = s;
+  return rest as JsonSchema;
 }
 
 /** A schema with every $ref left in it (a recursive one) taking anything, and without its text. */
@@ -1317,6 +1330,9 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
   const oldType = typeOf(before);
   const newType = typeOf(after);
   if (union && takesAnything(before) !== takesAnything(after)) {
+    // The limits stand beside a union that takes anything: they changed, not the options.
+    const limited = takesAnything(after) ? before : after;
+    if (withoutOpen(limited) !== limited) return compareSchema(w, at, withoutOpen(before), withoutOpen(after), depth);
     const options = (s: JsonSchema) => {
       const labels = [...optionLabels(optionsOf(s), discriminator(optionsOf(s))).values()];
       return labels.slice(0, 8).map(code).join(', ') + (labels.length > 8 ? `, and ${labels.length - 8} more` : '');

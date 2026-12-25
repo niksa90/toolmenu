@@ -189,6 +189,14 @@ function respelled(r, s) {
       const { minLength = 0, maxLength = '', ...rest } = out;
       if (maxLength === '' || maxLength >= minLength) return { ...rest, pattern: `^[\\s\\S]{${minLength},${maxLength}}$` };
     }
+    // A field's limit in a part of its own.
+    if (out.properties && !out.allOf && r.chance(0.3)) {
+      const [name, f] = Object.entries(out.properties).find(([, x]) => x.type === 'string' && x.maxLength !== undefined) ?? [];
+      if (name) {
+        const { maxLength, ...rest } = f;
+        return { ...out, properties: { ...out.properties, [name]: rest }, allOf: [{ properties: { [name]: { maxLength } } }] };
+      }
+    }
     // Limits only in name.
     if (out.type === 'string' && out.maxLength === undefined && r.chance(0.3)) return { ...out, maxLength: 2 ** 31 - 1 };
     if (out.type === 'number' && out.maximum === undefined && out.exclusiveMaximum === undefined && r.chance(0.3)) return { ...out, maximum: Number.MAX_VALUE };

@@ -302,7 +302,7 @@ test('respelled, moved or narrowed: each change is read for what it does to a ca
   sh('mult','same|soft',ni,{...ni,multipleOf:1});
   const ob=(p,r)=>({type:'object',properties:p,required:r});
   sh('allOf','BREAK',ob({a:st,b:{type:'string'}},['a']),{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]});
-  sh('back','review',{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]},ob({a:st,b:{type:'string'}},['a']));
+  sh('back','soft',{allOf:[ob({a:st,b:{type:'string',minLength:1}},['a']),{type:'object',properties:{b:{type:'string',maxLength:9}}}]},ob({a:st,b:{type:'string'}},['a']));
   sh('min','review|soft|same',{allOf:[{type:'integer',minimum:1},{minimum:5}]},{type:'integer',minimum:5});
   sh('map field','BREAK|review',{type:'object',additionalProperties:it},{type:'object',additionalProperties:it,properties:{b:{type:'integer',minimum:5}}});
   sh('map field ok','soft|same',{type:'object',additionalProperties:it},{type:'object',additionalProperties:it,properties:{b:{type:'integer'}}});
@@ -674,4 +674,33 @@ test('limits that give way to a list of values, and ranges beside a limit of ano
   only('format','diff/enum-narrowed',{...st,format:'date'},{...st,enum:['2026-01-01']});
   go('3 idle','soft silent review',{...it,maxLength:2},{maxLength:2,anyOf:[{...it,maximum:2},{...it,minimum:3}]});
   go('3 gap','BREAK',{...it,maxLength:2},{maxLength:2,anyOf:[{...it,maximum:2},{...it,minimum:4}]});
+});
+
+test('labels and limits beside an option that takes anything, and a field described in two places', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const N={type:'null'},ob=(p,x={})=>({type:'object',properties:p,...x}),bo={type:'boolean'};
+  for(const l of [{deprecated:true},{readOnly:true},{'x-a':1}]){go('1 label','silent soft review',{anyOf:[{},N]},{anyOf:[{},N],...l});
+  go('1 label in','silent soft review',{anyOf:[{},N]},{anyOf:[l,N]})}
+  go('1 real','BREAK',{anyOf:[{},N]},{anyOf:[st,N]});
+  const b5={...st,maxLength:5};
+  go('2 parts','silent soft',ob({b:st},{allOf:[{properties:{b:{maxLength:5}}}]}),ob({b:b5}));
+  go('2 back','silent soft',ob({b:b5}),ob({b:st},{allOf:[{properties:{b:{maxLength:5}}}]}));
+  go('2 ref','silent soft',{...ref('T'),properties:{b:{maxLength:5}}},ob({b:b5}),{T:ob({b:st})});
+  go('2 tighter','BREAK',ob({b:st},{allOf:[{properties:{b:{maxLength:5}}}]}),ob({b:{...st,maxLength:4}}));
+  const pp={patternProperties:{'^x-':st}};
+  go('3 dropped','silent soft',ob({a:bo,'x-id':{description:'an id'}},pp),ob({a:bo},pp));
+  go('3 both','silent soft',ob({'x-id':{}},pp),ob({'x-id':st},pp));
+  go('3 tighter','BREAK',ob({'x-id':{}},pp),ob({'x-id':b5},pp));
+  go('3 pattern new','BREAK',ob({'x-id':{}}),ob({'x-id':{}},pp));
+  go('3 looser','soft',ob({'x-id':b5},pp),ob({},pp));
+  go('4 format','review',{anyOf:[{},bo]},{anyOf:[{},bo],format:'date'});
+  go('4 length','BREAK',{anyOf:[{},bo]},{anyOf:[{},bo],maxLength:5});
+  go('4 looser','soft',{anyOf:[{},bo],maxLength:5},{anyOf:[{},bo]});
+  go('4 options','BREAK',{anyOf:[{},bo]},{anyOf:[st,bo],maxLength:5});
 });
