@@ -40,9 +40,9 @@ test('differential, rarer shapes: tuples, oneOf over objects, keywords beside a 
   assert.deepEqual(missed, []);
 });
 
-test('differential: a schema written another way is never a breaking change', () => {
-  for (let seed = 1; seed <= 400; seed++) {
-    const t = trial(seed, 15, { wild: true, respell: true });
+test('differential: a schema written another way, or made nullable, is never a breaking change', () => {
+  for (let seed = 1; seed <= 600; seed++) {
+    const t = trial(seed, 15, { wild: true, respell: true, nullable: seed > 300 });
     assert.equal(t.broken, undefined, `seed ${seed}: the generator changed what the schema takes`);
     assert.deepEqual(t.breaking.map((f) => f.message), [], `seed ${seed}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);
   }
@@ -461,4 +461,41 @@ test('recursive definitions and oneOf options: what a definition or an option ne
   sh('one-option anyOf','same',st,{anyOf:[st]});
   const Lp={A:{anyOf:[ref('A'),{anyOf:[ref('A'),ref('A')]},st]}};
   sh('points to itself','soft|same|review',ref('A'),{...ref('A'),description:'x'},{d:Lp});
+});
+
+test('a union with keywords beside it that becomes an option, options its type rules out, and overlaps one level down', () => {
+  const str = { type: 'string' };
+  const nul = { type: 'null' };
+  const x = (schema, $defs) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x: schema }, ...($defs ? { $defs } : {}) } }]);
+  const rules = (a, b, d, d2 = d) => diffMenus(x(a, d), x(b, d2)).findings.map((f) => `${f.class} ${f.rule}`);
+  const F = { type: 'object', properties: { a: str, b: str }, anyOf: [{ required: ['a'] }, { required: ['b'] }] };
+  const field = { allOf: [{ $ref: '#/$defs/F' }], description: 'd' };
+  assert.deepEqual(rules(field, { anyOf: [field, nul] }, { F }).filter((f) => !f.includes('description')), ['minor diff/type-widened']);
+  const q = (maxLength) => ({ type: 'string', maxLength, anyOf: [{ pattern: '^a' }, { minLength: 2 }] });
+  assert.deepEqual(rules(q(3), { anyOf: [q(3), nul] }), ['minor diff/type-widened']);
+  assert.deepEqual(rules(q(3), { anyOf: [q(2), nul] }).filter((f) => f.startsWith('breaking')), ['breaking diff/constraint-tightened']);
+  // The value its limit refused is let through, whatever else changed.
+  const listed = { type: 'string', enum: ['abc', 'abcdefg'] };
+  assert.deepEqual(rules({ ...listed, maxLength: 5, description: 'a' }, { ...listed, description: 'b' }).sort(), ['minor diff/constraint-relaxed', 'notice diff/description']);
+  // A string's null option takes nothing, and the date is in both options.
+  const date = { type: 'string', format: 'date' };
+  assert.deepEqual(rules(date, { ...date, oneOf: [{}, { enum: [null, '2020-01-01', 3] }] }), ['notice diff/schema-other']);
+  const inner = { oneOf: [{ const: 'x', type: 'string', title: 'X' }, { const: 1, type: 'integer', title: '1' }] };
+  const outer = (o) => ({ anyOf: [{ oneOf: [{ type: 'number' }, o] }, nul] });
+  assert.ok(rules(outer(inner), outer({ anyOf: [inner] })).every((f) => f.startsWith('notice')));
+  const [A, B] = [{ type: 'string', maxLength: 4, pattern: '^[a-z]{2}$' }, { type: 'string', minLength: 2, if: { minLength: 9 }, then: { maxLength: 20 } }];
+  const nested = (b) => ({ oneOf: [{ oneOf: [A, b] }, { type: 'integer' }] });
+  const said = diffMenus(x(nested({ ...B, pattern: '^[0-9]+$' })), x(nested(B))).findings;
+  assert.ok(said.some((f) => f.rule === 'diff/schema-other' && f.message.includes('`string #2` option') && f.message.includes('`string #1` one')), JSON.stringify(said));
+  // Dropped once, said once.
+  const both = { type: ['object', 'string'], properties: { a: {} } };
+  assert.deepEqual(diffMenus(x({ ...both, format: 'x' }), x(both)).findings.map((f) => f.message), ['`t.x`: format "x" → (unset).']);
+});
+
+test('a recursive union of twelve operators is compared in seconds', () => {
+  const E = (minimum) => ({ E: { anyOf: [{ type: 'number', minimum }, ...Array.from({ length: 12 }, (_, i) => ({ type: 'object', properties: { op: { const: `o${i}` }, left: { $ref: '#/$defs/E' }, right: { $ref: '#/$defs/E' } }, required: ['op', 'left', 'right'] }))] } });
+  const m = (d) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x: { $ref: '#/$defs/E' } }, $defs: d } }]);
+  const start = performance.now();
+  assert.deepEqual(diffMenus(m(E(1)), m(E(0))).findings.map((f) => f.rule), ['diff/constraint-relaxed']);
+  assert.ok(performance.now() - start < 20_000);
 });

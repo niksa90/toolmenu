@@ -201,16 +201,16 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
   }
   if (types.includes('string') && can.has('pattern')) {
     const [was, is] = [before, after].map((s) => (typeof s.pattern === 'string' && letsAllThrough(s.pattern) !== 'all' ? s.pattern : undefined));
-    if (was === is) return out.concat(formatDropped(before, can));
+    if (was === is) return out.concat(formatDropped(before, can, types));
     const p = is ?? was!;
     const short = p.length > 60 ? `${p.slice(0, 57)}…` : p;
     out.push({ tighter: is !== undefined, what: `${is === undefined ? 'no longer has' : 'now has'} to match the pattern ${short}`, lost: "a value that doesn't match it" });
   }
-  return out.concat(formatDropped(before, can));
+  return out.concat(formatDropped(before, can, types));
 }
 
-function formatDropped(before: JsonSchema, can: Set<string>): BoundChange[] {
-  return can.has('format') && before.format !== undefined ? [{ tighter: false, what: `format ${show(before.format)} → (unset)`, lost: '' }] : [];
+function formatDropped(before: JsonSchema, can: Set<string>, types: string[]): BoundChange[] {
+  return types.includes('string') && can.has('format') && before.format !== undefined ? [{ tighter: false, what: `format ${show(before.format)} → (unset)`, lost: '' }] : [];
 }
 
 /** Do two number ranges, or two string lengths, share nothing? */

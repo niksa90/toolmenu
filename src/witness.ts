@@ -39,8 +39,39 @@ export function hints(...schemas: unknown[]): unknown[] {
   return [...new Map(all.map((v) => [JSON.stringify(v), v])).values()].slice(0, MAX_SCALARS * 2);
 }
 
+/** How many values may still be tried, shared by the questions about one tool. */
+export interface Budget {
+  left: number;
+}
+export const budget = (): Budget => ({ left: 100_000 });
+
+/** One search for values: what to try, what a $ref points to, and what was found for a schema at a depth. */
+interface Search {
+  pool: unknown[];
+  open: Open | undefined;
+  budget: Budget;
+  found: Map<unknown, unknown[]>[];
+}
+
 /** Values the schema certainly takes, of each kind it has room for. */
-export function witnesses(schema: unknown, pool: unknown[], open?: Open, depth = 0): unknown[] {
+export function witnesses(schema: unknown, pool: unknown[], open?: Open, spend = budget()): unknown[] {
+  return search(schema, { pool, open, budget: spend, found: [] }, 0);
+}
+
+/** A recursive definition is met again in every field and option: looked into once per depth. */
+function search(schema: unknown, q: Search, depth: number): unknown[] {
+  const seen = (q.found[depth] ??= new Map());
+  // By name for a bare $ref, which each place writes for itself.
+  const key = isObject(schema) && typeof schema.$ref === 'string' && Object.keys(schema).length === 1 ? schema.$ref : schema;
+  const known = seen.get(key);
+  if (known) return known;
+  const out = look(schema, q, depth);
+  seen.set(key, out);
+  return out;
+}
+
+function look(schema: unknown, q: Search, depth: number): unknown[] {
+  const { pool, open } = q;
   const as = (v: unknown) => (isObject(v) ? v : {}) as JsonSchema & Record<string, unknown>;
   const opened = (n: JsonSchema & Record<string, unknown>) => (typeof n.$ref === 'string' ? { ...as(open?.(n.$ref)), ...n } : n);
   const s = opened(as(schema));
@@ -49,12 +80,13 @@ export function witnesses(schema: unknown, pool: unknown[], open?: Open, depth =
     // The node, and each option of its unions and part of its allOf, say what fields and items there are.
     const nodes = [s, ...[s.anyOf, s.oneOf, s.allOf].flatMap((l) => (Array.isArray(l) ? l.filter(isObject).map((n) => opened(as(n))) : []))];
     for (const n of nodes) {
-      if (n !== s && (n.anyOf || n.oneOf || n.allOf)) tried.push(...witnesses(n, pool, open, depth + 1));
-      tried.push(...objects(n, s, pool, open, depth), ...arrays(n, pool, open, depth));
+      if (n !== s && (n.anyOf || n.oneOf || n.allOf)) tried.push(...search(n, q, depth + 1));
+      tried.push(...objects(n, s, q, depth), ...arrays(n, q, depth));
     }
   }
   const out: unknown[] = [];
   for (const v of tried) {
+    if (q.budget.left-- <= 0) break;
     if (passes(v, s, open) === true) out.push(v);
     if (out.length >= MAX_VALUES) break;
   }
@@ -62,22 +94,22 @@ export function witnesses(schema: unknown, pool: unknown[], open?: Open, depth =
 }
 
 /** Objects with the required fields, with all of them, and with each field's other values one at a time. */
-function objects(n: JsonSchema, node: JsonSchema, pool: unknown[], open: Open | undefined, depth: number): unknown[] {
+function objects(n: JsonSchema, node: JsonSchema, q: Search, depth: number): unknown[] {
   const properties = { ...(isObject(node.properties) ? node.properties : {}), ...(isObject(n.properties) ? n.properties : {}) } as Record<string, unknown>;
   const required = new Set([...requiredNames(node), ...requiredNames(n)]);
   const names = Object.keys(properties);
   if (!names.length && !required.size) return [{}];
-  const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, witnesses(Object.hasOwn(properties, p) ? properties[p] : {}, pool, open, depth + 1)]));
+  const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, search(Object.hasOwn(properties, p) ? properties[p] : {}, q, depth + 1)]));
   const of = (list: Iterable<string>) => Object.fromEntries([...list].flatMap((p) => (values.get(p)?.length ? [[p, values.get(p)![0]]] : [])));
   const [least, most] = [of(required), of(values.keys())];
   return [least, most, ...[...values].flatMap(([p, vs]) => vs.slice(0, 12).map((v) => ({ ...least, [p]: v })))];
 }
 
-function arrays(n: JsonSchema, pool: unknown[], open: Open | undefined, depth: number): unknown[] {
+function arrays(n: JsonSchema, q: Search, depth: number): unknown[] {
   const places = Array.isArray(n.prefixItems) ? (n.prefixItems as unknown[]) : [];
   if (!places.length && n.items === undefined && n.type !== 'array' && !(Array.isArray(n.type) && n.type.includes('array'))) return [];
-  const first = places.map((p) => witnesses(p, pool, open, depth + 1));
-  const rest = witnesses(isObject(n.items) ? n.items : {}, pool, open, depth + 1);
+  const first = places.map((p) => search(p, q, depth + 1));
+  const rest = search(isObject(n.items) ? n.items : {}, q, depth + 1);
   const least = typeof n.minItems === 'number' ? n.minItems : 0;
   const most = typeof n.maxItems === 'number' ? n.maxItems : Infinity;
   // A minItems of a billion is a list nobody builds.
@@ -93,7 +125,7 @@ function arrays(n: JsonSchema, pool: unknown[], open: Open | undefined, depth: n
 }
 
 /** A value the old schema takes and the new one refuses: undefined when none of those tried is one. */
-export function lostValue(before: JsonSchema, after: JsonSchema, open: [Open?, Open?] = [], pool = hints(before, after)): { value: unknown } | undefined {
-  for (const value of witnesses(before, pool, open[0])) if (passes(value, after, open[1]) === false) return { value };
+export function lostValue(before: JsonSchema, after: JsonSchema, open: [Open?, Open?] = [], spend = budget(), pool = hints(before, after)): { value: unknown } | undefined {
+  for (const value of witnesses(before, pool, open[0], spend)) if (passes(value, after, open[1]) === false) return { value };
   return undefined;
 }

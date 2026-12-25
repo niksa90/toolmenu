@@ -241,13 +241,16 @@ function modern(node) {
 /**
  * One random pair: what diff said, and a call that worked and now fails, if one was found.
  * `wild`: the rarer shapes too, and a new parameter beside the change, so a change diff
- * says nothing of shows. `respell`: the new schema is the old one written another way.
+ * says nothing of shows. `respell`: the new schema is the old one written another way;
+ * `nullable`: and each parameter takes null too.
  */
-export function trial(seed, tries = 60, { wild = false, respell = false } = {}) {
+export function trial(seed, tries = 60, { wild = false, respell = false, nullable = false } = {}) {
   const r = Object.assign(random(seed), { wild });
   const root = (props) => ({ type: 'object', properties: props, required: ['p'], $defs: { D: leaf(r), E: object(r, 2), ...(wild ? { F: holdsItself(r) } : {}) } });
   const before = root({ p: schema(r), q: leaf(r) });
   const after = respell ? respelled(r, before) : edited(r, before);
+  // Taking null as well refuses nothing.
+  if (nullable) for (const p of ['p', 'q']) after.properties[p] = r.chance(0.5) ? { anyOf: [after.properties[p], { type: 'null' }], default: null } : { anyOf: [{ type: 'null' }, after.properties[p]] };
   if (wild) after.properties.extra = {};
   // ownProperties: a parameter named constructor isn't the one every object inherits.
   const ajv = new Ajv({ ownProperties: true, strict: false, validateFormats: false, logger: false });
