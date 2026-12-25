@@ -589,3 +589,30 @@ test('keywords beside a $ref, limits only in name, patterns nobody can run, and 
   go('7 tuple','review',{...tu,prefixItems:[O('oneOf')]},{...tu,prefixItems:[O('anyOf')]});
   go('7 disjoint','silent',map({oneOf:[st,it]}),map({anyOf:[st,it]}));
 });
+
+test('a pattern on names, keywords of a type the value may not have, and lengths written as a pattern', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const om=(p)=>({type:'object',patternProperties:{[p]:st},...cl});
+  const M={type:'object',additionalProperties:st};
+  for(const p of ['^(?!\\$)','^(?!__)','^[^$]*$'])go('1 '+p,'BREAK review',M,om(p));
+  for(const p of ['.*','^(.*)$'])go('1 all '+p,'silent',M,om(p));
+  const N={type:'null'};
+  const two=(t,m)=>({oneOf:[{type:t},{type:['string',t],...(m?{maxLength:m}:{})}]});
+  for(const t of ['null','integer','boolean'])go('2 '+t,'soft review',two(t,2),two(t));
+  go('2 newly doubled','BREAK review',{oneOf:[N,{...st,maxLength:2}]},{oneOf:[N,{type:['string','null'],maxLength:2}]});
+  go('2 idle','soft',N,{type:['null','string'],maxLength:2});
+  go('2 not idle','BREAK review',{type:['null','string']},{type:['null','string','integer'],maxLength:2});
+  go('2 not idle format','BREAK review',st,{type:['string','null'],format:'email'});
+  const L=(a,b)=>({...st,pattern:`^[\\s\\S]{${a},${b}}$`});
+  go('3 looser','soft',{...st,maxLength:5},L(0,10));
+  go('3 tighter max','BREAK',{...st,maxLength:5},L(0,4));
+  go('3 tighter min','BREAK',{...st,maxLength:5},L(2,10));
+  go('3 pattern to pattern','soft',L(1,5),L(0,10));
+  go('3 pattern to length','BREAK',L(0,10),{...st,maxLength:5});
+});

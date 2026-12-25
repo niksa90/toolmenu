@@ -56,8 +56,11 @@ function numberFor(schema: JsonSchema): number | undefined {
   const whole = schema.type === 'integer' || (Array.isArray(schema.type) && !schema.type.includes('number'));
   const low = Math.max(min ?? -Infinity, above ?? -Infinity);
   const high = Math.min(max ?? Infinity, below ?? Infinity);
-  const guesses = [min, above === undefined ? undefined : above + 1, Number.isFinite(low) ? undefined : 1, 0, max, below === undefined ? undefined : below - 1, whole ? Math.ceil(low) : (low + high) / 2];
-  if (step) guesses.push(Math.ceil(low / step) * step, (Math.floor(low / step) + 1) * step, Math.floor(high / step) * step);
+  const guesses = [min, above === undefined ? undefined : above + 1, Number.isFinite(low) ? undefined : 1, 0];
+  if (whole) guesses.push(Math.ceil(low));
+  if (step) guesses.push(Math.ceil(low / step) * step, (Math.floor(low / step) + 1) * step);
+  // Nothing near the low end fits.
+  guesses.push(max, below === undefined ? undefined : below - 1, step ? Math.floor(high / step) * step : undefined, (low + high) / 2);
   return guesses.find((g): g is number => g !== undefined && Number.isFinite(g) && (!whole || Number.isInteger(g)) && valueBounds(g, schema));
 }
 

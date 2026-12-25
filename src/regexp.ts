@@ -159,16 +159,13 @@ export function letsAllThrough(pattern: string): 'all' | 'nearly' | undefined {
   return through.get(pattern);
 }
 
-/** Every kind of character, and a long run: a pattern that takes each of these turns away little a call sends. */
-const SAMPLES = ['', 'a', 'Zz', '0', ' ', '-1.5', '\n', 'é漢😀', '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~', 'toolmenu test '.repeat(400)];
-
 function readThrough(pattern: string): 'all' | 'nearly' | undefined {
   if (/^\^?\$?$/.test(pattern)) return pattern === '^$' ? undefined : 'all';
   const m = /^(\^?)\(?(\.|\[\\s\\S\]|\[\\S\\s\]|\[\\w\\W\]|\[\\d\\D\]|\[\^\])([*+]|\{[01],\})\??\)?(\$?)$/.exec(pattern);
   if (m) return (m[3] === '*' || m[3] === '{0,}') && (m[2] !== '.' || !m[1] || !m[4]) ? 'all' : 'nearly';
   // Nothing about the end, or about what stands around: an empty match at the start is always there.
   if (!/\$|\(\?[=!<]|\\[bB]/.test(pattern) && matches(pattern, '') === true) return 'all';
-  return SAMPLES.every((t) => matches(pattern, t) === true) ? 'nearly' : undefined;
+  return undefined;
 }
 
 /** Is the pattern only a length, of any characters (`^[\s\S]{1,10}$`)? */

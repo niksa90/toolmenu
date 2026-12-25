@@ -226,3 +226,11 @@ test('keywords beside a $ref add to what it asks for, and slow patterns cost a r
   autoScenario(menu([0, 1, 2, 3].map(slow)), { everything: true });
   assert.ok(performance.now() - start < 15_000);
 });
+
+test('a number is the first the limits allow from the low end, not the largest', () => {
+  const value = (n) => autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, inputSchema: { type: 'object', properties: { n }, required: ['n'] } }] }, { everything: true }).scenario.steps.find((s) => s.kind === 'call').args.n;
+  assert.equal(value({ type: 'integer', minimum: 1, maximum: 86400, multipleOf: 60 }), 60);
+  assert.equal(value({ type: 'integer', exclusiveMinimum: 0.5, maximum: 100 }), 1);
+  assert.equal(value({ type: 'integer', maximum: -5, multipleOf: 10 }), -10);
+  assert.equal(value({ type: 'number', exclusiveMinimum: 0, maximum: 0.5 }), 0.5);
+});

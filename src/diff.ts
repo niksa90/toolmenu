@@ -7,7 +7,7 @@ import { indexSchema, LOCAL } from './schema-ref.js';
 import { isCalendar, parseSemver } from './semver.js';
 import { passes, type Open } from './accepts.js';
 import { freshPatterns, letsAllThrough, matches } from './regexp.js';
-import { apart, BOUND_KEYS, bounds, boundsChange, limit, ofType, settledBounds, smallType, rangesCover } from './schema-bounds.js';
+import { apart, BOUND_KEYS, bounds, boundsChange, idle, limit, ofType, settledBounds, smallType, rangesCover } from './schema-bounds.js';
 import { DATA_KEYWORDS, DESCRIPTIVE, everyType, limitsNothing, literalUnion, mergeAllOf, onlyOption, refMerged, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
@@ -1437,7 +1437,7 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
   }
   // What boundsChange judged isn't unclassified; what it couldn't (a pattern swapped for another) still is.
   // Every keyword can be read off listed values, unless one of them can't be told.
-  const judged = !compatible || union ? new Set<string>() : !listed ? bounds(before, after) : new Set([...BOUND_KEYS, 'format', 'items', 'prefixItems', 'additionalItems', 'properties', 'required', 'additionalProperties'].filter((k) => after[k] === undefined || standing.every((v) => passes(v, { [k]: after[k] }) !== undefined)));
+  const judged = union ? new Set<string>() : !compatible ? new Set(idle(before, after)) : !listed ? new Set([...bounds(before, after), ...idle(before, after)]) : new Set([...BOUND_KEYS, 'format', 'items', 'prefixItems', 'additionalItems', 'properties', 'required', 'additionalProperties'].filter((k) => after[k] === undefined || standing.every((v) => passes(v, { [k]: after[k] }) !== undefined)));
   const rest = (s: JsonSchema) => {
     const r = described(residual(s, { object, items: arrays, union }) as Record<string, unknown>).rest;
     delete r.default;

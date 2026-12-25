@@ -29,7 +29,18 @@ export function random(seed) {
 const NAMES = ['a', 'b', 'c', 'constructor'];
 const WORDS = ['x', 'y', 'xy', 'xyz', ''];
 
+/** Limits of a type the value may not have, lengths written as a pattern, patterns that turn nothing or little away. */
+function odd(r) {
+  const [lo, hi] = [r.int(0, 2), r.int(2, 5)];
+  return r.pick([
+    () => ({ type: r.pick([['string', 'null'], ['string', 'integer'], ['integer', 'null'], 'integer', 'null']), maxLength: hi, ...(r.chance(0.5) ? { minimum: lo } : {}) }),
+    () => ({ type: 'string', pattern: `^[\\s\\S]{${lo},${hi}}$` }),
+    () => ({ type: 'string', pattern: r.pick(['^x*', '^(?!x)', '.*', '^.+$', '^x?y*$', 'y|']), ...(r.chance(0.3) ? { minLength: lo } : {}) }),
+  ])();
+}
+
 function leaf(r) {
+  if (r.wild && r.chance(0.12)) return odd(r);
   const kind = r.pick(['string', 'string', 'integer', 'number', 'boolean', 'enum', 'const', 'nullable', 'literals']);
   const maybe = (p, o) => (r.chance(p) ? o : {});
   switch (kind) {
@@ -55,7 +66,7 @@ function leaf(r) {
 function rare(r, depth) {
   const sub = () => schema(r, depth + 1);
   const some = () => Array.from({ length: r.int(2, 3) }, sub);
-  switch (r.pick(['tuple', 'tuple', 'oneOf', 'objects', 'objects', 'beside', 'required', 'nested', 'self', 'self', 'parts', 'patterns'])) {
+  switch (r.pick(['tuple', 'tuple', 'oneOf', 'objects', 'objects', 'beside', 'required', 'nested', 'self', 'self', 'parts', 'patterns', 'held'])) {
     case 'tuple':
       return { type: 'array', prefixItems: some(), ...(r.chance(0.6) ? { items: r.chance(0.8) ? false : leaf(r) } : {}), ...(r.chance(0.3) ? { minItems: r.int(0, 2) } : {}), ...(r.chance(0.3) ? { maxItems: r.int(1, 3) } : {}) };
     case 'oneOf':
@@ -71,7 +82,10 @@ function rare(r, depth) {
     case 'nested':
       return { anyOf: [{ [r.pick(['oneOf', 'anyOf'])]: some() }, { type: 'null' }] };
     case 'patterns':
-      return { ...(r.chance(0.5) ? object(r, depth + 1) : { type: 'object' }), patternProperties: { [r.pick(['^k', '^(a|b)$', '^(.*)$', '1$'])]: leaf(r), ...(r.chance(0.3) ? { '^k1': leaf(r) } : {}) } };
+      return { ...(r.chance(0.5) ? object(r, depth + 1) : { type: 'object' }), patternProperties: { [r.pick(['^k', '^(a|b)$', '^(.*)$', '1$', '^(?!k)'])]: leaf(r), ...(r.chance(0.3) ? { '^k1': leaf(r) } : {}) } };
+    // Keywords beside a $ref hold as well as what it points to.
+    case 'held':
+      return r.chance(0.5) ? { $ref: '#/$defs/D', ...(r.chance(0.5) ? { maxLength: r.int(1, 4) } : { minimum: r.int(-1, 3) }) } : { $ref: '#/$defs/E', ...(r.chance(0.6) ? { required: [r.pick(['a', 'b'])] } : { properties: { b: leaf(r) } }) };
     case 'self':
       return { $ref: `#/$defs/${r.pick(['E', 'F'])}` };
     default:
@@ -171,6 +185,13 @@ function respelled(r, s) {
       return { ...rest, items: prefixItems, ...(items === undefined ? {} : { additionalItems: items }) };
     }
     if (out.type === 'integer' && Number.isInteger(out.minimum) && out.exclusiveMinimum === undefined) return { ...Object.fromEntries(Object.entries(out).filter(([k]) => k !== 'minimum')), exclusiveMinimum: out.minimum - 1 };
+    if (out.type === 'string' && out.pattern === undefined && (out.maxLength ?? out.minLength) !== undefined && r.chance(0.5)) {
+      const { minLength = 0, maxLength = '', ...rest } = out;
+      if (maxLength === '' || maxLength >= minLength) return { ...rest, pattern: `^[\\s\\S]{${minLength},${maxLength}}$` };
+    }
+    // Limits only in name.
+    if (out.type === 'string' && out.maxLength === undefined && r.chance(0.3)) return { ...out, maxLength: 2 ** 31 - 1 };
+    if (out.type === 'number' && out.maximum === undefined && out.exclusiveMaximum === undefined && r.chance(0.3)) return { ...out, maximum: Number.MAX_VALUE };
     const pick = r.pick(['allOf', 'anyOf', 'oneOf', 'label', 'description', 'order']);
     if (pick === 'label') return { ...out, deprecated: true };
     if (pick === 'description') return { ...out, description: 'Said.' };
@@ -184,7 +205,10 @@ function respelled(r, s) {
 function value(r, s, defs, depth = 0) {
   if (s === true || s === undefined || r.chance(0.06)) return r.pick(['x', 'xyz', '', 0, 1, 3, 2.5, true, null, [], ['x', 'x'], {}, { a: 'x' }]);
   if (s === false || depth > 8) return 'x';
-  if (s.$ref) return value(r, defs[s.$ref.split('/').pop()], defs, depth + 1);
+  if (s.$ref) {
+    const target = defs[s.$ref.split('/').pop()];
+    return value(r, s.required ? { ...target, required: [...(target.required ?? []), ...s.required] } : target, defs, depth + 1);
+  }
   if ('const' in s) return s.const;
   if (s.enum) return r.pick(s.enum);
   // A union or conditions beside fields of its own: the fields, mostly.
@@ -201,7 +225,7 @@ function value(r, s, defs, depth = 0) {
   const type = Array.isArray(s.type) ? r.pick(s.type) : s.type;
   if (type === 'null') return null;
   if (type === 'boolean') return r.chance(0.5);
-  if (type === 'string') return r.pick([...WORDS, 'x'.repeat(s.minLength ?? 1), 'x'.repeat(s.maxLength ?? 5), 'xy']);
+  if (type === 'string') return r.pick([...WORDS, 'x'.repeat(s.minLength ?? 1), 'x'.repeat(Math.min(s.maxLength ?? 5, 9)), 'xy']);
   if (type === 'integer' || type === 'number') {
     const at = [s.minimum, s.exclusiveMinimum, s.maximum, s.exclusiveMaximum].filter((n) => n !== undefined);
     const n = at.length && r.chance(0.8) ? r.pick(at) + r.pick([0, 0, 1, -1, 2]) : r.pick([0, 1, 2, 4, 100, -100]);

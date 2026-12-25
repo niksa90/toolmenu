@@ -59,7 +59,7 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
       // Another pattern may take more or less. One added next to a format the schema had
       // already spells that format out (zod 4 on email, uuid).
       const [a, b] = [before, after].map((s) => typeof s.pattern === 'string' && letsAllThrough(s.pattern));
-      if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern && a !== 'all' && b !== 'all') continue;
+      if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern && a !== 'all' && b !== 'all' && ![before, after].every((s) => anyOfLength(String(s.pattern)))) continue;
       // Tighter for sure only where an empty string got through and now doesn't.
       if (b === 'nearly' && before.pattern === undefined && (limit(before, 'minLength') > 0 || matches(String(after.pattern), ''))) continue;
       if (before.pattern === undefined && typeof before.format === 'string' && before.format === after.format) continue;
@@ -75,6 +75,11 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
   // Dropping a format only loosens. One added or swapped can't be judged: many validators don't check them.
   if (typeof before.format === 'string' && after.format === undefined) out.add('format');
   return out;
+}
+
+/** Bound keywords of a type one of the two doesn't take: a call sends no value they'd read on both sides. */
+export function idle(before: JsonSchema, after: JsonSchema): string[] {
+  return [...BOUND_KEYS, 'format'].filter((k) => [before, after].some((s) => !takes(s, k === 'format' ? 'string' : typeOfKey(k))));
 }
 
 interface End {
@@ -217,8 +222,13 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
     // `^[\s\S]{1,10}$` is a length, whatever says it: judged as one.
     const sizes = [was, is].map((p) => p !== undefined && anyOfLength(p));
     if ((was === undefined || sizes[0]) && (is === undefined || sizes[1])) {
-      const [lo, hi] = ['minLength', 'maxLength'].map((k) => [limit(before, k), limit(after, k)]);
-      if (lo[0] === lo[1] && hi[0] === hi[1]) return out.concat(formatDropped(before, can, types));
+      const said = out.filter((c) => !/^(min|max)Length/.test(c.what));
+      for (const [key, sign] of [['minLength', 1], ['maxLength', -1]] as const) {
+        const [a, b] = [limit(before, key), limit(after, key)];
+        const as = (n: number) => (n === (sign === 1 ? 0 : Infinity) ? '(unset)' : String(n));
+        if (a !== b) said.push({ tighter: (b - a) * sign > 0, what: `${key} ${as(a)} → ${as(b)}`, lost: `${sign === 1 ? 'fewer' : 'more'} than ${COUNTS.find(([, , , t]) => t === 'string')![2](b)}` });
+      }
+      return said.concat(formatDropped(before, can, types));
     }
     const p = is ?? was!;
     const short = p.length > 60 ? `${p.slice(0, 57)}…` : p;
