@@ -55,7 +55,7 @@ function leaf(r) {
 function rare(r, depth) {
   const sub = () => schema(r, depth + 1);
   const some = () => Array.from({ length: r.int(2, 3) }, sub);
-  switch (r.pick(['tuple', 'tuple', 'oneOf', 'objects', 'objects', 'beside', 'required', 'nested', 'self', 'self', 'parts'])) {
+  switch (r.pick(['tuple', 'tuple', 'oneOf', 'objects', 'objects', 'beside', 'required', 'nested', 'self', 'self', 'parts', 'patterns'])) {
     case 'tuple':
       return { type: 'array', prefixItems: some(), ...(r.chance(0.6) ? { items: r.chance(0.8) ? false : leaf(r) } : {}), ...(r.chance(0.3) ? { minItems: r.int(0, 2) } : {}), ...(r.chance(0.3) ? { maxItems: r.int(1, 3) } : {}) };
     case 'oneOf':
@@ -70,6 +70,8 @@ function rare(r, depth) {
     }
     case 'nested':
       return { anyOf: [{ [r.pick(['oneOf', 'anyOf'])]: some() }, { type: 'null' }] };
+    case 'patterns':
+      return { ...(r.chance(0.5) ? object(r, depth + 1) : { type: 'object' }), patternProperties: { [r.pick(['^k', '^(a|b)$', '^(.*)$', '1$'])]: leaf(r), ...(r.chance(0.3) ? { '^k1': leaf(r) } : {}) } };
     case 'self':
       return { $ref: `#/$defs/${r.pick(['E', 'F'])}` };
     default:
@@ -115,7 +117,7 @@ function edited(r, s) {
     const visit = (node, set) => {
       if (!node || typeof node !== 'object') return;
       nodes.push([node, set]);
-      for (const m of ['properties', '$defs']) for (const k of Object.keys(node[m] ?? {})) visit(node[m][k], (v) => void (node[m][k] = v));
+      for (const m of ['properties', '$defs', 'patternProperties']) for (const k of Object.keys(node[m] ?? {})) visit(node[m][k], (v) => void (node[m][k] = v));
       for (const l of ['anyOf', 'oneOf', 'allOf', 'prefixItems']) (node[l] ?? []).forEach((o, i) => visit(o, (v) => void (node[l][i] = v)));
       for (const k of ['items', 'additionalProperties']) if (typeof node[k] === 'object') visit(node[k], (v) => void (node[k] = v));
     };
@@ -147,7 +149,7 @@ function respelled(r, s) {
     const out = {};
     for (const [k, v] of Object.entries(node)) {
       if (k === 'enum' || k === 'const' || k === 'required') out[k] = v;
-      else if (k === 'properties' || k === '$defs') out[k] = Object.fromEntries(Object.entries(v).map(([n, x]) => [n, walk(x)]));
+      else if (k === 'properties' || k === '$defs' || k === 'patternProperties') out[k] = Object.fromEntries(Object.entries(v).map(([n, x]) => [n, walk(x)]));
       else if (k === '$ref') out[k] = v.replace(/F$/, 'FInput');
       else out[k] = walk(v);
     }
@@ -210,6 +212,7 @@ function value(r, s, defs, depth = 0) {
   const out = {};
   for (const [k, p] of Object.entries(s.properties ?? {})) if ((s.required ?? []).includes(k) || r.chance(0.5)) out[k] = value(r, p, defs, depth + 1);
   for (const k of s.required ?? []) if (!Object.hasOwn(out, k)) out[k] = 'x';
+  for (const [k, p] of Object.entries(s.patternProperties ?? {})) if (r.chance(0.6)) out[r.pick(['a', 'b', 'k1', 'k2'].filter((n) => new RegExp(k).test(n)))] = value(r, p, defs, depth + 1);
   if (s.additionalProperties !== false && r.chance(0.4)) for (const k of ['k1', 'k2'].slice(0, r.int(1, 2))) out[k] = value(r, s.additionalProperties, defs, depth + 1);
   return out;
 }

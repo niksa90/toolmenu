@@ -6,7 +6,7 @@ import { headerFaults } from './rules/headers.js';
 import { indexSchema, LOCAL } from './schema-ref.js';
 import { isCalendar, parseSemver } from './semver.js';
 import { passes, type Open } from './accepts.js';
-import { freshPatterns } from './regexp.js';
+import { freshPatterns, letsAllThrough, matches } from './regexp.js';
 import { apart, BOUND_KEYS, bounds, boundsChange, limit, ofType, settledBounds, smallType } from './schema-bounds.js';
 import { DATA_KEYWORDS, DESCRIPTIVE, everyType, joinText, limitsNothing, literalUnion, mergeAllOf, onlyOption, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
@@ -1050,12 +1050,17 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
   }
   // What the properties it doesn't list may hold (a map: z.record, dict[str, int]).
   if (!wasClosed && !closed && canonical(oldS.additionalProperties) !== canonical(newS.additionalProperties)) {
-    compareSchema(w, `${path}.*`, asSchema(oldS.additionalProperties ?? {}), asSchema(newS.additionalProperties ?? {}), depth + 1);
+    if (!oldS.patternProperties && !newS.patternProperties) compareSchema(w, `${path}.*`, asSchema(oldS.additionalProperties ?? {}), asSchema(newS.additionalProperties ?? {}), depth + 1);
+    // Which names additionalProperties speaks of is up to the patterns. Other patterns are said as a keyword that changed.
+    else if (canonical(oldS.patternProperties) === canonical(newS.patternProperties)) say(w, 'diff/schema-other', path, ' changed what the properties no pattern names may hold', '', [oldS, newS], { fix: 'Review it by hand.' });
   }
   const has = (map: Record<string, JsonSchema>, p: string) => Object.hasOwn(map, p);
-  // What a name not listed may hold: the map's schema, or anything.
-  const unlisted = (s: JsonSchema) => asSchema(s.additionalProperties ?? {});
-  const isMap = (s: JsonSchema) => s.additionalProperties !== undefined && s.additionalProperties !== false && !takesAnything(unlisted(s));
+  // What a name not listed may hold: the schema of the pattern it matches, the map's, or anything.
+  const unlisted = (s: JsonSchema, p: string) => {
+    const named = Object.entries((s.patternProperties ?? {}) as Record<string, JsonSchema>).filter(([pattern]) => matches(pattern, p));
+    return asSchema(named.length > 1 ? { allOf: named.map(([, v]) => v) } : (named[0]?.[1] ?? s.additionalProperties ?? {}));
+  };
+  const isMap = (s: JsonSchema, p: string) => !takesNone(unlisted(s, p)) && !takesAnything(unlisted(s, p));
   // A field that was a key of the map before, or is one now: only what that costs a call.
   const asKey = (at: string, a: JsonSchema, b: JsonSchema) => {
     const trial: Walk = { ...w, out: [], ...(w.memory ? { memory: { ...w.memory, queue: [], pairs: new Map(w.memory.pairs) } } : {}) };
@@ -1068,14 +1073,14 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     const fix = `Keep accepting ${code(p)} (marked deprecated) for one release, or ${BREAKING_RELEASE}.`;
     if (oldReq.has(p) && newReq.has(p) && !closed) {
       // Still asked for by name, no longer described.
-      compareSchema(w, `${path}.${p}`, oldProps[p], unlisted(newS), depth);
+      compareSchema(w, `${path}.${p}`, oldProps[p], unlisted(newS, p), depth);
     } else if (oldReq.has(p)) {
       say(w, 'diff/param-removed', `${path}.${p}`, ' was removed', `It was required, so every existing call sends it${closed ? ', and the object now rejects properties it doesn\'t list: those calls fail validation.' : ', and the server no longer reads it.'}`, oldProps[p], { fix });
     } else if (closed) {
       say(w, 'diff/param-removed', `${path}.${p}`, ' (optional) was removed', 'The object rejects properties it doesn\'t list, so calls that still send it fail validation.', oldProps[p], { fix });
     } else {
       say(w, 'diff/param-dropped', `${path}.${p}`, ' (optional) was removed', 'Calls that still send it stay valid, but the server may ignore it.', oldProps[p]);
-      if (isMap(newS)) asKey(`${path}.${p}`, oldProps[p], unlisted(newS));
+      if (isMap(newS, p)) asKey(`${path}.${p}`, oldProps[p], unlisted(newS, p));
     }
   }
   const fresh: string[] = [];
@@ -1086,13 +1091,13 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
       if (oldReq.has(p) && !wasClosed) {
         // Asked for by name before, now described.
         if (!newReq.has(p)) say(w, 'diff/param-relaxed', at, ' was required and is now optional', '', [null, schema]);
-        compareSchema(w, at, unlisted(oldS), schema, depth);
+        compareSchema(w, at, unlisted(oldS, p), schema, depth);
       } else if (newReq.has(p)) {
         fresh.push(p);
         say(w, 'diff/param-required', at, ' is new and required', `Existing calls don't send it, so they fail validation.${defaulted(schema)}`, schema, { fix: requiredFix(p, schema, 'Make') });
       } else {
         say(w, 'diff/param-added', at, ' is a new optional parameter', '', schema);
-        if (isMap(oldS)) asKey(at, unlisted(oldS), schema);
+        if (isMap(oldS, p)) asKey(at, unlisted(oldS, p), schema);
         // An open object took anything under that name: not every value it took fits now.
         else if (w.trial && !wasClosed && !takesAnything(asSchema(schema))) say(w, 'diff/schema-other', at, ' was any value', '', schema);
       }
@@ -1579,6 +1584,15 @@ function unspelled(node: unknown): unknown {
   // as absent. false stays (compareObject says when it comes or goes).
   const a = out.additionalProperties;
   if (a === true || (a && typeof a === 'object' && !Array.isArray(a) && Object.keys(a).length === 0)) delete out.additionalProperties;
+  // {not: {}} takes nothing, as false does.
+  else if (takesNone(a)) out.additionalProperties = false;
+  // Every name matches: the map's values (TypeBox writes a record `{"^(.*)$": …}`).
+  const byName = out.patternProperties as Record<string, unknown> | undefined;
+  if (byName && typeof byName === 'object' && Object.keys(byName).length === 1 && !Object.keys((out.properties ?? {}) as object).length && letsAllThrough(Object.keys(byName)[0])) {
+    out.additionalProperties = Object.values(byName)[0];
+    delete out.patternProperties;
+    if (takesAnything(asSchema(out.additionalProperties))) delete out.additionalProperties;
+  }
   // Property names are strings anyway (zod 4 adds this to z.record).
   const names = out.propertyNames as Record<string, unknown> | undefined;
   if (names && typeof names === 'object' && Object.keys(names).length === 1 && names.type === 'string') delete out.propertyNames;

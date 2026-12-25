@@ -10,6 +10,7 @@ import type { JsonSchema } from './types.js';
 const MAX_SCALARS = 120;
 const MAX_VALUES = 60;
 const MAX_TEXT = 300;
+const MAX_ITEMS = 20;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -34,7 +35,7 @@ export function hints(...schemas: unknown[]): unknown[] {
   };
   schemas.forEach(walk);
   const texts = [...sizes].filter((n) => Number.isInteger(n) && n >= 0 && n <= MAX_TEXT).map((n) => 'a'.repeat(n));
-  const all = [null, true, false, ...listed.values(), ...[...numbers].filter(Number.isFinite), ...texts, '1', 'x y', '2025-01-01'];
+  const all = [null, true, false, ...listed.values(), ...[...numbers].filter((n) => Math.abs(n) <= Number.MAX_SAFE_INTEGER), ...texts, '1', 'x y', '2025-01-01'];
   return [...new Map(all.map((v) => [JSON.stringify(v), v])).values()].slice(0, MAX_SCALARS * 2);
 }
 
@@ -79,8 +80,10 @@ function arrays(n: JsonSchema, pool: unknown[], open: Open | undefined, depth: n
   const rest = witnesses(isObject(n.items) ? n.items : {}, pool, open, depth + 1);
   const least = typeof n.minItems === 'number' ? n.minItems : 0;
   const most = typeof n.maxItems === 'number' ? n.maxItems : Infinity;
+  // A minItems of a billion is a list nobody builds.
+  if (Math.max(least, places.length) > MAX_ITEMS) return [];
   const at = (i: number, pick = i) => (first[i] ?? rest)[pick % Math.max(1, (first[i] ?? rest).length)];
-  const lengths = [...new Set([0, 1, 2, places.length, least, most, most + 1])].filter((x) => x >= 0 && x <= 20);
+  const lengths = [...new Set([0, 1, 2, places.length, least, most, most + 1])].filter((x) => Number.isInteger(x) && x >= 0 && x <= MAX_ITEMS);
   const row = (length: number, pick: (i: number) => unknown) => Array.from({ length }, (_, i) => pick(i));
   return [
     ...lengths.flatMap((l) => [row(l, (i) => at(i)), row(l, (i) => at(i, 0))]),

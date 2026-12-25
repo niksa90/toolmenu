@@ -58,10 +58,25 @@ export function passes(value: unknown, schema: unknown, open?: Open, depth = 0):
     } else if (k === 'additionalProperties') {
       if (!isObject(value)) continue;
       const extra = Object.keys(value).filter((n) => !Object.hasOwn((s.properties ?? {}) as object, n));
-      if (extra.length) answers.push('patternProperties' in s ? undefined : all(extra.map((n) => go(value[n], x))));
+      const patterns = isObject(s.patternProperties) ? Object.keys(s.patternProperties) : [];
+      answers.push(all(extra.map((n) => {
+        const named = any(patterns.map((p) => matches(p, n)));
+        return named === true ? true : named === undefined ? (go(value[n], x) === true ? true : undefined) : go(value[n], x);
+      })));
+    } else if (k === 'patternProperties') {
+      if (!isObject(value)) continue;
+      if (!isObject(x)) answers.push(undefined);
+      else answers.push(all(Object.keys(x).flatMap((p) => Object.keys(value).map((n) => {
+        const named = matches(p, n);
+        return named === false ? true : named ? go(value[n], x[p]) : undefined;
+      }))));
     } else if (k === 'items' || k === 'prefixItems') {
       if (!Array.isArray(value)) continue;
-      const first = (Array.isArray(x) ? x : (s.prefixItems ?? [])) as unknown[];
+      if (k === 'prefixItems' && !Array.isArray(x)) {
+        answers.push(undefined);
+        continue;
+      }
+      const first: unknown[] = Array.isArray(x) ? x : Array.isArray(s.prefixItems) ? s.prefixItems : [];
       if (k === 'prefixItems' || Array.isArray(x)) answers.push(all(first.slice(0, value.length).map((o, i) => go(value[i], o))));
       const rest = Array.isArray(x) ? s.additionalItems : k === 'items' ? x : undefined;
       if (rest !== undefined) answers.push(all(value.slice(first.length).map((v) => go(v, rest))));

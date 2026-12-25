@@ -29,12 +29,13 @@ test('passes: the validator\'s answer wherever it gives one', () => {
     { items: str }, { prefixItems: [{ type: 'integer' }], items: false }, { prefixItems: [{ type: 'integer' }], items: str }, { minItems: 1, uniqueItems: true },
     { required: ['a'] }, { required: ['constructor'] }, { properties: { a: str } }, { properties: { a: str }, additionalProperties: { type: 'integer' } }, { properties: { a: true }, additionalProperties: false }, { minProperties: 1, maxProperties: 1 },
     { anyOf: [str, { minimum: 2 }] }, { oneOf: [str, { minLength: 1 }] }, { allOf: [str, { minLength: 1 }] }, { not: str },
+    { patternProperties: { '^a': str } }, { patternProperties: { '^a': str, 'a$': { minLength: 1 } }, additionalProperties: { type: 'null' } }, { properties: { a: {} }, patternProperties: { '^c': { type: 'integer' } }, additionalProperties: false },
   ]) {
     const check = ajv.compile(schema);
     for (const v of values) assert.equal(passes(v, schema), check(v), `${JSON.stringify(v)} against ${JSON.stringify(schema)}`);
   }
   // What it can't read, it doesn't guess.
-  for (const schema of [{ format: 'uuid' }, { patternProperties: { a: {} } }, { $ref: '#/$defs/a' }, { pattern: '(?i)a' }]) assert.equal(passes('a', schema), undefined);
+  for (const schema of [{ format: 'uuid' }, { contains: {} }, { $ref: '#/$defs/a' }, { pattern: '(?i)a' }]) assert.equal(passes('a', schema), undefined);
   assert.equal(passes('a', { type: 'integer', format: 'uuid' }), false);
 });
 

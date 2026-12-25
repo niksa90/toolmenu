@@ -62,12 +62,13 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
       if (before.pattern !== undefined && after.pattern !== undefined && before.pattern !== after.pattern && a !== 'all' && b !== 'all') continue;
       // Tighter for sure only where an empty string got through and now doesn't.
       if (b === 'nearly' && before.pattern === undefined && (limit(before, 'minLength') > 0 || matches(String(after.pattern), ''))) continue;
-      if (typeof before.format === 'string' && before.format === after.format) continue;
+      if (before.pattern === undefined && typeof before.format === 'string' && before.format === after.format) continue;
     }
     if ((key === 'minLength' || key === 'maxLength') && before[key] !== after[key]) {
       // Tighter than the pattern was already? Only said when the pattern's own lengths can be read.
       if (typeof before.pattern === 'string' && !patternLengths(before.pattern) && limit(after, key) !== limit(before, key) && (key === 'maxLength' ? limit(after, key) < limit(before, key) : limit(after, key) > limit(before, key))) continue;
-      if (repeatsFormat(before, after)) continue;
+      const [a, b] = [before, after].map((s) => num(s[key]) ?? (key === 'minLength' ? 0 : Infinity));
+      if ((key === 'minLength' ? b > a : b < a) && repeatsFormat(before, after)) continue;
     }
     out.add(key);
   }
@@ -83,6 +84,8 @@ function end(s: JsonSchema, sign: 1 | -1, integer: boolean, steps = false): { at
   if (open !== undefined && (!e || (open - e.at) * sign >= 0)) e = { at: open, open: true };
   // The last value included, where there are steps: whole numbers, or a whole multipleOf.
   const by = steps && num(s.multipleOf) !== undefined && Number.isInteger(s.multipleOf) ? (s.multipleOf as number) : integer ? 1 : undefined;
+  // zod 4 writes these on every integer: they exclude nothing a call can send.
+  if (e && integer && Math.abs(e.at) >= Number.MAX_SAFE_INTEGER && Math.sign(e.at) === -sign) return undefined;
   if (!e || !by) return e;
   const step = (sign === 1 ? Math.ceil(e.at / by) : Math.floor(e.at / by)) * by;
   return { at: e.open && step === e.at ? step + sign * by : step, open: false };
@@ -177,6 +180,7 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
     for (const sign of can.has('minimum') ? ([1, -1] as const) : []) {
       const [a, b] = [end(before, sign, integer, true), end(after, sign, integer, true)];
       if (a?.at === b?.at && a?.open === b?.open) continue;
+      if (a && !b && whole(after) && Math.abs(a.at) >= Number.MAX_SAFE_INTEGER) continue;
       const tighter = !a ? true : !b ? false : a.at === b.at ? b.open : (b.at - a.at) * sign > 0;
       const keys = sign === 1 ? ['minimum', 'exclusiveMinimum'] : ['maximum', 'exclusiveMaximum'];
       // Only multipleOf changed, and has its own line.

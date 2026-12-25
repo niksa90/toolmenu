@@ -21,10 +21,11 @@ export function freshPatterns(): void {
 }
 
 /**
- * Can this pattern not run away on this text? No repeated group and at most two open repeats:
- * the most a match can cost is the text's length cubed. Most are; the rest run on the clock.
+ * Can this pattern not run away on this text? No repeated group, and at most two places where
+ * a match can go more than one way (a repeat, an optional, an alternative): the most it can
+ * cost is the text's length cubed. Most are; the rest run on the clock.
  */
-const quick = (pattern: string, text: string) => text.length <= 200 && !/\)[*+?{]/.test(pattern) && (pattern.match(/[*+{]/g)?.length ?? 0) <= 2;
+const quick = (pattern: string, text: string) => text.length <= 200 && !/\)[*+?{]/.test(pattern) && (pattern.match(/[*+{?|]/g)?.length ?? 0) <= 2;
 
 /** Does the text match? Undefined when the pattern isn't a regular expression here, or takes too long to say. */
 export function matches(pattern: string, text: string): boolean | undefined {
