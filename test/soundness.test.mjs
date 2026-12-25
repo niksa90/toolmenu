@@ -105,10 +105,12 @@ test('limits written another way, or that no value can meet, are no constraint c
   assert.ok(!diff(int({ exclusiveMinimum: 0 }), int({ minimum: 1 })).findings.some((f) => /constraint/.test(f.rule)));
   // Defaults written out.
   assert.ok(!diff(str(), str({ minLength: 0 })).findings.some((f) => /constraint/.test(f.rule)));
-  // One pattern for another, a new format, draft-04's boolean: can't be decided from the schemas.
-  for (const [a, b] of [[str({ pattern: '^ab{4}$' }), str({ pattern: '^ab{4,5}$' })], [str(), str({ format: 'email' })], [int({ minimum: 0 }), int({ minimum: 0, exclusiveMinimum: true })], [str({ format: 'email' }), str({ format: 'email', pattern: '@' })]]) {
+  // One pattern for another, a new format: can't be decided from the schemas.
+  for (const [a, b] of [[str({ pattern: '^ab{4}$' }), str({ pattern: '^ab{4,5}$' })], [str(), str({ format: 'email' })], [str({ format: 'email' }), str({ format: 'email', pattern: '@' })]]) {
     assert.deepEqual(diff(a, b).findings.map((f) => f.rule), ['diff/schema-other'], JSON.stringify([a, b]));
   }
+  // draft-04's boolean opens the limit beside it.
+  assert.deepEqual(diff(int({ minimum: 0 }), int({ minimum: 0, exclusiveMinimum: true })).findings.map((f) => f.rule), ['diff/constraint-tightened']);
   // Unless a value shows it.
   assert.ok(said(diff(str({ pattern: '^a' }), str({ pattern: '^b' }))).includes('error t.p: no longer lets through a. Calls that send it fail validation.'));
   // The same multiples of 4, and the same value, still taken once by the oneOf.
@@ -822,4 +824,34 @@ test('a discriminator is the union\'s, and a pattern that is no regular expressi
   const U=(k,n,x={})=>({[k]:Array.from({length:n},(_,i)=>({type:'object',properties:{kind:{const:'k'+i},v:st},required:['kind']})),...x});const dis={discriminator:{propertyName:'kind'}};
   for(const k of ['oneOf','anyOf'])for(const [a,b] of [[U(k,12),U(k,12,dis)],[U(k,12,dis),U(k,12)]]){const f=M(a,b);assert.equal(f.length,1,f.join('\n'));assert.match(f[0],/^diff\/schema-other `t\.p?x?` changed in keywords toolmenu doesn't classify: discriminator/)}
   for(const p of ['(.*','.*)','(^.*$','['])go('2 '+p,'BREAK review',st,{...st,pattern:p});go('2 pair','silent soft',st,{...st,pattern:'(.*)'});
+});
+
+test('long texts and far steps tried, any object beside an option, and draft-04\'s exclusive limits', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const ob=(p,r=[])=>({type:'object',properties:p,required:r}),an=(...o)=>({anyOf:o});
+  const tx=(m)=>ob({text:{...st,maxLength:m}},['text']);
+  go('1 long','BREAK',an(tx(1000),ob({text:{...st,maxLength:5000},lang:st},['text','lang'])),an(tx(1000)));
+  go('1 covered','silent soft review',an(tx(5000),ob({text:{...st,maxLength:1000},lang:st},['text','lang'])),an(tx(5000)));
+  go('1 multiple','BREAK',an({...it,multipleOf:5},{...it,minimum:0},st),an({...it,minimum:0},st));
+  const free={type:'object',additionalProperties:true};
+  const bl=(m)=>({type:'array',items:an(ob({type:{const:'text'},text:{...st,maxLength:m}},['type']),free)});
+  go('2 open beside','silent soft review',bl(2000),bl(1000));
+  go('2 not open','BREAK',an(tx(9),st),an(tx(8),st));
+  go('2 other type','BREAK',an({...st,maxLength:9},free),an({...st,maxLength:8},free));
+  const d4=(x)=>({...nu,minimum:0,...x});
+  go('4 false','BREAK',d4({exclusiveMinimum:false,maximum:100}),d4({exclusiveMinimum:false,maximum:50}));
+  go('4 true','silent soft',d4({exclusiveMinimum:true}),{...nu,exclusiveMinimum:0});
+  go('4 opens','BREAK',d4({}),d4({exclusiveMinimum:true}));
+  go('4 none','silent',d4({exclusiveMinimum:false}),d4({}));
+});
+
+test('a long value that proves a break is cut in the message', () => {
+  const over = (n) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { p: { allOf: [{ type: 'string', maxLength: n }, { if: { minLength: 1 }, then: { minLength: 1 } }] } } } }]);
+  for (const f of diffMenus(over(5000), over(4000)).findings) assert.ok(f.message.length < 400, f.message);
 });

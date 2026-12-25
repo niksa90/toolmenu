@@ -185,15 +185,15 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
   const first = inventFirst(schema, name, depth);
   const union = (schema?.anyOf ?? schema?.oneOf) as unknown;
   const branches = Array.isArray(union) ? union : [];
-  if (!schema || !(branches.length || Array.isArray(schema.allOf)) || depth > 8 || passes(first, schema) !== false) return first;
-  // The union turns it away: another option's value, with what the node says beside it, or any it takes.
+  if (!schema || depth > 8 || passes(first, schema) !== false) return first;
+  // The schema turns it away: another option's value, with what the node says beside it, or any it takes.
   const { anyOf: _a, oneOf: _o, ...beside } = schema;
   const others = branches.filter((b) => b && typeof b === 'object' && b.type !== 'null').map((b: JsonSchema) =>
     invent({ ...beside, ...b, ...(schema.properties || b.properties ? { properties: { ...schema.properties, ...b.properties } } : {}), required: [...new Set([...requiredNames(schema), ...requiredNames(b)])] }, name, depth + 1),
   );
   const tried = [...others, INVENTED, 1].map((v) => [v, passes(v, schema)] as const);
   // Then one nothing says no to: a format can't be told.
-  return tried.find(([, yes]) => yes === true)?.[0] ?? witnesses(schema, hints(schema))[0] ?? tried.find(([, yes]) => yes === undefined)?.[0] ?? first;
+  return tried.find(([, yes]) => yes === true)?.[0] ?? witnesses(schema, [INVENTED, ...hints(schema)])[0] ?? tried.find(([, yes]) => yes === undefined)?.[0] ?? first;
 }
 
 function inventFirst(schema: JsonSchema | undefined, name: string, depth: number): unknown {

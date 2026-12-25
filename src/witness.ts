@@ -10,6 +10,9 @@ import type { JsonSchema } from './types.js';
 const MAX_SCALARS = 120;
 const MAX_VALUES = 60;
 const MAX_TEXT = 300;
+/** Past MAX_TEXT, this many lengths near a limit: 5,000 characters is one that descriptions and bodies have. */
+const LONG_TEXTS = 12;
+const MAX_LONG = 100_000;
 const MAX_ITEMS = 20;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -19,6 +22,7 @@ export function hints(...schemas: unknown[]): unknown[] {
   const listed = new Map<string, unknown>();
   const sizes = new Set([0, 1, 2]);
   const numbers = new Set([0, 1, -1, 2, 0.5]);
+  const steps = new Set<number>();
   const add = (v: unknown) => {
     if (listed.size < MAX_SCALARS) listed.set(JSON.stringify(v), v);
   };
@@ -29,12 +33,19 @@ export function hints(...schemas: unknown[]): unknown[] {
       if (k === 'enum' && Array.isArray(v)) v.forEach(add);
       else if (k === 'const') add(v);
       else if (typeof v === 'number' && /^(min|max)(Length|Items|Properties)$/.test(k)) for (const d of [-1, 0, 1]) sizes.add(v + d);
-      else if (typeof v === 'number' && /^(minimum|maximum|exclusiveMinimum|exclusiveMaximum|multipleOf)$/.test(k)) for (const d of [-1, -0.5, 0, 0.5, 1]) numbers.add(v + d);
+      else if (typeof v === 'number' && /^(minimum|maximum|exclusiveMinimum|exclusiveMaximum|multipleOf)$/.test(k)) {
+        for (const d of [-1, -0.5, 0, 0.5, 1]) numbers.add(v + d);
+        if (k === 'multipleOf' && v > 0) steps.add(v);
+      }
       else if (!DATA_KEYWORDS.has(k)) walk(v);
     }
   };
   schemas.forEach(walk);
-  const texts = [...sizes].filter((n) => Number.isInteger(n) && n >= 0 && n <= MAX_TEXT).map((n) => 'a'.repeat(n));
+  // On each step beside a limit, and one far down.
+  for (const by of [...steps].slice(0, 4)) for (const n of [...numbers].slice(0, 40)) for (const x of [Math.floor(n / by) * by, Math.ceil(n / by) * by, -by, -20 * by]) numbers.add(Number(x.toPrecision(12)) + 0);
+  const whole = [...sizes].filter((n) => Number.isInteger(n) && n >= 0);
+  const long = whole.filter((n) => n > MAX_TEXT && n <= MAX_LONG).sort((a, b) => a - b);
+  const texts = [...whole.filter((n) => n <= MAX_TEXT), ...long.slice(0, LONG_TEXTS)].map((n) => 'a'.repeat(n));
   const all = [null, true, false, ...listed.values(), ...[...numbers].filter((n) => Math.abs(n) <= Number.MAX_SAFE_INTEGER), ...texts, '1', 'x y', '2025-01-01'];
   return [...new Map(all.map((v) => [JSON.stringify(v), v])).values()].slice(0, MAX_SCALARS * 2);
 }
@@ -123,7 +134,7 @@ function objects(n: JsonSchema, node: JsonSchema, q: Search, depth: number): unk
   const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, search(Object.hasOwn(properties, p) ? properties[p] : {}, q, depth + 1)]));
   const of = (list: Iterable<string>) => Object.fromEntries([...list].flatMap((p) => (values.get(p)?.length ? [[p, values.get(p)![0]]] : [])));
   const [least, most] = [of(required), of(values.keys())];
-  return [least, most, ...unnamed.map((v) => ({ ...least, ...v })), ...[...values].flatMap(([p, vs]) => vs.slice(0, 12).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
+  return [least, most, ...unnamed.map((v) => ({ ...least, ...v })), ...[...values].flatMap(([p, vs]) => vs.slice(0, 16).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
 }
 
 function arrays(n: JsonSchema, q: Search, depth: number): unknown[] {
@@ -141,7 +152,7 @@ function arrays(n: JsonSchema, q: Search, depth: number): unknown[] {
   return [
     ...lengths.flatMap((l) => [row(l, (i) => at(i)), row(l, (i) => at(i, 0))]),
     ...rest.slice(0, 12).map((v) => row(Math.max(1, least), (i) => (i === 0 && !first.length ? v : at(i)))),
-    ...first.flatMap((vs, i) => vs.slice(0, 12).map((v) => row(Math.max(first.length, least), (j) => (j === i ? v : at(j))))),
+    ...first.flatMap((vs, i) => vs.slice(0, 16).map((v) => row(Math.max(first.length, least), (j) => (j === i ? v : at(j))))),
   ];
 }
 

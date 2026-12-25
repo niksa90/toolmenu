@@ -234,8 +234,13 @@ export function mutate(tool, ptr, kind) {
   return next;
 }
 
-/** Unions inside one that also takes any object ({type: object, additionalProperties: true}): an object option less loses nothing. */
-const ANY_OBJECT_BESIDE = new Set(['API-patch-block-children/$defs/blockObjectRequest']);
+/** Unions inside one that also takes any object ({type: object, additionalProperties: true}): what a typed option beside it loses, no call does. */
+const ANY_OBJECT_BESIDE = new RegExp(
+  '^(API-patch-block-children/\\$defs/(blockObject|paragraphBlock|bulletedListItemBlock|richText)Request' +
+    '|API-create-a-comment/properties/rich_text/items/anyOf/0' +
+    '|API-query-data-source/\\$defs/sortObject' +
+    '|API-(update|create)-a-data-source/\\$defs/richTextRequest)(/|$)',
+);
 
 /**
  * What diff says about one mutation, and whether that's what it should say. The
@@ -254,8 +259,8 @@ export function check(tool, ptr, kind) {
   if (invisible) {
     // An edit nothing refers to changes no accepted input: at most the notice.
     if (rules.some((r) => r !== 'diff/schema-equivalent')) problems.push(`an unreferenced edit gave ${rules.join(', ')}`);
-  } else if (kind === 'option-removed' && ANY_OBJECT_BESIDE.has(`${tool.name}/${ptr.join('/')}`)) {
-    if (d.findings.some((f) => f.class === 'breaking') || !rules.includes('diff/schema-other')) problems.push(`nothing is lost, and it said ${rules.join(', ')}`);
+  } else if (m.bump === 'major' && ANY_OBJECT_BESIDE.test(`${tool.name}/${ptr.join('/')}`)) {
+    if (d.findings.some((f) => f.class === 'breaking') || !d.findings.some((f) => f.rule === 'diff/schema-other' && /takes any object/.test(f.message))) problems.push(`nothing is lost, and it said ${rules.join(', ')}`);
   } else {
     const beside = m.beside?.(node) ?? [];
     const unexpected = rules.filter((r) => !m.rules.includes(r) && !beside.includes(r));

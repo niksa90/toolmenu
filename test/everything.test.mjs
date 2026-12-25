@@ -135,7 +135,7 @@ test('invent: a value the schema accepts, not one its own validation turns away'
     assert.deepEqual(invent(schema), value, 'the same value every time');
   }
   // Nothing can satisfy these, or toolmenu can't read them: the made-up string, not a hang or a crash.
-  for (const schema of [{ pattern: '(' }, { pattern: '^\\p{Lu}+$' }, { pattern: '^(a)\\1$' }, { pattern: '^x$', minLength: 5 }, { minLength: 1e9 }, { pattern: '^(((((x{999}){999}){999}){999}){999})$' }])
+  for (const schema of [{ pattern: '(' }, { pattern: '^\\p{Lu}+$' }, { pattern: '^(q)\\1$' }, { pattern: '^x$', minLength: 5 }, { minLength: 1e9 }, { pattern: '^(((((x{999}){999}){999}){999}){999})$' }])
     assert.equal(invent({ type: 'string', ...schema }), INVENTED, JSON.stringify(schema));
 });
 
@@ -255,4 +255,13 @@ test('one of two fields asked for is filled when a format says what they hold', 
     const plan = autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, inputSchema: { type: 'object', properties: { x }, required: ['x'] } }] }, { everything: true });
     assert.deepEqual(plan.scenario.steps.find((s) => s.kind === 'call').args.x, { url: 'https://example.com' });
   }
+});
+
+test('an object its own schema turns away is filled further, union or not', () => {
+  const sent = (x) => autoScenario({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, inputSchema: { type: 'object', properties: { x }, required: ['x'] } }] }, { everything: true }).scenario.steps.find((s) => s.kind === 'call').args.x;
+  const str = { type: 'string' };
+  assert.equal(Object.keys(sent({ type: 'object', additionalProperties: str, minProperties: 1 })).length, 1);
+  assert.deepEqual(Object.keys(sent({ type: 'object', properties: { a: str, b: str }, required: ['a'], dependentRequired: { a: ['b'] } })), ['a', 'b']);
+  const ruled = sent({ type: 'object', properties: { k: { enum: ['a', 'b'] }, v: str }, required: ['k'], allOf: [{ if: { properties: { k: { const: 'a' } } }, then: { required: ['v'] } }] });
+  assert.ok(ruled.k === 'b' || typeof ruled.v === 'string', JSON.stringify(ruled));
 });

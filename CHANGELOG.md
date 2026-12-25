@@ -13,6 +13,8 @@
 
 ### Changes
 
+- A change inside a union option that stands beside one taking any object (Notion's block and rich
+  text lists) breaks no call: it's a "review it" that says so, not a breaking change.
 - **`diff` reads more spellings as the same schema**: `allOf` around one schema (pydantic),
   an enum written as a `oneOf` of titled `const`s, `const` and a one-value `enum`, a type
   list and the `anyOf` that says the same, a pair of strings as a tuple or as a list of two,

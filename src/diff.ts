@@ -1026,7 +1026,8 @@ function pathAcross(rule: string, rel: string, head: string, tail: string, node:
 
 /** Values as code, at most eight: `news`, `d`, and 3 more. */
 function values(list: unknown[]): string {
-  const shown = list.slice(0, 8).map((v) => code(typeof v === 'string' ? v : JSON.stringify(v)));
+  const cut = (text: string) => (text.length > 200 ? `${text.slice(0, 60)}… (${fmt(text.length)} characters)` : text);
+  const shown = list.slice(0, 8).map((v) => code(cut(typeof v === 'string' ? v : JSON.stringify(v))));
   return shown.join(', ') + (list.length > 8 ? `, and ${list.length - 8} more` : '');
 }
 
@@ -1243,6 +1244,16 @@ function takesAnything(s: JsonSchema): boolean {
   const open = (l: unknown, most = Infinity) => l === undefined || (Array.isArray(l) && l.length <= most && l.some((o) => takesAnything(asSchema(o))));
   return Object.keys(rest).every(limitsNothing) && open(anyOf) && open(oneOf, 1);
 }
+
+/** Any object at all: a type, and nothing that limits one. */
+function anyObject(s: JsonSchema): boolean {
+  const { type, ...rest } = undescribed(s);
+  return (Array.isArray(type) ? type : [type]).includes('object') && Object.keys(rest).every((k) => limitsNothing(k) || (k === 'additionalProperties' && rest[k] === true));
+}
+
+/** Is one of these an option any object fits, whatever this one asked for? */
+const freeBeside = (o: JsonSchema, others: JsonSchema[]) => typesOf(o)?.join() === 'object' && others.some(anyObject);
+const ANY_BESIDE = 'Another option of the union takes any object, so calls that send it still validate.';
 
 /** A schema without an anyOf that has an option taking anything: only the keywords beside it say something. */
 function withoutOpen(s: JsonSchema): JsonSchema {
@@ -1733,6 +1744,15 @@ function unspelled(node: unknown, fold = true): unknown {
   // Property names are strings anyway (zod 4 adds this to z.record).
   const names = out.propertyNames as Record<string, unknown> | undefined;
   if (names && typeof names === 'object' && Object.keys(names).length === 1 && names.type === 'string') delete out.propertyNames;
+  // draft-04: `exclusiveMinimum: true` opens the minimum beside it.
+  for (const [open, closed] of [['exclusiveMinimum', 'minimum'], ['exclusiveMaximum', 'maximum']]) {
+    if (typeof out[open] !== 'boolean') continue;
+    const at = out[open] && typeof out[closed] === 'number' ? out[closed] : undefined;
+    delete out[open];
+    if (at === undefined) continue;
+    delete out[closed];
+    out[open] = at;
+  }
   const integer = s.type === 'integer' || (Array.isArray(s.type) && s.type.includes('integer'));
   if (integer && out.maximum === Number.MAX_SAFE_INTEGER) delete out.maximum;
   if (integer && out.minimum === Number.MIN_SAFE_INTEGER) delete out.minimum;
@@ -1767,6 +1787,7 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
   for (const o of gone) {
     if (covered(o, newOptions)) {
       w.memory?.dropped.push(at);
+      if (!w.trial && freeBeside(o, newOptions)) say(w, 'diff/schema-other', at, `: no longer lists the ${code(oldLabels.get(o)!)} option`, ANY_BESIDE, o, { fix: 'Check that the server still handles it.' });
       continue;
     }
     if (tried(w, before, o, newOptions) === 'kept') {
@@ -1791,7 +1812,10 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
     if (w.out.slice(from).some((r) => WIDER.has(r.rule) || (r.rule === 'diff/param-added' && prev.additionalProperties === false))) wider.push(next);
     if (w.out.slice(from).some(breaks) && covered(prev, newOptions)) {
       w.memory?.dropped.push(at);
+      const narrower = w.trial || !freeBeside(prev, newOptions.filter((o) => o !== next)) ? [] : w.out.slice(from).filter(breaks);
       w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => !breaks(r)));
+      // What changed is still said, and why it breaks no call.
+      for (const r of narrower) say(w, 'diff/schema-other', r.place ?? at, r.head ?? ' changed', ANY_BESIDE, r.node, { ...(r.detail ? { detail: r.detail } : {}), fix: 'Check that the server still handles what the option took.' });
       // What it took is still taken; what it takes now may be new, and only the dropped finding said it changed.
       wider.push(next);
       if (!covered(next, oldOptions, back)) say(w, 'diff/type-widened', at, ` now also accepts ${article(k)} ${code(k)} option`, '', next);
@@ -1865,7 +1889,7 @@ function coveredBy(w: Walk, option: JsonSchema, by: JsonSchema[], depth: number)
   const answers = (asked.answers[level] ??= new WeakMap());
   const fits = (o: JsonSchema) =>
     by.some((b) => {
-      if (takesAnything(b)) return true;
+      if (takesAnything(b) || (anyObject(b) && typesOf(o)?.every((t) => t === 'object'))) return true;
       if (!mayCover(o, b)) return false;
       const known = answers.get(o)?.get(b);
       if (known !== undefined) return known;
