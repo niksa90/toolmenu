@@ -39,6 +39,22 @@ export function hints(...schemas: unknown[]): unknown[] {
   return [...new Map(all.map((v) => [JSON.stringify(v), v])).values()].slice(0, MAX_SCALARS * 2);
 }
 
+/** The field names these schemas speak of. */
+export function fieldNames(...schemas: unknown[]): string[] {
+  const names = new Set<string>();
+  const walk = (node: unknown) => {
+    if (names.size > 60) return;
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (!isObject(node)) return;
+    for (const [k, v] of Object.entries(node)) {
+      if (k === 'properties' && isObject(v)) Object.keys(v).forEach((n) => names.add(n));
+      if (!DATA_KEYWORDS.has(k)) walk(v);
+    }
+  };
+  schemas.forEach(walk);
+  return [...names];
+}
+
 /** How many values may still be tried, shared by the questions about one tool. */
 export interface Budget {
   left: number;
@@ -51,11 +67,13 @@ interface Search {
   open: Open | undefined;
   budget: Budget;
   found: Map<unknown, unknown[]>[];
+  /** Names an open object may carry without describing them. */
+  names: string[];
 }
 
 /** Values the schema certainly takes, of each kind it has room for. */
-export function witnesses(schema: unknown, pool: unknown[], open?: Open, spend = budget()): unknown[] {
-  return search(schema, { pool, open, budget: spend, found: [] }, 0);
+export function witnesses(schema: unknown, pool: unknown[], open?: Open, spend = budget(), names: string[] = []): unknown[] {
+  return search(schema, { pool, open, budget: spend, found: [], names }, 0);
 }
 
 /** A recursive definition is met again in every field and option: looked into once per depth. */
@@ -100,11 +118,12 @@ function objects(n: JsonSchema, node: JsonSchema, q: Search, depth: number): unk
   const names = Object.keys(properties);
   // What a name nobody listed may hold: a map's values.
   const extra = isObject(n.additionalProperties) ? search(n.additionalProperties, q, depth + 1).slice(0, 12) : [];
-  if (!names.length && !required.size) return [{}, ...extra.map((v) => ({ key: v }))];
+  const unnamed = n.additionalProperties === undefined ? q.names.filter((p) => !Object.hasOwn(properties, p)).flatMap((p) => [0, 'a', null].map((v) => ({ [p]: v }))) : [];
+  if (!names.length && !required.size) return [{}, ...unnamed, ...extra.map((v) => ({ key: v }))];
   const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, search(Object.hasOwn(properties, p) ? properties[p] : {}, q, depth + 1)]));
   const of = (list: Iterable<string>) => Object.fromEntries([...list].flatMap((p) => (values.get(p)?.length ? [[p, values.get(p)![0]]] : [])));
   const [least, most] = [of(required), of(values.keys())];
-  return [least, most, ...[...values].flatMap(([p, vs]) => vs.slice(0, 12).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
+  return [least, most, ...unnamed.map((v) => ({ ...least, ...v })), ...[...values].flatMap(([p, vs]) => vs.slice(0, 12).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
 }
 
 function arrays(n: JsonSchema, q: Search, depth: number): unknown[] {

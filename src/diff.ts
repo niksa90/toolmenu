@@ -11,7 +11,7 @@ import { apart, BOUND_KEYS, bounds, boundsChange, idle, limit, ofType, settledBo
 import { DATA_KEYWORDS, DESCRIPTIVE, everyType, limitsNothing, literalUnion, mergeAllOf, onlyOption, refMerged, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
-import { budget, lostValue, type Budget } from './witness.js';
+import { budget, fieldNames, hints, lostValue, witnesses, type Budget } from './witness.js';
 import { editDistance } from './words.js';
 
 export type ChangeClass = 'breaking' | 'minor' | 'notice';
@@ -1105,6 +1105,8 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     }
   }
   const fresh: string[] = [];
+  // Fields new to an object that took any.
+  const described: string[] = [];
   for (const [p, schema] of Object.entries(newProps)) {
     const at = `${path}.${p}`;
     const before = oldProps[p];
@@ -1121,7 +1123,7 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
         if (named(oldS, p) === undefined) unread(at, oldS);
         else if (isMap(oldS, p)) asKey(at, unlisted(oldS, p), schema);
         // An open object took anything under that name: not every value it took fits now.
-        else if (w.trial && !wasClosed && !takesAnything(asSchema(schema))) say(w, 'diff/schema-other', at, ' was any value', '', schema);
+        else if (!wasClosed && !takesAnything(asSchema(schema)) && (w.trial || (depth > 0 && !Object.keys(oldProps).length && !oldS.patternProperties))) described.push(p);
       }
       continue;
     }
@@ -1129,6 +1131,10 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
       say(w, 'diff/param-required', at, ' was optional and is now required', `Calls that leave it out fail validation.${defaulted(schema)}`, [before, schema], { fix: requiredFix(p, schema, 'Keep') });
     } else if (oldReq.has(p) && !newReq.has(p)) say(w, 'diff/param-relaxed', at, ' was required and is now optional', '', [before, schema]);
     compareSchema(w, at, before, schema, depth);
+  }
+  if (described.length) {
+    const more = described.length > 6 ? `, and ${described.length - 6} more` : '';
+    say(w, 'diff/schema-other', path, `: took any field, and now says what ${described.slice(0, 6).map(code).join(', ')}${more} may hold`, '', [oldS, newS], { fix: 'Review it by hand: a call that already sent a field by such a name may be refused.' });
   }
   // Required without being described under properties: a name the schema asks for all the same.
   for (const p of newReq) {
@@ -1341,12 +1347,13 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
       const theirs = new Set(optionsOf(other).map((o) => canonical(undescribed(o))));
       return optionsOf(s).some((o) => theirs.has(canonical(undescribed(o)))) ? optionsOf(s, alone) : [undescribed(s)];
     };
-    const wider = compareUnion(w, at, whole(before, after), whole(after, before), depth, Array.isArray(before.oneOf) || Array.isArray(after.oneOf));
+    const wider = compareUnion(w, at, whole(before, after), whole(after, before), depth, before, Array.isArray(before.oneOf) || Array.isArray(after.oneOf));
     compareOverlaps(w, at, before, after, depth, wider);
     // The other way: what two options took was refused, and gets through now.
     if (!w.trial && Array.isArray(before.oneOf) && !Array.isArray(after.oneOf) && Array.isArray(after.anyOf)) {
       const options = before.oneOf.map(asSchema);
-      if (options.length <= MAX_COVER && options.some((a, i) => options.slice(i + 1).some((b) => !disjoint(a, b)))) {
+      const kept = after.anyOf.some((o) => Array.isArray(asSchema(o).oneOf));
+      if (!kept && options.length <= MAX_COVER && options.some((a, i) => options.slice(i + 1).some((b) => !disjoint(a, b)))) {
         say(w, 'diff/schema-other', at, ' was a oneOf and is now an anyOf', 'A value that two of its options take was refused, and may get through now.', [before, after], { fix: 'Check that the server handles a value that fits more than one option.' });
       }
     }
@@ -1695,7 +1702,7 @@ function undescribed(s: JsonSchema): JsonSchema {
  * A union's options, paired old with new (pairOptions), each pair compared like
  * any schema. An option gone is breaking; a new one widens.
  */
-function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOptions: JsonSchema[], depth: number, one = false): JsonSchema[] {
+function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOptions: JsonSchema[], depth: number, before: JsonSchema, one = false): JsonSchema[] {
   // Findings about the union, and inside its options, group by the union itself:
   // one union definition shared by fields of different objects (a heading's
   // content and a table cell's) is one change, whatever the objects around it.
@@ -1712,6 +1719,10 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
   for (const o of gone) {
     if (covered(o, newOptions)) {
       w.memory?.dropped.push(at);
+      continue;
+    }
+    if (tried(w, before, o, newOptions) === 'kept') {
+      unsure(w, at, `: the ${code(oldLabels.get(o)!)} option is written another way`, [o, newOptions]);
       continue;
     }
     say(w, 'diff/param-type', at, `: no longer accepts the ${code(oldLabels.get(o)!)} option`, 'Calls that send it fail validation.', o, { fix: `Keep accepting that option for one release, or ${BREAKING_RELEASE}.` });
@@ -1736,9 +1747,31 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
       if (!covered(next, oldOptions, back)) say(w, 'diff/type-widened', at, ` now also accepts ${article(k)} ${code(k)} option`, '', next);
       // A oneOf refuses what two options take: where they overlapped, the value may get through now.
       else if (one) say(w, 'diff/schema-other', at, `: the ${code(k)} option changed where another oneOf option takes the same values`, '', [prev, next], { fix: 'Review it by hand: a oneOf refuses a value two options take.' });
+    } else if (w.out.slice(from).some(breaks) && allowedValues(prev) && tried(w, before, prev, newOptions) === 'kept') {
+      w.out.splice(from, Infinity, ...w.out.slice(from).filter((r) => !breaks(r)));
+      unsure(w, at, `: the values of the ${code(k)} option are listed another way`, [prev, newOptions]);
     } else for (const [pair, both] of own.memory?.pairs ?? []) w.memory?.pairs.set(pair, both);
   }
   return wider;
+}
+
+/** Values one option of `whole` took, tried on the new ones: 'lost' when one is refused, 'kept' when none is, 'none' when there was nothing to try. */
+function tried(w: Walk, whole: JsonSchema, option: JsonSchema, by: JsonSchema[]): 'lost' | 'kept' | 'none' {
+  const spend = (w.asked ??= { answers: [], left: MAX_TRIALS, values: budget() }).values;
+  const after = { anyOf: by } as JsonSchema;
+  // One another option of a oneOf took too was refused.
+  const own = allowedValues(option)?.filter((v) => passes(v, option) !== false) ?? witnesses(option, hints(option, after), w.open?.[0], spend, fieldNames(whole));
+  const values = own.filter((v) => passes(v, whole, w.open?.[0]) !== false);
+  const answers = values.map((v) => passes(v, after, w.open?.[1]));
+  if (answers.includes(false)) return 'lost';
+  // Built values it can't look up (a definition it couldn't open) show nothing.
+  if (!allowedValues(option) && answers.includes(undefined)) return 'none';
+  return (values.length || allowedValues(option)) && spend.left > 0 ? 'kept' : 'none';
+}
+
+/** What reads as a break, and no value tried shows. */
+function unsure(w: Walk, at: string, head: string, node: unknown): void {
+  say(w, 'diff/schema-other', at, head, 'No value toolmenu tried is refused, and it can\'t tell for all of them.', node, { fix: 'Review it by hand: the new schema may reject what the old one took.' });
 }
 
 /** One schema twice, their text aside. */
@@ -1801,7 +1834,7 @@ function coveredBy(w: Walk, option: JsonSchema, by: JsonSchema[], depth: number)
     });
   // A range split over several options: 1 to 5, and 6 up.
   if (rangesCover(option, by)) return true;
-  const listed = allowedValues(option);
+  const listed = allowedValues(option)?.filter((v) => passes(v, option) !== false);
   if (!listed || listed.length > MAX_COVER) {
     // A union for an option: each of its own may be covered by another.
     return fits(option) || splits(option).some((parts) => parts.every(fits)) || (!!unionOf(option) && optionsOf(option, true).every((o) => o !== option && coveredBy(w, o, by, depth + 1)));
@@ -1893,7 +1926,10 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
     const added = !exclusive(before);
     const twin = next.find((n, i) => (isWider(n) || (added && takers(old, n) > 0)) && next.some((m, j) => j !== i && same(m, n)) && old.some((o) => old.filter((x) => same(x, o)).length === 1 && coveredBy(w, o, [n], depth)));
     const inside = twin ?? next.find((n, i) => takers(next.filter((_, j) => j !== i), n) > 0 && !allowedValues(n) && (added ? takers(old, n) > 0 : takers(old, n) === 1));
-    if (inside) {
+    // Two options that took the same values refused them before, too.
+    const took = inside ? witnesses(inside, hints(inside, before), w.open?.[1], (w.asked ??= { answers: [], left: MAX_TRIALS, values: budget() }).values) : [];
+    const refused = took.length > 0 && !took.some((v) => passes(v, before, w.open?.[0]) !== false && passes(v, whole, w.open?.[1]) === false);
+    if (inside && !refused) {
       const name = code(labels.get(inside)!);
       say(w, 'diff/constraint-tightened', at, `: another oneOf option now takes everything the ${name} option does`, 'A oneOf takes a value only when exactly one option does, so calls that send one of those values fail validation.', [before, after], {
         fix: 'Use anyOf, or drop the options another one now covers.',
@@ -2566,7 +2602,8 @@ function enumChange(before: JsonSchema, after: JsonSchema): { rule: string; head
     return { rule: 'diff/enum-narrowed', head: `: now limited to ${values(b)}`, tail: 'Calls that send any other value fail validation.', fix: `Accept other values for one more release, or ${BREAKING_RELEASE}.` };
   }
   if (a && !b) return { rule: 'diff/enum-widened', head: ': no longer limited to a fixed set of values', tail: '' };
-  const gone = a!.filter((v) => !b!.some((w) => canonical(w) === canonical(v)));
+  // One another limit beside the list refused never got through.
+  const gone = a!.filter((v) => !b!.some((w) => canonical(w) === canonical(v)) && passes(v, before) !== false);
   const fresh = b!.filter((v) => !a!.some((w) => canonical(w) === canonical(v)));
   if (gone.length) {
     return {

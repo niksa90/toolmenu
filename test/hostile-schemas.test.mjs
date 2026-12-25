@@ -66,3 +66,10 @@ test('limits and closings written another way', () => {
   const shut = (additionalProperties) => ({ type: 'object', properties: { a: { type: 'string' } }, additionalProperties });
   for (const [a, b] of [[{ not: {} }, false], [false, { not: {} }]]) assert.ok(rules(shut(a), shut(b)).every((r) => r === 'diff/schema-equivalent'));
 });
+
+test('a pattern slow on every listed value is given up on, not waited for a thousand times', () => {
+  const menu = (d) => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: d, tokens: 1, inputSchema: { type: 'object', properties: Object.fromEntries([0, 1, 2, 3].map((j) => [`p${j}`, { type: 'string', description: d, pattern: `^(a+)+b${j}$`, enum: Array.from({ length: 400 }, (_, i) => `${'a'.repeat(21)}!${i}`) }])) } }] });
+  const start = performance.now();
+  diffMenus(menu('A.'), menu('B.'));
+  assert.ok(performance.now() - start < 15_000);
+});

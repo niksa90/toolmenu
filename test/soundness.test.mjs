@@ -616,3 +616,43 @@ test('a pattern on names, keywords of a type the value may not have, and lengths
   go('3 pattern to pattern','soft',L(1,5),L(0,10));
   go('3 pattern to length','BREAK',L(0,10),{...st,maxLength:5});
 });
+
+test('what reads as a break and no value shows is for review, and a real one still breaks', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const N={type:'null'},ob=(p,x={})=>({type:'object',properties:p,...x}),ar=(i)=>({type:'array',items:i});
+  const slug=ob({slug:st},{required:['slug']}),map0={type:'object',additionalProperties:{}};
+  go('2 allOf','soft review silent',{allOf:[map0,slug]},{anyOf:[{allOf:[{anyOf:[map0,N]},slug]},N]});
+  go('2 gone','BREAK',{anyOf:[slug,st]},{anyOf:[ob({id:st},{required:['id']}),st]});
+  go('3 filters','review',{type:'object'},ob({limit:it}));
+  go('3 any','silent soft',{type:'object'},ob({limit:{}}));
+  go('3 had fields','silent soft',ob({a:st}),ob({a:st,b:it}));
+  go('4 date','review',{...st,enum:['today','2026-01-01']},{anyOf:[{const:'today'},{...st,format:'date'}]});
+  go('4 lost','BREAK',{...st,enum:['today','x']},{anyOf:[{const:'today'},it]});
+  const T=(f)=>({anyOf:['lo','mid','hi'].map((c,i)=>({const:c,title:c,...(f&&i===0?{type:'string',format:'date'}:{})}))});
+  go('4 titled','review silent soft',T(),T(1));
+  const idn=(x={})=>ob({id:st,name:st,...x},{anyOf:[{required:['id']},{required:['name']}]});
+  const un=(x)=>({oneOf:[{...st,enum:['auto','none']},st,idn(x)]});
+  go('5 optional','review soft',un(),{anyOf:[un({z:it}),N]});
+  const five=(l)=>({oneOf:[{type:['array','null'],items:{type:['string','null']}},{type:['string','null']},{type:['string','null']},st,l]});
+  go('6 dup','review soft',five(ar(st)),five({anyOf:[ar(st),N]}));
+  go('6 real','BREAK',{oneOf:[N,ar(st)]},{oneOf:[N,{anyOf:[ar(st),N]}]});
+  const O={oneOf:[ob({id:st},{required:['id']}),ob({name:st},{required:['name']})]};
+  go('7','soft',O,{anyOf:[O,N]});
+  go('7 real','review',O,{anyOf:O.oneOf});
+  go('8 listed','silent soft',{...st,enum:['','asc','desc'],minLength:1},{...st,enum:['asc','desc'],minLength:1});
+  go('8 real','BREAK',{...st,enum:['z','asc','desc'],minLength:1},{...st,enum:['asc','desc'],minLength:1});
+  const P=(f)=>({P:{oneOf:[0,1,2,3].map(c=>({const:c,title:'t'+c,...(f?{type:'integer',format:'int32'}:{})}))}});
+  go('8 pool','silent soft review',{...ref('P'),minimum:2},{...ref('P'),minimum:2},P(),P(1));
+  go('9','soft',{anyOf:[st,it]},{type:['string','integer','array'],maxItems:3});
+  go('9 real','BREAK',{anyOf:[st,ar(st)]},{type:['string','array'],items:st,maxItems:3});
+  go('10 int','silent soft',{...it,minimum:3,maximum:3},{...it,minimum:1,maximum:5,multipleOf:3});
+  go('10 real','BREAK',{...it,minimum:3,maximum:4},{...it,minimum:1,maximum:5,multipleOf:3});
+  go('10 str','silent soft',{...st,maxLength:0},{...st,pattern:'^$'});
+  go('10 str real','BREAK',{...st,maxLength:1},{...st,pattern:'^$'});
+});

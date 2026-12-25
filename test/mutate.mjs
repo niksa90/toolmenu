@@ -7,7 +7,8 @@
 //   type-changed        string ↔ boolean …        → only diff/param-type, major
 //   made-required       an optional field         → only diff/param-required, major
 //   property-removed    a required field          → only diff/param-removed, major
-//   property-added      a new optional field      → only diff/param-added, minor
+//   property-added      a new optional field      → only diff/param-added, minor (beside a "review it"
+//                       where the object described no field, and took any value under that name)
 //   properties-opened   additionalProperties: false removed → only diff/properties-opened, minor
 //   properties-closed   additionalProperties: false added   → only diff/properties-closed, major
 //   option-removed      one union option          → only diff/param-type, major
@@ -112,6 +113,7 @@ export const MUTATIONS = {
   'property-added': {
     applies: (n) => isObject(n),
     edit: (n) => void (n.properties.__mutation__ = { type: 'string' }),
+    beside: (n) => (Object.keys(n.properties).length === 0 && n.additionalProperties !== false ? ['diff/schema-other'] : []),
     rules: ['diff/param-added'],
     bump: 'minor',
   },
@@ -232,6 +234,9 @@ export function mutate(tool, ptr, kind) {
   return next;
 }
 
+/** Unions inside one that also takes any object ({type: object, additionalProperties: true}): an object option less loses nothing. */
+const ANY_OBJECT_BESIDE = new Set(['API-patch-block-children/$defs/blockObjectRequest']);
+
 /**
  * What diff says about one mutation, and whether that's what it should say. The
  * expectation is relaxed only where the edit can't be seen: an unused $defs entry
@@ -241,6 +246,7 @@ export function check(tool, ptr, kind) {
   const next = mutate(tool, ptr, kind);
   if (!next) return undefined;
   const m = MUTATIONS[kind];
+  const node = get(tool.inputSchema, ptr);
   const d = diffMenus(buildMenu([tool], {}), buildMenu([next], {}));
   const rules = [...new Set(d.findings.map((f) => f.rule))].sort();
   const invisible = canonical(resolveRefs(tool.inputSchema)) === canonical(resolveRefs(next.inputSchema));
@@ -248,13 +254,16 @@ export function check(tool, ptr, kind) {
   if (invisible) {
     // An edit nothing refers to changes no accepted input: at most the notice.
     if (rules.some((r) => r !== 'diff/schema-equivalent')) problems.push(`an unreferenced edit gave ${rules.join(', ')}`);
+  } else if (kind === 'option-removed' && ANY_OBJECT_BESIDE.has(`${tool.name}/${ptr.join('/')}`)) {
+    if (d.findings.some((f) => f.class === 'breaking') || !rules.includes('diff/schema-other')) problems.push(`nothing is lost, and it said ${rules.join(', ')}`);
   } else {
-    const unexpected = rules.filter((r) => !m.rules.includes(r));
+    const beside = m.beside?.(node) ?? [];
+    const unexpected = rules.filter((r) => !m.rules.includes(r) && !beside.includes(r));
     if (unexpected.length) problems.push(`unexpected ${unexpected.join(', ')}`);
     for (const r of m.rules) if (!rules.includes(r)) problems.push(`missing ${r}`);
     // One edit is one finding, however many places reach it through a shared
     // definition (those are listed in the finding, not repeated as findings).
-    if (m.rules.length && d.findings.length > 1) problems.push(`${d.findings.length} findings for one edit`);
+    if (m.rules.length && d.findings.filter((f) => !beside.includes(f.rule)).length > 1) problems.push(`${d.findings.length} findings for one edit`);
     if (m.rules.length && d.suggestedBump !== m.bump) problems.push(`bump ${d.suggestedBump}, expected ${m.bump}`);
     if (!m.rules.length && d.findings.length) problems.push(`findings on a change that accepts the same: ${rules.join(', ')}`);
   }

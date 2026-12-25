@@ -39,7 +39,10 @@ export function readable(s: JsonSchema, key: string): boolean {
 
 /** Does the schema take values of this type ("number" is an integer's too)? No type takes any. */
 function takes(s: JsonSchema, type: string): boolean {
-  if (s.type === undefined) return true;
+  if (s.type === undefined) {
+    const options = s.anyOf ?? s.oneOf;
+    return !Array.isArray(options) || options.some((o) => !o || typeof o !== 'object' || takes(o as JsonSchema, type));
+  }
   const types = Array.isArray(s.type) ? s.type : [s.type];
   return types.includes(type) || (type === 'number' && types.includes('integer'));
 }
@@ -173,8 +176,21 @@ function whole(s: JsonSchema): boolean {
   return types.includes('integer') && !types.includes('number');
 }
 
+/** Every number or text the old limits left, when they're few: whole numbers from 3 to 5, an empty string. */
+function few(s: JsonSchema, type: string): unknown[] | undefined {
+  if (type === 'string') return limit(s, 'maxLength') === 0 ? [''] : undefined;
+  const [low, high] = type === 'number' && whole(s) ? [end(s, 1, true), end(s, -1, true)] : [];
+  if (!low || !high || high.at - low.at > 50) return undefined;
+  return Array.from({ length: Math.max(0, high.at - low.at + 1) }, (_, i) => low.at + i).filter((n) => valueBounds(n, s));
+}
+
 /** Every bound that changed what gets through, for values of these types. */
 export function boundsChange(before: JsonSchema, after: JsonSchema, types: string[]): BoundChange[] {
+  const lossless = (['number', 'string'] as const).filter((t) => few(before, t)?.every((v) => valueBounds(v, after)));
+  return changedBounds(before, after, types).filter((c) => !c.tighter || !lossless.includes((/pattern/.test(c.what) ? 'string' : typeOfKey(c.what.split(' ')[0])) as 'number'));
+}
+
+function changedBounds(before: JsonSchema, after: JsonSchema, types: string[]): BoundChange[] {
   const out: BoundChange[] = [];
   const can = bounds(before, after);
   for (const [lo, hi, count, type] of COUNTS) {
