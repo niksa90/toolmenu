@@ -15,9 +15,13 @@ const script = new Script('new RegExp(pattern, "u").test(text)');
 const runaway = new Set<string>();
 const MAX_RUNAWAY = 20;
 
+/** What each pattern lets through, once per pattern. */
+const through = new Map<string, 'all' | 'nearly' | undefined>();
+
 /** Forget them, so a run's answers don't depend on the one before it. */
 export function freshPatterns(): void {
   runaway.clear();
+  through.clear();
 }
 
 /**
@@ -151,8 +155,23 @@ export function patternLengths(pattern: string): Lengths | undefined {
  * only at a line break or an empty string: a value a person has to think of.
  */
 export function letsAllThrough(pattern: string): 'all' | 'nearly' | undefined {
+  if (!through.has(pattern)) through.set(pattern, readThrough(pattern));
+  return through.get(pattern);
+}
+
+/** Every kind of character, and a long run: a pattern that takes each of these turns away little a call sends. */
+const SAMPLES = ['', 'a', 'Zz', '0', ' ', '-1.5', '\n', 'é漢😀', '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~', 'toolmenu test '.repeat(400)];
+
+function readThrough(pattern: string): 'all' | 'nearly' | undefined {
   if (/^\^?\$?$/.test(pattern)) return pattern === '^$' ? undefined : 'all';
-  const m = /^(\^?)\(?(\.|\[\\s\\S\]|\[\\S\\s\]|\[\\w\\W\]|\[\\d\\D\]|\[\^\])([*+])\??\)?(\$?)$/.exec(pattern);
-  if (!m) return undefined;
-  return m[3] === '*' && (m[2] !== '.' || !m[1] || !m[4]) ? 'all' : 'nearly';
+  const m = /^(\^?)\(?(\.|\[\\s\\S\]|\[\\S\\s\]|\[\\w\\W\]|\[\\d\\D\]|\[\^\])([*+]|\{[01],\})\??\)?(\$?)$/.exec(pattern);
+  if (m) return (m[3] === '*' || m[3] === '{0,}') && (m[2] !== '.' || !m[1] || !m[4]) ? 'all' : 'nearly';
+  // Nothing about the end, or about what stands around: an empty match at the start is always there.
+  if (!/\$|\(\?[=!<]|\\[bB]/.test(pattern) && matches(pattern, '') === true) return 'all';
+  return SAMPLES.every((t) => matches(pattern, t) === true) ? 'nearly' : undefined;
+}
+
+/** Is the pattern only a length, of any characters (`^[\s\S]{1,10}$`)? */
+export function anyOfLength(pattern: string): boolean {
+  return /^\^\(?(\[\\s\\S\]|\[\\S\\s\]|\[\\w\\W\]|\[\\d\\D\]|\[\^\])(\{\d+(,\d*)?\}|[*+?])\)?\$$/.test(pattern);
 }

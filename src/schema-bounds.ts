@@ -3,7 +3,7 @@
  * lengths and counts, multipleOf, uniqueItems and pattern. Only what can be decided
  * from the two schemas is said; one pattern against another can't be.
  */
-import { letsAllThrough, matches, patternLengths, type Lengths } from './regexp.js';
+import { anyOfLength, letsAllThrough, matches, patternLengths, type Lengths } from './regexp.js';
 import { limitsNothing, requiredNames, takesNone } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
 
@@ -89,6 +89,8 @@ function end(s: JsonSchema, sign: 1 | -1, integer: boolean, steps = false): { at
   if (open !== undefined && (!e || (open - e.at) * sign >= 0)) e = { at: open, open: true };
   // The last value included, where there are steps: whole numbers, or a whole multipleOf.
   const by = steps && num(s.multipleOf) !== undefined && Number.isInteger(s.multipleOf) ? (s.multipleOf as number) : integer ? 1 : undefined;
+  // A float's largest value is how some generators write no limit.
+  if (e && Math.abs(e.at) >= FLOAT_MAX && Math.sign(e.at) === -sign) return undefined;
   // zod 4 writes these on every integer: they exclude nothing a call can send.
   if (e && integer && Math.abs(e.at) >= Number.MAX_SAFE_INTEGER && Math.sign(e.at) === -sign) return undefined;
   if (!e || !by) return e;
@@ -140,18 +142,23 @@ function repeatsFormat(before: JsonSchema, after: JsonSchema): boolean {
   return !!of && (num(after.minLength) ?? 0) <= of.min && (num(after.maxLength) ?? Infinity) >= of.max;
 }
 
+/** The largest value of a 32-bit float, and a size no call reaches (an int32's largest): limits only in name. */
+const FLOAT_MAX = 3.4e38;
+const SIZE_MAX = 2 ** 31 - 1;
+const size = (v: unknown): number => (num(v) === undefined || (v as number) >= SIZE_MAX ? Infinity : (v as number));
+
 /** The lower or upper limit that decides, whatever keyword says it: a pattern has a length, required fields are properties. */
 export function limit(s: JsonSchema, key: string): number {
   if (key === 'minLength' || key === 'maxLength') {
     const own = typeof s.pattern === 'string' ? patternLengths(s.pattern) : undefined;
     // An unreadable pattern can still refuse an empty string.
     const min = own?.min ?? (typeof s.pattern === 'string' && matches(s.pattern, '') === false ? 1 : 0);
-    return key === 'minLength' ? Math.max(num(s.minLength) ?? 0, min) : Math.min(num(s.maxLength) ?? Infinity, own?.max ?? Infinity);
+    return key === 'minLength' ? Math.max(num(s.minLength) ?? 0, min) : Math.min(size(s.maxLength), own?.max ?? Infinity);
   }
   if (key === 'minProperties') return Math.max(num(s.minProperties) ?? 0, new Set(requiredNames(s)).size);
   // Nothing past a closed tuple's places, or a closed object's fields.
-  if (key === 'maxItems') return Math.min(num(s.maxItems) ?? Infinity, takesNone(s.items) ? (Array.isArray(s.prefixItems) ? s.prefixItems.length : 0) : Infinity);
-  if (key === 'maxProperties') return Math.min(num(s.maxProperties) ?? Infinity, takesNone(s.additionalProperties) && !s.patternProperties ? Object.keys(s.properties ?? {}).length : Infinity);
+  if (key === 'maxItems') return Math.min(size(s.maxItems), takesNone(s.items) ? (Array.isArray(s.prefixItems) ? s.prefixItems.length : 0) : Infinity);
+  if (key === 'maxProperties') return Math.min(size(s.maxProperties), takesNone(s.additionalProperties) && !s.patternProperties ? Object.keys(s.properties ?? {}).length : Infinity);
   return num(s[key]) ?? (key.startsWith('min') ? 0 : Infinity);
 }
 
@@ -207,6 +214,12 @@ export function boundsChange(before: JsonSchema, after: JsonSchema, types: strin
   if (types.includes('string') && can.has('pattern')) {
     const [was, is] = [before, after].map((s) => (typeof s.pattern === 'string' && letsAllThrough(s.pattern) !== 'all' ? s.pattern : undefined));
     if (was === is) return out.concat(formatDropped(before, can, types));
+    // `^[\s\S]{1,10}$` is a length, whatever says it: judged as one.
+    const sizes = [was, is].map((p) => p !== undefined && anyOfLength(p));
+    if ((was === undefined || sizes[0]) && (is === undefined || sizes[1])) {
+      const [lo, hi] = ['minLength', 'maxLength'].map((k) => [limit(before, k), limit(after, k)]);
+      if (lo[0] === lo[1] && hi[0] === hi[1]) return out.concat(formatDropped(before, can, types));
+    }
     const p = is ?? was!;
     const short = p.length > 60 ? `${p.slice(0, 57)}…` : p;
     out.push({ tighter: is !== undefined, what: `${is === undefined ? 'no longer has' : 'now has'} to match the pattern ${short}`, lost: "a value that doesn't match it" });

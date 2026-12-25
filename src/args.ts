@@ -1,7 +1,6 @@
 import { requiredNames } from './schema-spelling.js';
 import { resolveRefs } from './diff.js';
 import { passes } from './accepts.js';
-import { freshPatterns } from './regexp.js';
 import { hints, witnesses } from './witness.js';
 import { stringFor } from './pattern.js';
 import { valueBounds } from './schema-bounds.js';
@@ -178,8 +177,9 @@ export function invent(schema: JsonSchema | undefined, name = '', depth = 0): un
   const own = synthesize(schema, name);
   if (own.ok) return own.value;
   const first = inventFirst(schema, name, depth);
-  const branches = (schema?.anyOf ?? schema?.oneOf) as unknown;
-  if (!schema || !Array.isArray(branches) || depth > 8 || passes(first, schema) !== false) return first;
+  const union = (schema?.anyOf ?? schema?.oneOf) as unknown;
+  const branches = Array.isArray(union) ? union : [];
+  if (!schema || !(branches.length || Array.isArray(schema.allOf)) || depth > 8 || passes(first, schema) !== false) return first;
   // The union turns it away: another option's value, with what the node says beside it, or any it takes.
   const { anyOf: _a, oneOf: _o, ...beside } = schema;
   const others = branches.filter((b) => b && typeof b === 'object' && b.type !== 'null').map((b: JsonSchema) =>
@@ -269,7 +269,6 @@ export function synthesizeArgs(
 ): Filled {
   // With $refs followed and allOf folded in: a parameter that is only a $ref to an enum
   // has values to give all the same (awslabs' date_range, Notion's IDs).
-  freshPatterns();
   return fillRequired(resolveRefs(schema), given, options);
 }
 

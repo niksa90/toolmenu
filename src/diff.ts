@@ -8,7 +8,7 @@ import { isCalendar, parseSemver } from './semver.js';
 import { passes, type Open } from './accepts.js';
 import { freshPatterns, letsAllThrough, matches } from './regexp.js';
 import { apart, BOUND_KEYS, bounds, boundsChange, limit, ofType, settledBounds, smallType, rangesCover } from './schema-bounds.js';
-import { DATA_KEYWORDS, DESCRIPTIVE, everyType, joinText, limitsNothing, literalUnion, mergeAllOf, onlyOption, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
+import { DATA_KEYWORDS, DESCRIPTIVE, everyType, limitsNothing, literalUnion, mergeAllOf, onlyOption, refMerged, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { budget, lostValue, type Budget } from './witness.js';
@@ -1071,11 +1071,22 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
     drain(trial);
     w.out.push(...trial.out.filter((r) => DIFF_RULES[r.rule].class === 'breaking' || r.rule === 'diff/schema-other'));
   };
+  // Does a pattern match this name? Undefined when one can't be run here (Python's `(?i)`).
+  const named = (s: JsonSchema, p: string): boolean | undefined => {
+    const answers = Object.keys((s.patternProperties ?? {}) as object).map((pattern) => matches(pattern, p));
+    return answers.includes(true) ? true : answers.includes(undefined) ? undefined : false;
+  };
+  const unread = (at: string, s: JsonSchema) =>
+    say(w, 'diff/schema-other', at, ": may be a name one of the object's patternProperties speaks of", "toolmenu can't run that pattern.", s.patternProperties, { fix: 'Review it by hand: compare the field with the schema of the pattern that matches its name.' });
   const gone = Object.keys(oldProps).filter((p) => !has(newProps, p));
   for (const p of gone) {
     // Now under a pattern that matches its name.
-    const named = Object.keys((newS.patternProperties ?? {}) as object).some((pattern) => matches(pattern, p));
-    if (named) {
+    const under = named(newS, p);
+    if (under === undefined) {
+      unread(`${path}.${p}`, newS);
+      continue;
+    }
+    if (under) {
       if (oldReq.has(p) && !newReq.has(p)) say(w, 'diff/param-relaxed', `${path}.${p}`, ' was required and is now optional', '', oldProps[p]);
       compareSchema(w, `${path}.${p}`, oldProps[p], unlisted(newS, p), depth);
       continue;
@@ -1107,7 +1118,8 @@ function compareObject(outer: Walk, path: string, oldS: JsonSchema, newS: JsonSc
         say(w, 'diff/param-required', at, ' is new and required', `Existing calls don't send it, so they fail validation.${defaulted(schema)}`, schema, { fix: requiredFix(p, schema, 'Make') });
       } else {
         say(w, 'diff/param-added', at, ' is a new optional parameter', '', schema);
-        if (isMap(oldS, p)) asKey(at, unlisted(oldS, p), schema);
+        if (named(oldS, p) === undefined) unread(at, oldS);
+        else if (isMap(oldS, p)) asKey(at, unlisted(oldS, p), schema);
         // An open object took anything under that name: not every value it took fits now.
         else if (w.trial && !wasClosed && !takesAnything(asSchema(schema))) say(w, 'diff/schema-other', at, ' was any value', '', schema);
       }
@@ -1261,7 +1273,7 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
       if (typeof s.$ref !== 'string') return s;
       const target = w.open?.[i](s.$ref);
       const { $ref: _ref, ...own } = s;
-      return target && { ...target, ...own };
+      return target && (unspelled(refMerged(target, own)) as JsonSchema);
     };
     const [a, b] = [inside(before, 0), inside(after, 1)];
     if (a && b && pairs.size < MAX_PAIRS) {
@@ -1331,6 +1343,13 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     };
     const wider = compareUnion(w, at, whole(before, after), whole(after, before), depth, Array.isArray(before.oneOf) || Array.isArray(after.oneOf));
     compareOverlaps(w, at, before, after, depth, wider);
+    // The other way: what two options took was refused, and gets through now.
+    if (!w.trial && Array.isArray(before.oneOf) && !Array.isArray(after.oneOf) && Array.isArray(after.anyOf)) {
+      const options = before.oneOf.map(asSchema);
+      if (options.length <= MAX_COVER && options.some((a, i) => options.slice(i + 1).some((b) => !disjoint(a, b)))) {
+        say(w, 'diff/schema-other', at, ' was a oneOf and is now an anyOf', 'A value that two of its options take was refused, and may get through now.', [before, after], { fix: 'Check that the server handles a value that fits more than one option.' });
+      }
+    }
   } else {
     if (oldType !== newType && !(listed && (kept || !lostType))) {
       // Widening (boolean → boolean|string, object → any) accepts every call that
@@ -1478,7 +1497,7 @@ function compareItems(w: Walk, at: string, before: JsonSchema, after: JsonSchema
   for (let i = 0; i < Math.min(tuples, was, is); i++) compareSchema(w, `${at}[${i}]`, a[i] ?? rest(before), b[i] ?? rest(after), depth);
   if (!tuples || (was > tuples && is > tuples)) return compareSchema(w, `${at}[]`, rest(before), rest(after), depth);
   // maxItems says it itself where it changed (compareBounds).
-  if (was === is || before.maxItems !== after.maxItems) return;
+  if (was === is || boundsChange(before, after, ['array']).some((c) => c.what.startsWith('maxItems'))) return;
   if (is < was) say(w, 'diff/constraint-tightened', at, `: now takes at most ${is} item${is === 1 ? '' : 's'}`, `Calls that send more fail validation.`, [before, after], { fix: `Keep accepting more for one release, or ${BREAKING_RELEASE}.` });
   else say(w, 'diff/constraint-relaxed', at, `: now takes more than ${was} item${was === 1 ? '' : 's'}`, '', [before, after]);
 }
@@ -2069,7 +2088,7 @@ const MAX_UNROLL = 1;
  * $ref: a change to it shows in the levels above, and its $defs entry needn't be
  * kept (keeping it made a recursive schema compare unequal to its own refactor,
  * with nothing reported). A $ref toolmenu can't follow (another document) stays as
- * it is. Keywords next to a $ref (a description) win over the target's.
+ * it is. Text next to a $ref wins over the target's; its other keywords hold as well.
  */
 export function resolveRefs(schema: JsonSchema | undefined): JsonSchema | undefined {
   return expandRefs(schema).schema;
@@ -2099,7 +2118,7 @@ function expandRefs(schema: JsonSchema | undefined, at?: string): { schema: Json
         const { $ref: _ref, ...siblings } = o;
         const inner = walk(target, [...stack, o.$ref]) as Record<string, unknown>;
         const own = walk(siblings, stack) as Record<string, unknown>;
-        return { ...inner, ...own, ...('description' in inner && 'description' in own ? { description: joinText(own.description, inner.description) } : {}) };
+        return refMerged(inner, own);
       }
     }
     // A $ref left as a $ref (a recursive definition past MAX_UNROLL): `definitions` and `$defs` are one

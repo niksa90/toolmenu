@@ -138,9 +138,10 @@ test('allOf is only folded in when nothing is lost by it', () => {
   // additionalProperties: false reads the properties next to it, not a sibling part's.
   const closed = { allOf: [{ type: 'object', properties: { a: str() } }, { type: 'object', additionalProperties: false }] };
   assert.ok(diff(closed, { type: 'object', properties: { a: str() }, additionalProperties: false }).findings.some((f) => f.rule === 'diff/schema-other'));
-  // Two limits on one keyword stay two.
+  // Two limits on one keyword are the tighter one; two patterns stay two.
   const two = { allOf: [str({ maxLength: 5 }), str({ maxLength: 9 })] };
-  assert.ok(diff(two, str({ maxLength: 9 })).findings.some((f) => f.rule === 'diff/schema-other'));
+  assert.deepEqual(diff(two, str({ maxLength: 9 })).findings.map((f) => f.message), ['`t.p`: maxLength 5 → 9.']);
+  assert.ok(diff({ allOf: [str({ pattern: '^a' }), str({ pattern: 'b$' })] }, str({ pattern: 'b$' })).findings.some((f) => f.rule === 'diff/schema-other'));
 });
 
 test('objects are compared by their fields when only one side lists any, and maps by their values', () => {
@@ -548,4 +549,43 @@ test('definitions written out or renamed, fields moved to a pattern, ranges spli
   const tw=(n)=>({oneOf:[{type:'string',maxLength:n},{type:'string',maxLength:n},it]});
   go('8 twins','soft review',tw(5),tw(10));
   go('8 become twins','BREAK',{oneOf:[{type:'string',maxLength:5},it]},{oneOf:[{type:'string',maxLength:5},{type:'string',maxLength:5},it]});
+});
+
+test('keywords beside a $ref, limits only in name, patterns nobody can run, and a oneOf that becomes an anyOf', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const N={N:{...st,maxLength:5}};
+  go('1 respelled','silent soft',{...ref('N'),maxLength:10},{allOf:[ref('N')],maxLength:10},N);
+  go('1 tighter beside','BREAK',ref('N'),{...ref('N'),maxLength:3},N);
+  go('1 looser beside','silent soft',ref('N'),{...ref('N'),maxLength:8},N);
+  const B=(r)=>({B:{type:'object',properties:{a:st,b:st},...(r?{required:r}:{})}});
+  go('1 target requires more','BREAK',{...ref('B'),required:['b']},{...ref('B'),required:['b']},B(),B(['a']));
+  go('1 closed target','silent soft',{...ref('C'),properties:{z:st}},{allOf:[ref('C')],properties:{z:st}},{C:{type:'object',properties:{a:st},...cl}});
+  const R=(r)=>({type:'object',properties:{next:{...ref('R'),required:r}}});
+  go('1 recursive','silent',ref('R'),ref('R'),{R:R(['next'])});
+  for(const p of ['^[a-z]*','a*','^\\s*','^[\\s\\S]{0,}$','(a|b)?'])go('2 '+p,'silent soft',st,{...st,pattern:p});for(const p of ['^[a-z]*$','^[a-z]+','^a?$','^(?!x)'])go('2 real '+p,'BREAK review',st,{...st,pattern:p});
+  go('2 lengths','silent soft',{...st,minLength:1,maxLength:10},{...st,pattern:'^[\\s\\S]{1,10}$'});
+  go('2 lengths back','silent soft',{...st,pattern:'^[\\s\\S]{1,10}$'},{...st,minLength:1,maxLength:10});
+  go('2 lengths tighter','BREAK',{...st,minLength:1,maxLength:20},{...st,pattern:'^[\\s\\S]{1,10}$'});
+  go('2 lengths new','BREAK',st,{...st,pattern:'^[\\s\\S]{1,10}$'});
+  go('2 lengths looser','soft',{...st,pattern:'^[\\s\\S]{1,10}$'},{...st,minLength:1,maxLength:20});
+  go('3 float','silent soft',{...nu,minimum:0},{...nu,minimum:0,maximum:Number.MAX_VALUE});for(const m of [2147483647,Number.MAX_SAFE_INTEGER]){go('3 len','silent soft',st,{...st,maxLength:m});
+  go('3 items','silent soft',{type:'array',items:st},{type:'array',items:st,maxItems:m})}go('3 real','BREAK',it,{...it,maximum:2147483647});
+  const tu={type:'array',prefixItems:[st,it]};
+  go('4 tuple opened','soft review',{...tu,items:false},{...tu,maxItems:5});
+  go('4 tuple closed','BREAK',{...tu,maxItems:5},{...tu,items:false});
+  go('4 plain','BREAK',{...tu,maxItems:5},{...tu,maxItems:4});
+  const X={type:'object',properties:{'x-id':st},...cl};
+  go('6 unread','review',X,{type:'object',patternProperties:{'(?i)^x-':st},...cl});const H={type:'object',patternProperties:{'(?i)^x-':st}};
+  go('6 unread new','review',H,{...H,properties:{'x-id':it}});
+  go('6 removed','BREAK',X,{type:'object',patternProperties:{'^y-':st},...cl});
+  const O=(k)=>({[k]:[{...st,maxLength:5},{...st,pattern:'^a'}]});const map=(v)=>({type:'object',additionalProperties:v});
+  go('7 map','review',map(O('oneOf')),map(O('anyOf')));
+  go('7 tuple','review',{...tu,prefixItems:[O('oneOf')]},{...tu,prefixItems:[O('anyOf')]});
+  go('7 disjoint','silent',map({oneOf:[st,it]}),map({anyOf:[st,it]}));
 });

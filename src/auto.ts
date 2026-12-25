@@ -4,6 +4,7 @@ import { isMap, isNode, isScalar, parseDocument, type Document } from 'yaml';
 import { synthesizeArgs } from './args.js';
 import { CREATABLE_KINDS, createdKinds, creatorOf, handleParams, type HandleProbe } from './rules/handles.js';
 import { resolveRefs } from './diff.js';
+import { freshPatterns } from './regexp.js';
 import { matches } from './regexp.js';
 import { MAX_UNLOCKS, takesList, unlockers, type Scenario, type Step } from './session.js';
 import type { JsonSchema, Menu, MenuTool } from './types.js';
@@ -103,6 +104,8 @@ export function writeSign(tool: MenuTool): string | undefined {
  * in assumeReadOnly and nothing marks or names it as a write.
  */
 export function autoScenario(menu: Menu, options: AutoOptions = {}): AutoPlan {
+  // Once a run: a menu full of patterns that backtrack waits for the first few, not for some in every tool.
+  freshPatterns();
   // --call-everything: every tool once, unless --max-calls says otherwise.
   const maxCalls = options.maxCalls ?? (options.everything ? Infinity : 20);
   const skipped: AutoPlan['skipped'] = [];

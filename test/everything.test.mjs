@@ -214,3 +214,15 @@ test('--value reaches a parameter behind a root $ref', () => {
     assert.deepEqual(plan.scenario.steps.find((s) => s.kind === 'call')?.args, { id: 'abc' });
   }
 });
+
+test('keywords beside a $ref add to what it asks for, and slow patterns cost a run, not every tool', () => {
+  const menu = (tools) => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools });
+  const args = (inputSchema) => autoScenario(menu([{ name: 't', description: 'T.', tokens: 1, inputSchema }]), { everything: true }).scenario.steps.filter((s) => s.kind === 'call').map((s) => s.args);
+  const B = { type: 'object', properties: { a: { enum: ['x'] }, b: { enum: ['y'] } }, required: ['a'] };
+  assert.deepEqual(args({ type: 'object', properties: { p: { $ref: '#/$defs/B', required: ['b'] } }, required: ['p'], $defs: { B } })[0], { p: { a: 'x', b: 'y' } });
+  const names = Array.from({ length: 30 }, (_, j) => `p${j}`);
+  const slow = (i) => ({ name: `t${i}`, description: 'T.', tokens: 1, inputSchema: { type: 'object', properties: Object.fromEntries(names.map((p, j) => [p, { type: 'string', minLength: 40, pattern: `^([a-z-]|.|x)+${i}_${j}\\d$` }])), required: names } });
+  const start = performance.now();
+  autoScenario(menu([0, 1, 2, 3].map(slow)), { everything: true });
+  assert.ok(performance.now() - start < 15_000);
+});

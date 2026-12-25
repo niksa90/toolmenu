@@ -40,7 +40,7 @@ test('passes: the validator\'s answer wherever it gives one', () => {
 });
 
 test('letsAllThrough: a pattern that turns nothing away, or only a line break', () => {
-  for (const p of ['', '^', '$', '.*', '^.*', '.*$', '^[\\s\\S]*$', '^(.*)']) assert.equal(letsAllThrough(p), 'all', p);
+  for (const p of ['', '^', '$', '.*', '^.*', '.*$', '^[\\s\\S]*$', '^(.*)', 'a*', '^\\s*', '^[\\s\\S]{0,}$']) assert.equal(letsAllThrough(p), 'all', p);
   for (const p of ['^.*$', '.+', '^[\\s\\S]+$']) assert.equal(letsAllThrough(p), 'nearly', p);
-  for (const p of ['^$', 'a*', '^a', '^.{3}$', '^\\w*$']) assert.equal(letsAllThrough(p), undefined, p);
+  for (const p of ['^$', '^a*$', '^a', '^.{3}$', '^\\w*$']) assert.equal(letsAllThrough(p), undefined, p);
 });

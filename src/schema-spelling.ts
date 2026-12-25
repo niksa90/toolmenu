@@ -36,6 +36,20 @@ const NEIGHBOURS: [string, string[]][] = [
 /** These see into an allOf beside them, but not out of a part they stand in. */
 const UNEVALUATED = ['unevaluatedProperties', 'unevaluatedItems'];
 
+/**
+ * A $ref's target with the keywords beside the $ref: both hold. The text beside it wins. What
+ * both say, or what one reads of the other's, is an allOf of the two (mergeAllOf folds it).
+ */
+export function refMerged(target: Node, beside: Node): Node {
+  const clash = Object.keys(beside).some((k) => k in target && !TEXT.has(k) && !limitsNothing(k) && !same(beside[k], target[k]));
+  const reads = (a: Node, b: Node) => NEIGHBOURS.some(([key, near]) => key in a && near.some((n) => n in b));
+  if (clash || reads(target, beside) || reads(beside, target)) {
+    const { default: value, ...rest } = target;
+    return { ...beside, ...('default' in target && !('default' in beside) ? { default: value } : {}), allOf: [...(Array.isArray(beside.allOf) ? beside.allOf : []), rest] };
+  }
+  return { ...target, ...beside, ...('description' in target && 'description' in beside ? { description: joinText(beside.description, target.description) } : {}) };
+}
+
 /** Two texts about one thing, the outer first: an agent reads both. */
 export function joinText(outer: unknown, inner: unknown): unknown {
   if (typeof outer !== 'string' || typeof inner !== 'string') return outer ?? inner;
@@ -50,10 +64,28 @@ export function requiredNames(schema: { required?: unknown } | undefined): strin
 const isObject = (v: unknown): v is Node => !!v && typeof v === 'object' && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** One keyword said twice, as one that asks for both: the tighter limit, the types or values in both lists. Undefined when it can't be. */
+function both(k: string, a: unknown, b: unknown): unknown {
+  if (/^(min|exclusiveMin)/.test(k) && typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
+  if (/^(max|exclusiveMax)/.test(k) && typeof a === 'number' && typeof b === 'number') return Math.min(a, b);
+  if (k === 'uniqueItems' && typeof a === 'boolean' && typeof b === 'boolean') return a || b;
+  const list = (v: unknown) => (Array.isArray(v) ? v : [v]);
+  if (k === 'type') {
+    const has = (l: unknown[], t: unknown) => l.includes(t) || (t === 'integer' && l.includes('number'));
+    const types = [...new Set([...list(a).filter((t) => has(list(b), t)), ...list(b).filter((t) => has(list(a), t))])];
+    return types.length > 1 ? types : types[0];
+  }
+  if (k === 'enum' && Array.isArray(a) && Array.isArray(b)) {
+    const values = a.filter((v) => b.some((x) => same(v, x)));
+    return values.length ? values : undefined;
+  }
+  return undefined;
+}
+
 /**
  * `allOf` folded into the node when every part can be: no keyword said twice with two
- * values (required lists are joined, properties with different names too), and none
- * separated from a keyword it reads. Otherwise the node as it is.
+ * values that don't come down to one (limits, types and lists do, required lists are joined,
+ * properties with different names too), and none separated from a keyword it reads. Otherwise the node as it is.
  */
 export function mergeAllOf(node: Node): Node {
   const parts = node.allOf;
@@ -74,13 +106,17 @@ export function mergeAllOf(node: Node): Node {
     for (const [k, v] of Object.entries(part)) {
       if (!Object.hasOwn(out, k)) out[k] = v;
       else if (k === 'description') out[k] = joinText(out[k], v);
-      else if (DESCRIPTIVE.has(k) || same(out[k], v)) continue;
+      else if (limitsNothing(k) || same(out[k], v)) continue;
       else if (k === 'required' && Array.isArray(v) && Array.isArray(out[k])) out[k] = [...new Set([...(out[k] as unknown[]), ...v])];
       else if (k === 'properties' && isObject(v) && isObject(out[k])) {
         const mine = out[k] as Node;
         if (Object.keys(v).some((p) => Object.hasOwn(mine, p) && !same(mine[p], v[p]))) return node;
         out[k] = { ...mine, ...v };
-      } else return node;
+      } else {
+        const one = both(k, out[k], v);
+        if (one === undefined) return node;
+        out[k] = one;
+      }
     }
   }
   // Two unions, or a union and a type or a list of values, are read as one schema only where they were written as one.
