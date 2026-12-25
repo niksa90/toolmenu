@@ -41,7 +41,7 @@
 - **`session --call-everything` makes up values the schema accepts**: strings that match the
   `pattern`, `format` and lengths, numbers within bounds, arrays as long as `minItems`, and
   parameters behind a `$ref` or `allOf`. On the 308 menus the bench keeps, 325 of 7,206
-  made-up calls broke the tool's own schema; now 5 do. `--auto` also follows a `$ref` to the
+  made-up calls broke the tool's own schema; now 2 do. `--auto` also follows a `$ref` to the
   values it gives.
 - `session --save-scenario` and `--init` quote tool and parameter names in the YAML they write.
   One named `null` or `a: b` gave a file that didn't replay, and one with a newline could add
