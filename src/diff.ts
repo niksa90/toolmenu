@@ -1840,16 +1840,16 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
     const takers = (options: JsonSchema[], o: JsonSchema) => options.filter((b) => coveredBy(w, o, [b], depth)).length;
     const labels = optionLabels(next, discriminator(next));
     const opened = (n: JsonSchema) => (typeof n.$ref === 'string' ? (w.open?.[1](n.$ref) ?? n) : n);
-    const twin = next.find((n, i) => isWider(n) && next.some((m, j) => j !== i && canonical(undescribed(m)) === canonical(undescribed(n))));
-    const inside = twin ?? next.find((n, i) => takers(next.filter((_, j) => j !== i), n) > 0 && !allowedValues(n) && takers(old, n) === 1);
+    // Where nothing was exclusive, whatever two options take got through before.
+    const added = !exclusive(before);
+    const twin = next.find((n, i) => (isWider(n) || (added && takers(old, n) > 0)) && next.some((m, j) => j !== i && canonical(undescribed(m)) === canonical(undescribed(n))));
+    const inside = twin ?? next.find((n, i) => takers(next.filter((_, j) => j !== i), n) > 0 && !allowedValues(n) && (added ? takers(old, n) > 0 : takers(old, n) === 1));
     if (inside) {
       const name = code(labels.get(inside)!);
       say(w, 'diff/constraint-tightened', at, `: another oneOf option now takes everything the ${name} option does`, 'A oneOf takes a value only when exactly one option does, so calls that send one of those values fail validation.', [before, after], {
         fix: 'Use anyOf, or drop the options another one now covers.',
       });
     } else {
-      // Where there was no union, any two options that overlap refuse what got through.
-      const added = !before.oneOf && !before.anyOf;
       const both = next.flatMap((o, i) => (added || isWider(o) ? next.filter((n, j) => j !== i && !disjoint(opened(o), opened(n))).map((n) => [o, n]) : []))[0];
       if (both) {
         const [x, y] = both.map((o) => code(labels.get(o) ?? typeOf(o)));
@@ -2479,7 +2479,10 @@ function typesOf(schema: JsonSchema): string[] | undefined {
   return typeAlternatives(schema) ?? (part && typesOf(part));
 }
 
-/** anyOf/oneOf whose branches only name a type (a description or title aside). */
+/**
+ * anyOf/oneOf whose branches only name a type (a description or title aside). Not a oneOf
+ * that names one twice, or integer beside number: it refuses what both take.
+ */
 function typeAlternatives(schema: JsonSchema): string[] | undefined {
   const branches = (schema.anyOf ?? schema.oneOf) as unknown;
   if (!Array.isArray(branches) || branches.length === 0) return undefined;
@@ -2489,6 +2492,8 @@ function typeAlternatives(schema: JsonSchema): string[] | undefined {
     if (Object.keys(b).some((k) => !['type', 'description', 'title'].includes(k))) return undefined;
     types.push(...(Array.isArray(b.type) ? b.type : [b.type]));
   }
+  const twice = new Set(types).size < types.length || (types.includes('integer') && types.includes('number'));
+  if (twice && branches.length > 1 && !Array.isArray(schema.anyOf)) return undefined;
   return types;
 }
 

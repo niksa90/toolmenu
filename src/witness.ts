@@ -98,11 +98,13 @@ function objects(n: JsonSchema, node: JsonSchema, q: Search, depth: number): unk
   const properties = { ...(isObject(node.properties) ? node.properties : {}), ...(isObject(n.properties) ? n.properties : {}) } as Record<string, unknown>;
   const required = new Set([...requiredNames(node), ...requiredNames(n)]);
   const names = Object.keys(properties);
-  if (!names.length && !required.size) return [{}];
+  // What a name nobody listed may hold: a map's values.
+  const extra = isObject(n.additionalProperties) ? search(n.additionalProperties, q, depth + 1).slice(0, 12) : [];
+  if (!names.length && !required.size) return [{}, ...extra.map((v) => ({ key: v }))];
   const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, search(Object.hasOwn(properties, p) ? properties[p] : {}, q, depth + 1)]));
   const of = (list: Iterable<string>) => Object.fromEntries([...list].flatMap((p) => (values.get(p)?.length ? [[p, values.get(p)![0]]] : [])));
   const [least, most] = [of(required), of(values.keys())];
-  return [least, most, ...[...values].flatMap(([p, vs]) => vs.slice(0, 12).map((v) => ({ ...least, [p]: v })))];
+  return [least, most, ...[...values].flatMap(([p, vs]) => vs.slice(0, 12).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
 }
 
 function arrays(n: JsonSchema, q: Search, depth: number): unknown[] {

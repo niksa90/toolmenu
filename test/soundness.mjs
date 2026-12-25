@@ -123,9 +123,13 @@ function edited(r, s) {
     };
     visit(next, undefined);
     const [node, set] = r.pick(nodes);
-    const how = r.pick(['replace', 'edit', 'edit', 'required', 'wrap']);
+    const how = r.pick(['replace', 'edit', 'edit', 'required', 'wrap', ...(r.wild ? ['swap'] : [])]);
     if (how === 'replace' && set) set(schema(r, 2));
     else if (how === 'wrap' && set) set({ allOf: [node] });
+    else if (how === 'swap' && set && (node.anyOf || node.oneOf)) {
+      const { anyOf, oneOf, ...rest } = node;
+      set(anyOf ? { ...rest, oneOf: anyOf } : { ...rest, anyOf: oneOf });
+    }
     else if (how === 'required' && node.properties) node.required = Object.keys(node.properties).filter(() => r.chance(0.5));
     else {
       const numeric = Object.keys(node).filter((k) => typeof node[k] === 'number' && k !== 'const' && k !== 'multipleOf');

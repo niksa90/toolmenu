@@ -499,3 +499,17 @@ test('a recursive union of twelve operators is compared in seconds', () => {
   assert.deepEqual(diffMenus(m(E(1)), m(E(0))).findings.map((f) => f.rule), ['diff/constraint-relaxed']);
   assert.ok(performance.now() - start < 20_000);
 });
+
+test('a oneOf of types that overlap refuses what both take, in a map as much as in a parameter', () => {
+  const [str, int, num, nul] = ['string', 'integer', 'number', 'null'].map((type) => ({ type }));
+  const x = (schema) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x: schema } } }]);
+  const map = (additionalProperties) => ({ type: 'object', additionalProperties });
+  for (const [a, b] of [[{ anyOf: [int, num] }, { oneOf: [int, num] }], [str, { oneOf: [str, str] }], [num, { oneOf: [int, num] }]]) {
+    for (const [was, is] of [[a, b], [map(a), map(b)]]) {
+      const { findings } = diffMenus(x(was), x(is));
+      assert.deepEqual(findings.map((f) => `${f.class} ${f.rule}`), ['breaking diff/constraint-tightened'], JSON.stringify([was, is, findings]));
+      assert.ok(diffMenus(x(is), x(was)).findings.every((f) => f.class !== 'breaking'));
+    }
+  }
+  assert.deepEqual(diffMenus(x({ anyOf: [str, nul] }), x({ oneOf: [str, nul] })).findings.filter((f) => f.rule !== 'diff/schema-equivalent'), []);
+});

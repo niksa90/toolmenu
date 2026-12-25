@@ -124,7 +124,8 @@ export function synthesize(schema: JsonSchema | undefined, name = ''): Synthesiz
   if (!type && Array.isArray(branches)) {
     for (const b of branches) {
       const v = synthesize(b, name);
-      if (v.ok) return v;
+      // A oneOf refuses a value that two of its options take.
+      if (v.ok && passes(v.value, schema) !== false) return v;
     }
     return { ok: false };
   }
@@ -154,7 +155,8 @@ export function synthesize(schema: JsonSchema | undefined, name = ''): Synthesiz
     }
     case 'object': {
       const args = fillRequired(schema);
-      return args.ok ? { ok: true, value: args.args } : { ok: false };
+      // One of two fields asked for beside the properties: an empty object isn't it.
+      return args.ok && passes(args.args, schema) !== false ? { ok: true, value: args.args } : { ok: false };
     }
     default:
       return { ok: false };
@@ -175,6 +177,18 @@ export const INVENTED = 'toolmenu-test';
 export function invent(schema: JsonSchema | undefined, name = '', depth = 0): unknown {
   const own = synthesize(schema, name);
   if (own.ok) return own.value;
+  const first = inventFirst(schema, name, depth);
+  const branches = (schema?.anyOf ?? schema?.oneOf) as unknown;
+  if (!schema || !Array.isArray(branches) || depth > 8 || passes(first, schema) !== false) return first;
+  // The union turns it away: another option's value, with what the node says beside it, or any it takes.
+  const { anyOf: _a, oneOf: _o, ...beside } = schema;
+  const others = branches.filter((b) => b && typeof b === 'object' && b.type !== 'null').map((b: JsonSchema) =>
+    invent({ ...beside, ...b, ...(schema.properties || b.properties ? { properties: { ...schema.properties, ...b.properties } } : {}), required: [...new Set([...requiredNames(schema), ...requiredNames(b)])] }, name, depth + 1),
+  );
+  return [...others, INVENTED, 1].find((v) => passes(v, schema) === true) ?? witnesses(schema, hints(schema))[0] ?? first;
+}
+
+function inventFirst(schema: JsonSchema | undefined, name: string, depth: number): unknown {
   if (!schema || typeof schema !== 'object' || depth > 8) return INVENTED;
   const branches = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
   const type = Array.isArray(schema.type) ? schema.type.find((t) => t !== 'null') : schema.type;

@@ -18,6 +18,10 @@ test('invent: the schema\'s own value first, then a made-up one of the right typ
   assert.equal(invent({ type: 'string', pattern: '^rec_[0-9]+$' }), 'rec_0');
   assert.equal(invent({ type: 'string', pattern: '^cus_', minLength: 10 }), 'cus_xxxxxx');
   assert.equal(invent({ type: 'integer' }), 1);
+  // A oneOf refuses what two options take; an anyOf beside the fields asks for one of them.
+  assert.equal(invent({ oneOf: [{ type: 'string', pattern: '^[0-9a-f]{24}$' }, { type: 'string' }] }), 'toolmenu-test');
+  assert.equal(invent({ oneOf: [{ type: 'string', maxLength: 10 }, { type: 'string' }] }), 'toolmenu-test');
+  assert.deepEqual(invent({ type: 'object', properties: { a: { type: 'string' }, b: { type: 'string' } }, anyOf: [{ required: ['a'] }, { required: ['b'] }] }), { a: 'toolmenu-test' });
   assert.deepEqual(invent({ type: 'array', items: { type: 'string' } }), [INVENTED]);
   assert.deepEqual(invent({ type: 'object', properties: { id: { type: 'string' }, n: { type: 'number' } }, required: ['id'] }), { id: INVENTED });
   assert.deepEqual(synthesizeArgs({ type: 'object', properties: { record_id: { type: 'string' } }, required: ['record_id'] }), { ok: false, missing: ['record_id'] });
