@@ -3,7 +3,7 @@
  * diff can look up one by one instead of reasoning about types. True and false are
  * certain; undefined is a keyword this doesn't read, or a pattern it can't run.
  */
-import { BOUND_KEYS, multipleUnsure, readable, valueBounds } from './schema-bounds.js';
+import { BOUND_KEYS, multipleUnsure, pastFormat, readable, valueBounds } from './schema-bounds.js';
 import { matches } from './regexp.js';
 import { limitsNothing } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
@@ -39,7 +39,7 @@ export function passes(value: unknown, schema: unknown, open?: Open, depth = 0):
     else if (k === 'pattern') answers.push(typeof value !== 'string' ? true : typeof x === 'string' ? matches(x, value) : undefined);
     else if (k === 'multipleOf' && typeof value === 'number' && typeof x === 'number' && x > 0 && multipleUnsure(value, x)) answers.push(undefined);
     else if (BOUND_KEYS.includes(k)) answers.push(!readable(s, k) ? undefined : k === 'uniqueItems' ? unique(value, x) : valueBounds(value, { [k]: x }));
-    else if (k === 'format') answers.push(typeof value === 'string' ? undefined : true);
+    else if (k === 'format') answers.push(typeof value === 'string' || (typeof value === 'number' && pastFormat(value, x)) ? undefined : true);
     else if (k === 'allOf') answers.push(Array.isArray(x) ? all(x.map((o) => go(value, o))) : undefined);
     else if (k === 'anyOf') answers.push(Array.isArray(x) ? any(x.map((o) => go(value, o))) : undefined);
     else if (k === 'oneOf') answers.push(Array.isArray(x) ? exactlyOne(x.map((o) => go(value, o))) : undefined);

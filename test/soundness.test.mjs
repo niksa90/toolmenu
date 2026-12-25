@@ -762,3 +762,26 @@ test('an object that stops listing its fields, steps a float misses, and a root 
   const one=ob({action:{const:'get'},id:st},{required:['action','id']}),two=ob({action:{const:'list'},page:it},{required:['action']});
   for(const [x,y] of [[root(one),root(one,two)],[root(one,two),root(one)]])assert.deepEqual([...new Set(diffMenus(x,y).findings.map(f=>f.rule))],['diff/schema-other']);
 });
+
+test('a number format\'s own range written out, and a oneOf with an option that takes anything', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const N={type:'null'},M=(a,b)=>diffMenus(menu(a),menu(b)).findings.filter(f=>f.class==='breaking').map(f=>f.message);
+  const u8={...it,format:'uint8'},i32={...it,format:'int32'};
+  go('1 uint8','review',{...u8,minimum:0},{...u8,minimum:0,maximum:255});
+  go('1 int32','review',i32,{...i32,minimum:-(2**31),maximum:2**31-1});
+  go('1 tighter','BREAK',{...u8,minimum:0},{...u8,minimum:0,maximum:254});
+  go('1 no format','BREAK',it,{...it,maximum:255});
+  go('1 looser','soft',{...u8,maximum:100},{...u8,maximum:200});
+  go('1 one end','BREAK',u8,{...u8,minimum:5,maximum:255});
+  go('2 oneOf','BREAK',{anyOf:[{},N]},{oneOf:[{},N]});
+  go('2 back','soft review',{oneOf:[{},N]},{anyOf:[{},N]});
+  go('2 gone','BREAK',{anyOf:[{},N]},{oneOf:[st,N]});
+  go('2 same','silent',{oneOf:[{},N]},{oneOf:[N,{}]});
+  assert.match(M({anyOf:[{},N]},{oneOf:[{},N]})[0],/refuses what the others take \(`null`\)/);
+});

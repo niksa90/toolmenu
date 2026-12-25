@@ -55,7 +55,7 @@ export function bounds(before: JsonSchema, after: JsonSchema): Set<string> {
   const both = (key: string) => readable(before, key) && readable(after, key);
   const range = RANGE.every(both);
   for (const key of BOUND_KEYS) {
-    if (!both(key) || (RANGE.includes(key) && !range)) continue;
+    if (!both(key) || (RANGE.includes(key) && (!range || repeatsRange(before, after)))) continue;
     const type = typeOfKey(key);
     if (!takes(before, type) || !takes(after, type)) continue;
     if (key === 'pattern') {
@@ -151,6 +151,33 @@ export function valueBounds(value: unknown, s: JsonSchema): boolean {
 
 /** How long a string of these formats is. A validator may not check formats, so a length that repeats one is for a person to judge. */
 const FORMAT_LENGTHS: Record<string, Lengths> = { uuid: { min: 36, max: 36 }, date: { min: 10, max: 10 }, 'date-time': { min: 20, max: Infinity }, ipv4: { min: 7, max: 15 }, ipv6: { min: 2, max: 45 }, email: { min: 3, max: Infinity }, 'idn-email': { min: 3, max: Infinity }, uri: { min: 2, max: Infinity }, url: { min: 2, max: Infinity }, iri: { min: 2, max: Infinity }, hostname: { min: 1, max: 253 }, time: { min: 8, max: Infinity }, duration: { min: 3, max: Infinity } };
+
+/** What an integer format holds, and a validator may or may not check. */
+const FORMAT_RANGES: Record<string, [number, number]> = {
+  ...Object.fromEntries([8, 16, 32, 64].flatMap((bits) => [
+    [`int${bits}`, [-(2 ** (bits - 1)), 2 ** (bits - 1) - 1]],
+    [`uint${bits}`, [0, 2 ** bits - 1]],
+  ])),
+  uint: [0, Infinity],
+};
+
+/** A number the format has no room for (256 as a uint8): some validators check, some don't. */
+export function pastFormat(value: number, format: unknown): boolean {
+  const range = typeof format === 'string' && Object.hasOwn(FORMAT_RANGES, format) ? FORMAT_RANGES[format] : undefined;
+  return !!range && (value < range[0] || value > range[1]);
+}
+
+/** Does a changed range only repeat, on each end that got tighter, what the number format the schema had says? */
+function repeatsRange(before: JsonSchema, after: JsonSchema): boolean {
+  const range = typeof before.format === 'string' && Object.hasOwn(FORMAT_RANGES, before.format) ? FORMAT_RANGES[before.format] : undefined;
+  if (!range) return false;
+  const ends = ([1, -1] as const).map((sign, i) => {
+    const [a, b] = [end(before, sign, true), end(after, sign, true)];
+    const tighter = !!b && (!a || (b.at - a.at) * sign > 0);
+    return { tighter, within: !b || (b.at - range[i]) * sign <= 0 };
+  });
+  return ends.some((e) => e.tighter) && ends.every((e) => !e.tighter || e.within);
+}
 
 /** Does a changed length only repeat what the format the schema had says? */
 function repeatsFormat(before: JsonSchema, after: JsonSchema): boolean {

@@ -1361,7 +1361,13 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
       const labels = [...optionLabels(optionsOf(s), discriminator(optionsOf(s))).values()];
       return labels.slice(0, 8).map(code).join(', ') + (labels.length > 8 ? `, and ${labels.length - 8} more` : '');
     };
-    if (takesAnything(after)) say(w, 'diff/type-widened', at, ` now accepts any value, not only ${options(before)}`, '', [before, after]);
+    const listed = Array.isArray(after.oneOf) ? (after.oneOf as JsonSchema[]).map(asSchema) : [];
+    const any = listed.find(takesAnything);
+    if (any) {
+      // One option takes anything, so what the others take is taken twice.
+      const others = optionLabels(listed.filter((o) => o !== any), undefined);
+      say(w, 'diff/constraint-tightened', at, `: now a oneOf with an option that takes any value, so it refuses what the others take (${[...others.values()].slice(0, 8).map(code).join(', ')})`, 'A oneOf takes a value only when exactly one option does.', [before, after], { fix: 'Use anyOf.' });
+    } else if (takesAnything(after)) say(w, 'diff/type-widened', at, ` now accepts any value, not only ${options(before)}`, '', [before, after]);
     else if (takesAnything(unspelled(refsOpened(after)) as JsonSchema)) {
       // A JSON value spelled out: an array of itself, an object of itself.
       say(w, 'diff/schema-other', at, ' accepted any value and now a union that refers back to itself, further than toolmenu follows', '', [before, after], { fix: 'Review it by hand: if every type is in the union, it still accepts any value.' });
