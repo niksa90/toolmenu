@@ -192,6 +192,8 @@ export function letsAllThrough(pattern: string): 'all' | 'nearly' | undefined {
 }
 
 function readThrough(pattern: string): 'all' | 'nearly' | undefined {
+  // Not a regular expression here: it lets nothing through that can be told.
+  if (matches(pattern, '') === undefined) return undefined;
   if (/^\^?\$?$/.test(pattern)) return pattern === '^$' ? undefined : 'all';
   const m = /^(\^?)\(?(\.|\[\\s\\S\]|\[\\S\\s\]|\[\\w\\W\]|\[\\d\\D\]|\[\^\])([*+]|\{[01],\})\??\)?(\$?)$/.exec(pattern);
   if (m) return (m[3] === '*' || m[3] === '{0,}') && (m[2] !== '.' || !m[1] || !m[4]) ? 'all' : 'nearly';

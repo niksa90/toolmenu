@@ -809,3 +809,17 @@ test('a oneOf with its type beside it, and limits between two steps of a multipl
   go('2 open','silent soft',{...nu,multipleOf:.5,exclusiveMinimum:0},m(.5,.5));
   go('2 integer','silent soft',{...it,multipleOf:1.5,minimum:1},{...it,multipleOf:1.5,minimum:3});
 });
+
+test('a discriminator is the union\'s, and a pattern that is no regular expression lets nothing through for sure', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const M=(a,b)=>diffMenus(menu(a),menu(b)).findings.map(f=>f.rule+' '+f.message);
+  const U=(k,n,x={})=>({[k]:Array.from({length:n},(_,i)=>({type:'object',properties:{kind:{const:'k'+i},v:st},required:['kind']})),...x});const dis={discriminator:{propertyName:'kind'}};
+  for(const k of ['oneOf','anyOf'])for(const [a,b] of [[U(k,12),U(k,12,dis)],[U(k,12,dis),U(k,12)]]){const f=M(a,b);assert.equal(f.length,1,f.join('\n'));assert.match(f[0],/^diff\/schema-other `t\.p?x?` changed in keywords toolmenu doesn't classify: discriminator/)}
+  for(const p of ['(.*','.*)','(^.*$','['])go('2 '+p,'BREAK review',st,{...st,pattern:p});go('2 pair','silent soft',st,{...st,pattern:'(.*)'});
+});

@@ -1606,13 +1606,14 @@ const optionLists = [new WeakMap<object, JsonSchema[]>(), new WeakMap<object, Js
  */
 function beside(s: JsonSchema, o: JsonSchema, alone: boolean): JsonSchema {
   if (!alone) return s.type !== undefined && o.type === undefined && typeof o.$ref !== 'string' ? { type: s.type, ...o } : o;
-  const { anyOf: _a, oneOf: _o, ...own } = undescribed(s);
+  // OpenAPI's discriminator names the field that tells the options apart: the union's, not an option's.
+  const { anyOf: _a, oneOf: _o, discriminator: _d, ...own } = undescribed(s) as Record<string, unknown>;
   return Object.keys(own).length ? (unspelled({ ...o, allOf: [...(Array.isArray(o.allOf) ? o.allOf : []), own] }) as JsonSchema) : o;
 }
 
 /** Does a union say more beside its options than a type and a text? */
 function ownLimits(s: JsonSchema): boolean {
-  const { anyOf: _a, oneOf: _o, type: _t, ...own } = undescribed(s);
+  const { anyOf: _a, oneOf: _o, type: _t, discriminator: _d, ...own } = undescribed(s) as Record<string, unknown>;
   return Object.keys(own).some((k) => !limitsNothing(k));
 }
 
