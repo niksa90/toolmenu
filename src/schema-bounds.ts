@@ -177,7 +177,7 @@ function whole(s: JsonSchema): boolean {
 }
 
 /** Every number or text the old limits left, when they're few: whole numbers from 3 to 5, an empty string. */
-function few(s: JsonSchema, type: string): unknown[] | undefined {
+export function few(s: JsonSchema, type = s.type === 'integer' ? 'number' : s.type === 'string' ? 'string' : ''): unknown[] | undefined {
   if (type === 'string') return limit(s, 'maxLength') === 0 ? [''] : undefined;
   const [low, high] = type === 'number' && whole(s) ? [end(s, 1, true), end(s, -1, true)] : [];
   if (!low || !high || high.at - low.at > 50) return undefined;
@@ -275,7 +275,7 @@ export function rangesCover(s: JsonSchema, by: JsonSchema[]): boolean {
   const keys = kind === 'string' ? ['minLength', 'maxLength'] : RANGE;
   const steps = kind === 'string' || s.type === 'integer';
   const range = (x: JsonSchema) => (kind === 'string' ? [{ at: num(x.minLength) ?? 0, open: false }, x.maxLength === undefined ? undefined : { at: num(x.maxLength)!, open: false }] : [end(x, 1, steps), end(x, -1, steps)]) as [End?, End?];
-  const only = by.filter((b) => (b.type === s.type || (kind === 'number' && b.type === 'number')) && Object.keys(b).every((k) => k === 'type' || limitsNothing(k) || (keys.includes(k) && readable(b, k))));
+  const only = by.filter((b) => (b.type === s.type || (kind === 'number' && b.type === 'number')) && Object.keys(b).every((k) => k === 'type' || limitsNothing(k) || (keys.includes(k) ? readable(b, k) : BOUND_KEYS.includes(k) && typeOfKey(k) !== kind)));
   if (only.length < 2 || !keys.every((k) => readable(s, k))) return false;
   const [from, to] = range(s);
   // Taken so far, from the low end up: everything to here.

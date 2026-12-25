@@ -12,13 +12,20 @@ const said = (a, b) => diff(a, b).findings.map((f) => `${f.class} ${f.rule}`);
 const KEYWORDS = ['type', 'enum', 'const', 'properties', 'required', 'additionalProperties', 'patternProperties', 'propertyNames', 'items', 'prefixItems', 'additionalItems', 'anyOf', 'oneOf', 'allOf', 'not', 'if', 'then', '$ref', '$defs', 'pattern', 'format', 'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'uniqueItems', 'description', 'default', 'deprecated'];
 const JUNK = [null, true, false, 0, -1, 0.5, 5e9, 1e300, '', 'x', '(', [], [null], [1], ['a'], [[]], {}, { a: null }, { a: 1 }, { '(': {} }, { type: 'string' }];
 const BASES = [{ type: 'string' }, { type: 'array', items: { type: 'string' } }, { type: 'object', properties: { a: { type: 'string' } } }, { type: 'array', prefixItems: [{ type: 'string' }] }, { anyOf: [{ type: 'string' }, { type: 'array' }] }];
+// Unions inside unions, a definition's rules, a list of values, a map.
+const OTHERS = [
+  { anyOf: [{ oneOf: [{ type: 'string' }, { type: 'integer' }] }, { type: 'null' }] },
+  { oneOf: [{ type: 'object', properties: { a: { const: 'x' } }, required: ['a'] }, { type: 'object', properties: { a: { const: 'y' } }, required: ['a'] }] },
+  { allOf: [{ type: 'object', properties: { a: { type: 'string' } } }, { if: { required: ['a'] }, then: { required: ['b'] } }] },
+  { type: 'object', additionalProperties: { enum: ['x', 1] }, patternProperties: { '^a': { type: 'integer' } } },
+];
 
 test('a keyword that holds the wrong thing never throws, on either side or both', () => {
   for (const base of BASES) {
     for (const k of KEYWORDS) {
       for (const v of JUNK) {
         const odd = { ...base, [k]: v };
-        for (const [a, b] of [[base, odd], [odd, base], [odd, { ...odd, title: 'New' }]]) {
+        for (const [a, b] of [[base, odd], [odd, base], [odd, { ...odd, title: 'New' }], ...OTHERS.flatMap((o) => [[o, odd], [odd, o], [{ anyOf: [odd, { type: 'null' }] }, o]])]) {
           assert.doesNotThrow(() => diff(a, b), `${JSON.stringify(a)} → ${JSON.stringify(b)}`);
         }
       }

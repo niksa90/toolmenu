@@ -656,3 +656,22 @@ test('what reads as a break and no value shows is for review, and a real one sti
   go('10 str','silent soft',{...st,maxLength:0},{...st,pattern:'^$'});
   go('10 str real','BREAK',{...st,maxLength:1},{...st,pattern:'^$'});
 });
+
+test('limits that give way to a list of values, and ranges beside a limit of another type', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added');
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const N={type:'null'};
+  go('2 to 3','silent',{...it,minimum:1,maximum:3},{...it,enum:[1,2,3]});
+  go('2 of 3','BREAK',{...it,minimum:1,maximum:3},{...it,enum:[1,2]});
+  const only=(n,rule,a,b)=>assert.deepEqual([...new Set(diffMenus(menu(a),menu(b)).findings.map(f=>f.rule))],[rule],n);
+  only('text','diff/enum-narrowed',{...st,maxLength:5},{...st,enum:['a','b']});
+  only('number','diff/enum-narrowed',{...it,minimum:1,maximum:100},{...it,enum:[1,2]});
+  only('format','diff/enum-narrowed',{...st,format:'date'},{...st,enum:['2026-01-01']});
+  go('3 idle','soft silent review',{...it,maxLength:2},{maxLength:2,anyOf:[{...it,maximum:2},{...it,minimum:3}]});
+  go('3 gap','BREAK',{...it,maxLength:2},{maxLength:2,anyOf:[{...it,maximum:2},{...it,minimum:4}]});
+});

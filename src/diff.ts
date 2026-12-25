@@ -7,7 +7,7 @@ import { indexSchema, LOCAL } from './schema-ref.js';
 import { isCalendar, parseSemver } from './semver.js';
 import { passes, type Open } from './accepts.js';
 import { freshPatterns, letsAllThrough, matches } from './regexp.js';
-import { apart, BOUND_KEYS, bounds, boundsChange, idle, limit, ofType, settledBounds, smallType, rangesCover } from './schema-bounds.js';
+import { apart, BOUND_KEYS, bounds, boundsChange, few, idle, limit, ofType, settledBounds, smallType, rangesCover } from './schema-bounds.js';
 import { DATA_KEYWORDS, DESCRIPTIVE, everyType, limitsNothing, literalUnion, mergeAllOf, onlyOption, refMerged, requiredNames, takesNone, tuple, typedLiteral, uniformTuple } from './schema-spelling.js';
 import type { Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
@@ -1434,7 +1434,8 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
     // Listed all along, and now let through too.
     const gained = kept ? listed.filter((v) => passes(v, before) === false && passes(v, after) === true) : [];
     if (gained.length) say(w, 'diff/constraint-relaxed', at, `: its limits now let through ${values(gained)}`, '', [before, after]);
-  } else if (compatible && !union) {
+  } else if (compatible && !union && !kept) {
+    // Limits that gave way to a list of values: the list says what's taken (enumChange).
     compareBounds(w, at, before, after, object ? ['string', 'number', 'array'] : ['string', 'number', 'array', 'object']);
   }
   const [textBefore, textAfter] = [described(residual(before) as Record<string, unknown>).text, described(residual(after) as Record<string, unknown>).text];
@@ -1444,7 +1445,7 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
   }
   // What boundsChange judged isn't unclassified; what it couldn't (a pattern swapped for another) still is.
   // Every keyword can be read off listed values, unless one of them can't be told.
-  const judged = union ? new Set<string>() : !compatible ? new Set(idle(before, after)) : !listed ? new Set([...bounds(before, after), ...idle(before, after)]) : new Set([...BOUND_KEYS, 'format', 'items', 'prefixItems', 'additionalItems', 'properties', 'required', 'additionalProperties'].filter((k) => after[k] === undefined || standing.every((v) => passes(v, { [k]: after[k] }) !== undefined)));
+  const judged = union ? new Set<string>() : !compatible ? new Set(idle(before, after)) : !listed ? new Set(kept ? [...BOUND_KEYS, 'format'] : [...bounds(before, after), ...idle(before, after)]) : new Set([...BOUND_KEYS, 'format', 'items', 'prefixItems', 'additionalItems', 'properties', 'required', 'additionalProperties'].filter((k) => after[k] === undefined || standing.every((v) => passes(v, { [k]: after[k] }) !== undefined)));
   const rest = (s: JsonSchema) => {
     const r = described(residual(s, { object, items: arrays, union }) as Record<string, unknown>).rest;
     delete r.default;
@@ -1900,7 +1901,7 @@ function compareOverlaps(w: Walk, at: string, before: JsonSchema, after: JsonSch
     const outer = Array.isArray(after.oneOf) ? after.oneOf : Array.isArray(after.anyOf) ? after.anyOf : [];
     for (const o of outer.map(asSchema)) {
       // Only one that wasn't there, as the whole or as one of its options.
-      if (!Array.isArray(o.oneOf) || [before, ...(unionOptions(before) ?? []), ...(((before.anyOf ?? before.oneOf) as JsonSchema[] | undefined) ?? [])].some((x) => same(asSchema(x), o))) continue;
+      if (!Array.isArray(o.oneOf) || [before, ...(unionOptions(before) ?? []), ...[before.anyOf, before.oneOf].flatMap((l) => (Array.isArray(l) ? (l as JsonSchema[]) : []))].some((x) => same(asSchema(x), o))) continue;
       const own: Walk = { ...w, out: [] };
       compareOverlaps(own, at, before, o, depth, wider, whole);
       for (const r of own.out.slice(0, 1)) {
@@ -2593,8 +2594,8 @@ function allowedValues(schema: JsonSchema): unknown[] | undefined {
 function enumChange(before: JsonSchema, after: JsonSchema): { rule: string; head: string; tail: string; fix?: string } | undefined {
   const a = allowedValues(before);
   const b = allowedValues(after);
-  // {type: null} and {const: null}, a boolean and both its values: the same.
-  const every = smallType(typesOf(before));
+  // {type: null} and {const: null}, a boolean and both its values, 1 to 3 and [1, 2, 3]: the same.
+  const every = smallType(typesOf(before)) ?? few(before);
   if (!a && b && every?.every((v) => b.some((x) => x === v))) return undefined;
   if (!a && !b) return undefined;
   if (!a && b && !b.length) return { rule: 'diff/enum-narrowed', head: ': now limited to values its own type refuses', tail: 'Every call that sends it fails validation.', fix: 'Make the type and the listed values agree.' };
