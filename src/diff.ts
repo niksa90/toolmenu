@@ -1129,7 +1129,10 @@ function compareObject(outer: Walk, path: string, wasS: JsonSchema, isS: JsonSch
     });
   }
   // What the properties it doesn't list may hold (a map: z.record, dict[str, int]).
-  if (!wasClosed && !closed && canonical(oldS.additionalProperties) !== canonical(newS.additionalProperties)) {
+  // Of a result: an object that lists its fields and says nothing of others, where a typed map was, is a notice as `additionalProperties: false` gone is.
+  if (w.results && !wasClosed && !closed && oldS.additionalProperties === undefined && hasProperties(oldS) && !hasProperties(newS)) {
+    if (newS.additionalProperties !== undefined && !takesAnything(asSchema(newS.additionalProperties))) say(w, 'diff/properties-closed', path, UNLISTED, '', undefined);
+  } else if (!wasClosed && !closed && canonical(oldS.additionalProperties) !== canonical(newS.additionalProperties)) {
     if (!oldS.patternProperties && !newS.patternProperties) compareSchema(w, `${path}.*`, asSchema(oldS.additionalProperties ?? {}), asSchema(newS.additionalProperties ?? {}), depth + 1);
     // Which names additionalProperties speaks of is up to the patterns. Other patterns are said as a keyword that changed.
     else if (canonical(oldS.patternProperties) === canonical(newS.patternProperties)) say(w, 'diff/schema-other', path, ' changed what the properties no pattern names may hold', '', [oldS, newS], { fix: 'Review it by hand.' });
@@ -2554,6 +2557,9 @@ function compareCatalogs(before: Menu['catalog'], after: Menu['catalog'], ignore
 
 const TOOL_FIELDS = new Set(['name', 'description', 'inputSchema', 'outputSchema', 'annotations', 'tokens']);
 
+/** Of a result whose map became an object that says nothing of further fields. */
+const UNLISTED = ' says nothing of the fields it does not list';
+
 /** How `across` keys of findings about results start. */
 const OF_RESULTS = 'output\u0000';
 
@@ -2563,9 +2569,33 @@ const OF_RESULTS = 'output\u0000';
  * the other way round, new against old, and what comes out is said about results.
  */
 function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
-  const [before, after] = [declared(old.outputSchema), declared(t.outputSchema)];
+  try {
+    return compareResults(old, t);
+  } catch (err) {
+    // Thousands of levels deep. One result nobody can compare doesn't stop the menu.
+    if (!(err instanceof RangeError)) throw err;
+    return [{
+      rule: 'diff/schema-other',
+      tool: t.name,
+      message: `${code(t.name)}: the output schema changed, and is nested deeper than toolmenu compares.`,
+      fix: 'Review it by hand.',
+    }];
+  }
+}
+
+function compareResults(old: MenuTool, t: MenuTool): Raw[] {
+  // A serializer that writes null for "none" declares none.
+  const [before, after] = [old.outputSchema ?? undefined, t.outputSchema ?? undefined] as (JsonSchema | undefined)[];
   if (canonical(before) === canonical(after)) return [];
   const name = t.name;
+  if (before !== undefined && after !== undefined && !describes(before) !== !describes(after)) {
+    // `{}`: still declared, so clients still ask for structured content, of any shape.
+    const [rule, what, why, fix] = describes(after)
+      ? ['diff/schema-other', 'now says what the result holds, where it allowed anything', 'Clients that validate structured output will check results against it.', 'Check that what the tool returns matches it.']
+      : ['diff/output-changed', 'no longer says what the result holds: it allows anything', 'Code that relied on the fields described has nothing to go by.', `Keep describing them, or ${BREAKING_RELEASE}.`];
+    const across = { key: `${OF_RESULTS}${what}`, say: (count: string, list: string) => `The output schema ${what}, in ${count}: ${list}. ${why}` };
+    return [{ rule, tool: name, message: `${code(name)}: the output schema ${what}. ${why}`, fix, across }];
+  }
   if (before === undefined || after === undefined) {
     const [rule, what, whats, why, fix] = after !== undefined
       ? ['diff/schema-other', 'now declares an outputSchema', 'now declare an outputSchema', 'Clients that validate structured output will check results against it.', 'Check that what the tool returns matches it.']
@@ -2613,10 +2643,10 @@ function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
   return once.length < 2 ? once : once.map((r) => (r.rule === 'diff/description' && r.place === undefined && r.message.includes(ownText) ? { ...r, message: r.message.replace(ownText, ' changed its own text'), across: undefined } : r));
 }
 
-/** An outputSchema that says something: a serializer that writes null for "none" declares none, and neither does `{}`. */
-function declared(s: unknown): JsonSchema | undefined {
-  if (s === null || s === undefined || s === true) return undefined;
-  return typeof s === 'object' && !Array.isArray(s) && Object.keys(s).every((k) => limitsNothing(k) || k === '$schema' || k === '$defs' || k === 'definitions') ? undefined : (s as JsonSchema);
+/** Does an outputSchema say anything of a result? `{}` and `true` allow all, as does a title alone. */
+function describes(s: unknown): boolean {
+  if (s === null || s === undefined || s === true) return false;
+  return typeof s !== 'object' || Array.isArray(s) || !Object.keys(s).every((k) => limitsNothing(k) || k === '$schema' || k === '$defs' || k === 'definitions');
 }
 
 /** The name a whole result is compared under when it isn't one plain object: a list, a union of objects. */
@@ -2649,7 +2679,10 @@ function besideUnions(fields: Raw[], whole: Raw[], name: string, schemas: JsonSc
   // `t(object{id,n}).n` and `t.n` are one field.
   const plain = (r: Raw) => `${r.place!.replace(OPTION, '')}\u0000`;
   const known = new Set(whole.filter((r) => r.place !== undefined && r.rule === 'diff/output-changed').map(plain));
-  return fields.filter((r) => r.rule === 'diff/output-changed' && r.place?.startsWith(`${name}.`) && !known.has(plain(r)) && ![...spoken].some((p) => r.place === `${name}.${p}` || (r.place!.startsWith(`${name}.${p}`) && /^[.[(]/.test(r.place!.slice(name.length + 1 + p.length)))));
+  // By the longest name that fits: `x.k` is a field of its own, not one inside `x`.
+  const names = [...new Set([...spoken, ...schemas.flatMap((s) => Object.keys(resolveRefs(s)?.properties ?? {}))])].sort((x, y) => y.length - x.length);
+  const field = (r: Raw) => names.find((p) => r.place === `${name}.${p}` || (r.place!.startsWith(`${name}.${p}`) && /^[.[(]/.test(r.place!.slice(name.length + 1 + p.length))));
+  return fields.filter((r) => r.rule === 'diff/output-changed' && r.place?.startsWith(`${name}.`) && !known.has(plain(r)) && !spoken.has(field(r) ?? ''));
 }
 
 function unionRequired(node: unknown): string[] {
@@ -2701,14 +2734,27 @@ interface Shown {
 /** How many places of one tool are tried on values, and how many of its top-level fields. */
 const MAX_PROOFS = 60;
 const MAX_FIELDS_PROVED = 200;
-/** How many values may be tried for one tool's results in all: under a second. */
-const MAX_RESULT_VALUES = 5_000_000;
+/** How many steps the search for values may take for one tool's results in all: a second or two. */
+const MAX_RESULT_VALUES = 2_000_000;
 
 /** `now` and `was` are the new and the old output schema, as the swapped comparison (compareOutput) reads them. */
 function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
   const of = parameterOf(w.tool, now, was);
   const open: [Opener | undefined, Opener | undefined] = [w.open?.[0], w.open?.[1]];
-  const opened: [Opener | undefined, Opener | undefined] = [open[0], open[1] && ((ref) => loosened(open[1]!(ref), true) as JsonSchema | undefined)];
+  // What the old side allows, each schema worked out once. A new field is no break, so a proof
+  // reads closed objects as open; another option is asked as it's written.
+  const memo = <T>(make: (k: T) => JsonSchema): ((k: T) => JsonSchema) => {
+    const known = new Map<T, JsonSchema>();
+    return (k) => known.get(k) ?? (known.set(k, make(k)), known.get(k)!);
+  };
+  const free = memo((s: JsonSchema) => loosened(s) as JsonSchema);
+  const closed = memo((s: JsonSchema) => loosened(s, true) as JsonSchema);
+  const opener = (of: (s: JsonSchema) => JsonSchema): Opener | undefined => open[1] && memo((ref: string) => {
+    const target = open[1]!(ref);
+    return target === undefined ? (undefined as unknown as JsonSchema) : of(target);
+  });
+  const freely: [Opener | undefined, Opener | undefined] = [open[0], opener(free)];
+  const opened: [Opener | undefined, Opener | undefined] = [open[0], opener(closed)];
   const isSchema = (s: unknown): s is JsonSchema => !!s && typeof s === 'object' && !Array.isArray(s);
   const left = { places: MAX_PROOFS, fields: MAX_FIELDS_PROVED, claims: MAX_FIELDS_PROVED };
   const total: Budget = { left: MAX_RESULT_VALUES };
@@ -2736,9 +2782,14 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
   };
   const union = (s: JsonSchema): boolean => !!(s.anyOf || s.oneOf || (Array.isArray(s.allOf) && s.allOf.some((p) => union(asSchema(p)))));
   // The one schema at a place; undefined when a union on the way doesn't say which option is meant.
+  const held = new Map<JsonSchema, Map<string, JsonSchema | undefined>>([[now, new Map()], [was, new Map()]]);
   const only = (s: JsonSchema, place: string): JsonSchema | undefined => {
-    const ways = partsAt(s, place);
-    return ways.length !== 1 ? undefined : ways[0].length > 1 ? ({ allOf: ways[0] } as JsonSchema) : ways[0][0];
+    const known = held.get(s)!;
+    if (!known.has(place)) {
+      const ways = partsAt(s, place);
+      known.set(place, ways.length !== 1 ? undefined : ways[0].length > 1 ? ({ allOf: ways[0] } as JsonSchema) : ways[0][0]);
+    }
+    return known.get(place);
   };
   // The steps of a place, each with where it starts. A field may have a dot in its name (`@odata.type`).
   const stepsOf = (place: string): { at: number; step: string }[] => {
@@ -2767,11 +2818,23 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
     sampled.set(key, all);
     return all;
   };
+  // Of these results, does the new schema take any, and which of those does the old one rule out? A few of them will do.
+  const judge = (results: Iterable<unknown>, next: JsonSchema, old: JsonSchema | undefined): { taken: boolean; refused: unknown[]; unsure: boolean } => {
+    const out = { taken: false, refused: [] as unknown[], unsure: false };
+    for (const v of results) {
+      const answer = passes(v, next, open[0], total);
+      if (answer === undefined) out.unsure = true;
+      if (answer !== true) continue;
+      out.taken = true;
+      if (old && passes(v, closed(old), opened[1], total) === true) continue;
+      if (out.refused.push(v) >= 4) break;
+    }
+    return out;
+  };
   // What the old schema says of these results of a place, each put into results of what stands
   // around it, out to the whole: a union around may have allowed them all along. 'unknown'
   // where none could be made.
   const fate = (place: string, results: unknown[]): 'allowed' | 'refused' | 'unknown' => {
-    const refused = (values: unknown[], old: JsonSchema | undefined) => (old ? values.filter((v) => passes(v, loosened(old, true), opened[1], total) !== true) : values);
     let [values, under]: [unknown[], string[]] = [results, []];
     const steps = stepsOf(place);
     for (const [i, { at, step }] of [...steps.entries()].reverse()) {
@@ -2780,10 +2843,14 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       if (!a) return 'unknown';
       if (step[0] !== '(' && steps[i - 1]?.step[0] !== '(' && !union(a) && !(b && union(b))) continue;
       const [x, y] = b && step[0] === '.' ? trimmed(a, b, step.slice(1)) : [a, b];
-      const whole = (under.length ? samples(x, hints(x, y ?? {})).flatMap((o) => values.flatMap((v) => putUnder(o, under, v))) : values).filter((v) => passes(v, x, open[0], total) === true);
-      if (!whole.length) return 'unknown';
-      values = refused(whole, y).slice(0, 6);
-      if (!values.length) return 'allowed';
+      const around = under.length ? samples(x, hints(x, y ?? {})) : [undefined];
+      const candidates = function* () {
+        for (const o of around) for (const v of values) yield* under.length ? putUnder(o, under, v) : [v];
+      };
+      const { taken, refused } = judge(candidates(), x, y);
+      if (!taken) return 'unknown';
+      if (!refused.length) return 'allowed';
+      values = refused;
       under = [];
     }
     return 'refused';
@@ -2794,7 +2861,7 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       if (step[0] !== '(') continue;
       const [a, b] = [now, was].map((s) => only(s, place.slice(0, at)));
       if (!a || !b || left.claims-- <= 0) continue;
-      const old = loosened(b, true);
+      const old = closed(b);
       const values = samples(a, hints(a, b));
       if (covers(a, values, open[0]) && values.every((v) => passes(v, old, opened[1], total) === true)) return true;
     }
@@ -2827,7 +2894,7 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
         const [option, old] = trimmed(asSchema(r.node as JsonSchema), whole);
         const pool = hints(option, old);
         const values = samples(option, pool);
-        return covers(option, values, open[0]) && values.every((v) => passes(v, loosened(old, true), opened[1], total) === true);
+        return covers(option, values, open[0]) && values.every((v) => passes(v, closed(old), opened[1], total) === true);
       }
       const last = stepsOf(place).at(-1);
       // A name neither schema's options go by, or an option or item itself: the unions around it, whole.
@@ -2842,8 +2909,8 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       let lost: unknown[] = [undefined];
       if (!required) {
         if (!Array.isArray(pair) || !pair.every(isSchema)) return false;
-        const old = loosened(pair[1]);
-        lost = spend((x) => witnesses(pair[0], hints(...pair), open[0], x)).filter((v) => passes(v, old, opened[1], total) === false).slice(0, 4);
+        const old = free(pair[1]);
+        lost = spend((x) => witnesses(pair[0], hints(...pair), open[0], x)).filter((v) => passes(v, old, freely[1], total) === false).slice(0, 4);
         if (!lost.length) return false;
       }
       const [x, y] = b ? trimmed(a, b, field) : [a, b];
@@ -2854,12 +2921,10 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
         const { [field]: _was, ...others } = o;
         return required ? others : { ...others, [field]: v };
       }));
-      // What stands beside it still rules it out.
-      if (next.every((v) => passes(v, x, open[0], total) === false)) return true;
-      const taken = next.filter((v) => passes(v, x, open[0], total) === true);
-      const refused = y ? taken.filter((v) => passes(v, loosened(y, true), opened[1], total) !== true) : taken;
-      if (!taken.length) return false;
-      return !refused.length || fate(parent, refused.slice(0, 6)) === 'allowed';
+      const { taken, refused, unsure } = judge(next, x, y);
+      // None taken: what stands beside it still rules it out.
+      if (!taken) return !unsure;
+      return !refused.length || fate(parent, refused) === 'allowed';
     },
     proof(at) {
       const top = (p: string): [JsonSchema, JsonSchema] | undefined => {
@@ -2875,7 +2940,7 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
         }
         const [a, b] = trimmed(...pair);
         if (total.left <= 0) untried++;
-        const lost = spend((x) => lostValue(a, loosened(b) as JsonSchema, opened, x));
+        const lost = spend((x) => lostValue(a, free(b), freely, x));
         return lost && fate(`.${at}`, [lost.value]) === 'refused' ? { value: lost.value, node: pair, cut: a !== pair[0] && canonical(a) !== canonical(pair[0]) } : undefined;
       }
       const place = at.place!.slice(w.tool.length);
@@ -2886,7 +2951,7 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       const pair = option && isSchema((at.node as unknown[] | undefined)?.[0]) && isSchema((at.node as unknown[])[1]) && !split(at) ? (at.node as [JsonSchema, JsonSchema]) : here;
       if (!pair || sameShape(pair) || left.places-- <= 0) return undefined;
       const [a, b] = option ? pair : trimmed(...pair);
-      const lost = spend((x) => lostValue(a, loosened(b) as JsonSchema, opened, x));
+      const lost = spend((x) => lostValue(a, free(b), freely, x));
       if (!lost) return undefined;
       return fate(place, [lost.value]) === 'refused' ? { value: lost.value, node: pair, cut: a !== pair[0] && canonical(a) !== canonical(pair[0]) } : undefined;
     },
@@ -3046,6 +3111,8 @@ function loosened(node: unknown, closed = false): unknown {
   const { minItems } = node as JsonSchema;
   const tuple = [out.prefixItems, out.items].find(Array.isArray) as unknown[] | undefined;
   if (tuple && typeof minItems === 'number') out.minItems = Math.min(minItems, tuple.length);
+  // One of places that are all alike (`[lng, lat]`) is folded into a list of a fixed length.
+  else if (typeof minItems === 'number' && minItems === (node as JsonSchema).maxItems) out.minItems = minItems;
   if (Array.isArray(out.oneOf) && out.anyOf === undefined) {
     out.anyOf = out.oneOf;
     delete out.oneOf;
@@ -3061,7 +3128,7 @@ function loosened(node: unknown, closed = false): unknown {
  * `get_quote(id)` are too: do their results share half the old one's fields, or more?
  */
 function unlikeResults(from: MenuTool, to: MenuTool): boolean {
-  if (declared(from.outputSchema) === undefined || declared(to.outputSchema) === undefined) return false;
+  if (!describes(from.outputSchema) || !describes(to.outputSchema)) return false;
   let [x, y] = [from, to].map((t) => resolveRefs(t.outputSchema));
   // Its fields, and those of a union's options.
   const names = (s: JsonSchema | undefined): string[] => [...new Set([...Object.keys(s?.properties ?? {}), ...[s?.anyOf, s?.oneOf].flatMap((l) => (Array.isArray(l) ? l.flatMap((o) => Object.keys(asSchema(o).properties ?? {})) : []))])];
@@ -3180,7 +3247,7 @@ function asResults(name: string, raws: Raw[], shown: Shown): Raw[] {
         rest['limits changed'].add(rel(at));
         break;
       case 'diff/properties-closed':
-        unlisted.add('may now hold fields it doesn\'t list (additionalProperties: false removed)');
+        unlisted.add(head === UNLISTED ? 'may now hold fields it doesn\'t list, of any type' : 'may now hold fields it doesn\'t list (additionalProperties: false removed)');
         break;
       case 'diff/properties-opened':
         unlisted.add('no longer holds fields it doesn\'t list (additionalProperties: false added)');

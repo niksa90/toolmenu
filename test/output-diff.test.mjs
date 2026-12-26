@@ -348,8 +348,9 @@ test('a break among many required fields, or beside a deep one, is found', () =>
 test('a renamed tool that stops declaring its result, or returns a union', () => {
   const t = (name, outputSchema) => menuOf([{ ...tool(name, ['id']), outputSchema }]);
   const rename = (a, b) => said(diffMenus(t('get_a', a), t('get_b', b))).filter((m) => !/tool-renamed/.test(m)).join('\n');
-  assert.match(rename(obj({ id: str }), {}), /output-changed .*no longer declares/);
-  assert.match(rename({}, obj({ id: str })), /now declares/);
+  assert.match(rename(obj({ id: str }), {}), /output-changed .*no longer says what the result holds/);
+  assert.match(rename(obj({ id: str }), undefined), /output-changed .*no longer declares/);
+  assert.match(rename({}, obj({ id: str })), /now says what the result holds/);
   assert.match(rename(obj({ id: str, n: str }), { anyOf: [obj({ id: str, n: str }), obj({ err: str })] }), /output-changed .*err/);
 });
 
@@ -459,10 +460,47 @@ test('an example result says when fields are left out of it', () => {
   for (const m of breaks(root(str), root(nullable, { extra: str })).filter((x) => /t: can now be/.test(x))) assert.match(m, /left out/);
 });
 
-test('{} promises nothing: the same as no schema', () => {
-  assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer declares an outputSchema/);
-  assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now declares an outputSchema/);
-  assert.deepEqual(said(diff(undefined, { $schema: 'https://json-schema.org/draft/2020-12/schema' })), []);
+test('{} is still a declared schema, that says nothing', () => {
+  assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer says what the result holds/);
+  assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now says what the result holds/);
+  // Clients ask for structured content once there is one, whatever it says.
+  assert.match(said(diff(undefined, {}))[0], /^schema-other .*now declares an outputSchema/);
+  assert.match(said(diff({ title: 'T' }, undefined))[0], /^output-changed .*no longer declares/);
+});
+
+test('a new field of a closed type that refers to itself is no break', () => {
+  const root = (more) => ({ ...obj({ root: { anyOf: [{ $ref: '#/$defs/T' }, { type: 'null' }] } }), $defs: { T: obj({ name: str, next: { anyOf: [{ $ref: '#/$defs/T' }, { type: 'null' }] }, ...more }, ['name', 'next'], { additionalProperties: false }) } });
+  assert.deepEqual(breaks(root({}), root({ size: { type: 'integer' } })), []);
+});
+
+test('a place of a fixed-length list, a map that became an object, and a dotted field beside a union', () => {
+  const n = { type: 'number' };
+  const at = (min, max) => obj({ at: { type: 'array', prefixItems: [n, n], minItems: min, maxItems: max } });
+  assert.equal(breaks(at(2, 2), obj({ at: { type: 'array', items: n } })).length, 1);
+  assert.equal(breaks(at(2, 2), at(1, 2)).length, 1);
+  const map = { type: 'object', additionalProperties: n };
+  for (const wrap of [(x) => x, (x) => obj({ stats: x })]) {
+    const d = diff(wrap(map), wrap(obj({ min: n, max: n })));
+    assert.equal(d.suggestedBump, 'minor');
+    assert.match(said(d).join('\n'), /new fields: .*min[\s\S]*may now hold fields it doesn't list, of any type/);
+  }
+  assert.ok(breaks(map, obj({ min: str })).length > 0);
+  assert.equal(breaks(obj({ a: str }, ['a'], { additionalProperties: str }), obj({ a: str }, ['a'], { additionalProperties: true })).length, 1);
+  const root = (props, y) => ({ ...obj(props), anyOf: [obj({ x: str }), obj({ y })] });
+  assert.ok(breaks(root({ 'x.k': str, id: str }, str), root({ id: str }, n)).some((m) => /t\.x\.k is no longer/.test(m)));
+});
+
+test('nested nullable objects in little time, and thousands of levels without a crash', () => {
+  const nest = (type, depth) => ({ anyOf: [obj(Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((k) => [k, depth ? nest(type, depth - 1) : { type }]))), { type: 'null' }] });
+  const from = Date.now();
+  assert.ok(breaks(obj({ p: nest('string', 2) }), obj({ p: nest(['string', 'null'], 2) })).length > 0);
+  assert.ok(Date.now() - from < 8_000, `${Date.now() - from} ms`);
+  const deep = (more) => {
+    let s = str;
+    for (let i = 0; i < 1_500; i++) s = obj({ a: s });
+    return obj({ s, ...more });
+  };
+  assert.ok(said(diff(deep({ x: str }), deep({}))).length > 0);
 });
 
 test('a type and the list of all its values are the same, either way round', () => {

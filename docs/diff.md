@@ -105,7 +105,8 @@ when it takes less; an output schema breaks readers when it allows more:
 |---|---|
 | a field that was always there is gone, or may be left out | `diff/output-changed`, warn (breaking) |
 | a field can hold another type, option or listed value (`string` → `string\|null`) | `diff/output-changed`, warn (breaking) |
-| the tool no longer declares one | `diff/output-changed`, warn (breaking) |
+| the tool no longer declares one, or declares one that allows anything (`{}`) | `diff/output-changed`, warn (breaking) |
+| a tuple loses a place it always had | `diff/output-changed`, warn (breaking) |
 | new fields, fields now always there, fields that can hold less | `diff/output-added`, info (minor) |
 | limits, descriptions, an optional field gone, unlisted fields allowed or not | a notice |
 
@@ -113,6 +114,11 @@ It's a warning because every call still works: what may fail is code written aga
 results. So it asks for a major release and `diff/version-bump` holds you to it, but it fails
 CI only with `--fail-on warn`. New fields are never breaking, even where the old schema had
 `additionalProperties: false`: a client lists the tools again before it checks results.
+
+A schema can say the same thing in many ways, so a change is also tried on values: toolmenu
+makes up results the new schema takes and asks the old one. A change in one option of a union
+is no break when another option already allowed it. Where no value could be made, what the
+schemas say stands; what stays unclear is a "review it by hand" notice.
 
 On `@sentry/mcp-server` 0.49.0 → 4.9.0 this finds `conversations[].totalCost` gone from
 `search_agent_conversations`, where 64 tools used to read as "changed their outputSchema".
