@@ -665,7 +665,9 @@ test('what reads as a break and no value shows is for review, and a real one sti
   go('3 filters','review',{type:'object'},ob({limit:it}));
   go('3 any','silent soft',{type:'object'},ob({limit:{}}));
   go('3 had fields','silent soft',ob({a:st}),ob({a:st,b:it}));
-  go('4 date','review',{...st,enum:['today','2026-01-01']},{anyOf:[{const:'today'},{...st,format:'date'}]});
+  go('4 date','review',{...st,enum:['today','2026-03-05']},{anyOf:[{const:'today'},{...st,format:'date'}]});
+  // The one date toolmenu makes up itself, and so knows to be one.
+  go('4 known date','soft',{...st,enum:['today','2026-01-01']},{anyOf:[{const:'today'},{...st,format:'date'}]});
   go('4 lost','BREAK',{...st,enum:['today','x']},{anyOf:[{const:'today'},it]});
   const T=(f)=>({anyOf:['lo','mid','hi'].map((c,i)=>({const:c,title:c,...(f&&i===0?{type:'string',format:'date'}:{})}))});
   go('4 titled','review silent soft',T(),T(1));

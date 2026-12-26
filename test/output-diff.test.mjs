@@ -245,6 +245,48 @@ test('one part of an allOf is not judged without the others', () => {
   assert.deepEqual(breaks(p(wide, listed({ enum: ['x', 'y'] })), p(wide, listed({ anyOf: [{ oneOf: [{ const: 'x' }, { const: 'y' }] }] }))), []);
 });
 
+test('a union at the root beside fields: an option more, less, stricter, or the fields moved into it', () => {
+  const ok = (more = {}) => obj({ status: { const: 'ok' }, data: str, ...more });
+  const err = obj({ status: { const: 'err' }, message: str });
+  const root = (...anyOf) => ({ ...obj({ id: str }), anyOf });
+  assert.deepEqual(breaks(root(ok(), err), root(ok())), []);
+  assert.equal(diff(root(ok()), root(ok(), err)).suggestedBump, 'major');
+  assert.match(said(diff(root(ok(), err), root(ok({ extra: str }), err))).join(), /output-added info\/minor.*new fields: \(status="ok"\)\.extra/);
+  const moved = { ...obj({ id: str }), anyOf: [obj({ kind: { const: 'a' }, data: str }), obj({ kind: { const: 'b' }, data: str, x: str })] };
+  assert.deepEqual(breaks(obj({ id: str, kind: str, data: str }), moved), []);
+  // A field the union says nothing of still counts.
+  assert.match(breaks({ ...obj({ id: str, n: str }), anyOf: [ok(), err] }, { ...obj({ id: str }), anyOf: [ok({ extra: str }), err] })[0], /t\.n is no longer/);
+});
+
+test('a change in one option that another option already allowed is no break', () => {
+  const p = (n, required, union = 'anyOf') => obj({ p: { [union]: [obj({ id: str, ...n }, required), { type: 'object' }] } });
+  assert.deepEqual(breaks(p({ n: { type: 'integer' } }, ['id', 'n']), p({ n: { type: ['integer', 'null'] } }, ['id', 'n'])), []);
+  assert.deepEqual(breaks(p({ n: { type: 'integer' } }, ['id', 'n'], 'oneOf'), p({ n: { type: 'integer' } }, ['id'], 'oneOf')), []);
+});
+
+test('a break beside a required field with a format is found', () => {
+  for (const format of ['uuid', 'date-time', 'uri']) {
+    const contact = (status) => obj({ contact: { ...obj({ id: { ...str, format }, email: str, phone: str, status }, ['id', 'status']), anyOf: [{ required: ['email'] }, { required: ['phone'] }] } });
+    assert.equal(breaks(contact(str), contact({ type: ['string', 'null'] })).length, 1, format);
+  }
+});
+
+test('a whole result that can now be null or a list, with an $id or a reference to itself', () => {
+  for (const type of ['null', 'array']) assert.equal(diff(obj({ a: str }), { ...obj({ a: str }), type: ['object', type] }).suggestedBump, 'major');
+  const list = (items) => ({ $id: 'https://x.example/y', type: 'array', items });
+  assert.match(breaks(list(obj({ a: str, b: str })), list(obj({ a: str })))[0], /t\[\]\.b is no longer/);
+  const tree = (type) => ({ anyOf: [{ type }, { type: 'array', items: { $ref: '#' } }] });
+  assert.ok(breaks(tree('string'), tree('integer')).length >= 1);
+  assert.deepEqual(said(diff(tree('string'), { ...tree('string'), description: 'A tree.' })).filter((m) => !/description/.test(m)), []);
+});
+
+test('a renamed tool whose one field changed type is still compared', () => {
+  const t = (name, result) => menuOf([{ ...tool(name, ['id']), outputSchema: obj({ result }) }]);
+  for (const [a, b] of [[str, { type: ['string', 'null'] }], [{ type: 'integer' }, { type: 'number' }], [str, { type: 'array', items: str }]]) {
+    assert.match(said(diffMenus(t('get_a', a), t('get_b', b))).join('\n'), /output-changed .*get_b\.result changed type/);
+  }
+});
+
 test('{} promises nothing: the same as no schema', () => {
   assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer declares an outputSchema/);
   assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now declares an outputSchema/);

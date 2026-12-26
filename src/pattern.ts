@@ -6,7 +6,7 @@
 import { valueBounds } from './schema-bounds.js';
 import type { JsonSchema } from './types.js';
 
-const FORMATS: Record<string, string> = {
+export const FORMATS: Record<string, string> = {
   uuid: '00000000-0000-4000-8000-000000000000',
   'date-time': '2026-01-01T00:00:00Z',
   date: '2026-01-01',
