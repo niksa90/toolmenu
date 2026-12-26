@@ -55,6 +55,15 @@ test('declared, no longer declared, respelled, reordered, another dialect', () =
   assert.match(said(diff({ $schema: 'http://json-schema.org/draft-07/schema#', ...obj({ id: str }) }, { $schema: 'https://json-schema.org/draft/2020-12/schema', ...obj({ id: str }) }))[0], /^schema-dialect .*"http:\/\/json-schema\.org\/draft-07\/schema#" → "https:/);
 });
 
+test("a dialect switched in both of a tool's schemas is said once, in one tool or several", () => {
+  const [d7, d20] = ['http://json-schema.org/draft-07/schema#', 'https://json-schema.org/draft/2020-12/schema'];
+  const both = ($schema, names) => menuOf(names.map((n) => ({ name: n, description: 'T.', inputSchema: { $schema, ...obj({ a: str }) }, outputSchema: { $schema, ...obj({ id: str }) } })));
+  for (const names of [['t'], ['t', 'u']]) assert.deepEqual(diffMenus(both(d7, names), both(d20, names)).findings.map((f) => f.rule), ['diff/schema-dialect'], names.join());
+  const only = (outputSchema) => diff({ $schema: d7, ...obj({ id: str }) }, { $schema: d20, ...outputSchema }, ['t', 'u']);
+  assert.match(said(only(obj({ id: str })))[0], /^schema-dialect info\/notice: The output schema declares a different JSON Schema dialect .* in 2 tools: t, u\.$/);
+  assert.ok(only(obj({})).findings.some((f) => f.rule === 'diff/output-changed'));
+});
+
 test('a result that is no object, a malformed schema, and one that refers to itself: said, no crash', () => {
   assert.match(said(diff({ type: 'array', items: str }, { type: 'string' }))[0], /^schema-other .*the output schema changed/);
   for (const odd of [{}, { type: 'object', properties: null }, { type: 'object', required: 'id' }, { type: 5 }]) assert.ok(diff(obj({ id: str }), odd).findings.length, JSON.stringify(odd));

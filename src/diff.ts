@@ -514,10 +514,10 @@ function nextVersion(version: string, bump: Bump): string {
   return bump === 'major' ? `${M + 1}.0.0` : bump === 'minor' ? `${M}.${m + 1}.0` : bump === 'patch' ? `${M}.${m}.${p + 1}` : version;
 }
 
-/** The same $schema switch in several tools is one finding that names them. */
+/** The same $schema switch in several tools is one finding that names them (output schemas have `across` for that). */
 function collapseDialects(raw: Raw[]): void {
   const groups = new Map<string, Raw[]>();
-  for (const r of raw) if (r.rule === 'diff/schema-dialect') groups.set(r.detail![0], [...(groups.get(r.detail![0]) ?? []), r]);
+  for (const r of raw) if (r.rule === 'diff/schema-dialect' && r.detail) groups.set(r.detail[0], [...(groups.get(r.detail[0]) ?? []), r]);
   for (const [pair, list] of groups) {
     if (list.length < 2) {
       delete list[0].detail;
@@ -2545,7 +2545,9 @@ function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
     return [{ rule, tool: name, message: `${code(name)} ${what}. ${why}`, fix, across }];
   }
   const as = (inputSchema: JsonSchema) => ({ name, inputSchema }) as MenuTool;
-  return compareTool(as(after), as(before), { results: true }).map((r) => {
+  // A generator upgrade switches both of a tool's schemas: the input schema's finding says it.
+  const said = (r: Raw) => r.rule === 'diff/schema-dialect' && old.inputSchema?.$schema === before.$schema && t.inputSchema?.$schema === after.$schema;
+  return compareTool(as(after), as(before), { results: true }).filter((r) => !said(r)).map((r) => {
     // Findings about a field were reworded by asResults; these are about the schema as a whole.
     if (r.place !== undefined || r.across?.key.startsWith('output\u0000')) return r;
     const whole = (rule: string, head: string, fix?: string): Raw => ({
