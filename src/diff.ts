@@ -306,8 +306,16 @@ export function diffMenus(before: Menu, after: Menu, options: DiffOptions = {}):
     if (old) raw.push(...compareTool(old, t, headers));
   }
   for (const { from, to } of renames) {
-    // Paired by parameters alone, `get_invoice(id)` and `get_quote(id)` too: results are compared only if they look alike.
-    const [a, b] = sameResults(from, to) ? [from, to] : [from, to].map((t) => ({ ...t, outputSchema: undefined }));
+    const unlike = unlikeResults(from, to);
+    if (unlike) {
+      raw.push({
+        rule: 'diff/schema-other',
+        tool: to.name,
+        message: `${code(to.name)} returns few of the fields ${code(from.name)} did, so their results aren't compared.`,
+        fix: `If it is the same tool under a new name, review its outputSchema by hand.`,
+      });
+    }
+    const [a, b] = unlike ? [from, to].map((t) => ({ ...t, outputSchema: undefined })) : [from, to];
     raw.push(...compareTool(a, b, headers).filter((f) => f.rule !== 'diff/description' && f.rule !== 'diff/other'));
   }
 
@@ -689,7 +697,7 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
     compareDefinitions(walk, name, oldRaw ?? {}, newRaw ?? {});
     drain(walk);
   }
-  if (results) out.splice(found, out.length, ...asResults(name, out.slice(found), unshown(walk, withParts(a!), withParts(b!))));
+  if (results) out.splice(found, out.length, ...asResults(name, out.slice(found), shownBy(walk, withParts(a!), withParts(b!))));
   collapsePlaces(out, found);
   const shell = (s: JsonSchema | undefined) => {
     // additionalProperties and the property counts are said by compareObject, as properties and required are: where it can read them.
@@ -737,7 +745,9 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
       message: `${code(name)}: the input schema was restructured or respelled ($ref, $defs, allOf, order, limits written another way) but accepts the same input: ${delta === 0 ? 'no change in size' : `~${fmt(Math.abs(delta))} tokens ${delta < 0 ? 'fewer' : 'more'}`} (estimate).`,
     });
   }
-  return out.concat(compareRest(old, t));
+  // A generator upgrade switches both of a tool's schemas: said once.
+  const both = out.some((r) => r.rule === 'diff/schema-dialect') && old.inputSchema?.$schema === (old.outputSchema as JsonSchema | null | undefined)?.$schema && t.inputSchema?.$schema === (t.outputSchema as JsonSchema | null | undefined)?.$schema;
+  return out.concat(compareRest(old, t).filter((r) => !(both && r.rule === 'diff/schema-dialect')));
 }
 
 /** Which keywords differ between two schema fragments, with their values when short: `minProperties: (unset) → 1`. */
@@ -2554,9 +2564,7 @@ function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
     return [{ rule, tool: name, message: `${code(name)} ${what}. ${why}`, fix, across }];
   }
   const as = (inputSchema: JsonSchema) => ({ name, inputSchema }) as MenuTool;
-  // A generator upgrade switches both of a tool's schemas: the input schema's finding says it.
-  const said = (r: Raw) => r.rule === 'diff/schema-dialect' && old.inputSchema?.$schema === before.$schema && t.inputSchema?.$schema === after.$schema;
-  const found = compareTool(as(after), as(before), { results: true }).filter((r) => !said(r)).map((r) => {
+  const found = compareTool(as(after), as(before), { results: true }).map((r) => {
     // Findings about a field were reworded by asResults; these are about the schema as a whole.
     if (r.place !== undefined || r.across?.key.startsWith(OF_RESULTS)) return r;
     const whole = (rule: string, head: string, fix?: string): Raw => ({
@@ -2574,50 +2582,104 @@ function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
   return found.filter((r, i) => found.findIndex((o) => o.message === r.message) === i);
 }
 
+/** What asResults asks of the schemas themselves: `guessed`, is this break only read off them; `proof`, a result of a field's that the old schema's fields and types rule out. */
+interface Shown {
+  guessed: (r: Raw) => boolean;
+  proof: (field: string) => { value: unknown; node: unknown } | undefined;
+  /** The top-level field a finding is about. */
+  of: (place: string | undefined) => string | undefined;
+}
+
+/** `now` and `was` are the new and the old output schema, as the swapped comparison (compareOutput) reads them. */
+function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
+  const of = parameterOf(w.tool, now, was);
+  const open: [Opener | undefined, Opener | undefined] = [w.open?.[0], w.open?.[1]];
+  const field = (p: string | undefined) => (p === undefined ? [] : [now.properties?.[p], was.properties?.[p]].map((s) => (s === undefined ? undefined : asSchema(s))));
+  return {
+    of,
+    // Two parts of an allOf that both limit a field say more together than either does: there
+    // the parts are tried together, on values.
+    guessed(r) {
+      const [a, b] = field(of(r.place));
+      if (!a || !b || !Array.isArray(r.node)) return false;
+      const [na, nb] = r.node as (JsonSchema | null)[];
+      const name = r.place!.replace(/(\[\d*\]|\([^()]*(?:\([^()]*\)[^()]*)*\))+$/, '').split('.').pop()!;
+      const [ta, tb] = [limitedTwice(a, name), limitedTwice(b, name)];
+      const pairs: [unknown, unknown][] = Array.isArray(na?.allOf) || Array.isArray(nb?.allOf) ? [[na, nb]] : [];
+      for (let i = 0; i < Math.max(ta.length, tb.length); i++) pairs.push([ta[i] ?? na, tb[i] ?? nb]);
+      return pairs.length > 0 && !pairs.some(([x, y]) => x && y && lostValue(x as JsonSchema, y as JsonSchema, open));
+    },
+    proof(p) {
+      const [a, b] = field(p);
+      if (!a || !b) return undefined;
+      const opened = open[1] && ((ref: string) => loosened(open[1]!(ref)) as JsonSchema | undefined);
+      const lost = lostValue(a, loosened(b) as JsonSchema, [open[0], opened]);
+      return lost && { value: lost.value, node: [a, b] };
+    },
+  };
+}
+
+/** Keywords that limit a value, and those that name conditions: not what a reader's code is written against. */
+const NOT_SHAPE = new Set([
+  'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'format',
+  'minItems', 'maxItems', 'uniqueItems', 'contains', 'minContains', 'maxContains', 'minProperties', 'maxProperties', 'propertyNames',
+  'not', 'if', 'then', 'else', 'dependentRequired', 'dependentSchemas', 'dependencies', 'unevaluatedProperties', 'unevaluatedItems',
+]);
+
+/** A schema by its fields, types and listed values alone: no limits, any further field, and a oneOf as an anyOf. */
+function loosened(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(loosened);
+  if (!node || typeof node !== 'object') return node;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (NOT_SHAPE.has(k) || (v === false && (k === 'additionalProperties' || k === 'additionalItems' || k === 'items'))) continue;
+    if (k === 'enum' || k === 'const' || k === 'required' || k === 'default' || k === 'examples') out[k] = v;
+    else if (SCHEMA_MAPS.has(k) && v && typeof v === 'object' && !Array.isArray(v)) out[k] = mapValues(v as Record<string, unknown>, loosened);
+    else out[k] = loosened(v);
+  }
+  if (Array.isArray(out.oneOf) && out.anyOf === undefined) {
+    out.anyOf = out.oneOf;
+    delete out.oneOf;
+  } else if (Array.isArray(out.oneOf)) {
+    out.allOf = [...(Array.isArray(out.allOf) ? out.allOf : []), { anyOf: out.oneOf }];
+    delete out.oneOf;
+  }
+  return out;
+}
+
+/** What several parts of one allOf say of a field of this name, together: one schema for each place that has it so. */
+function limitedTwice(node: unknown, field: string, left = { nodes: 2_000 }): JsonSchema[] {
+  if (!node || typeof node !== 'object' || left.nodes-- <= 0) return [];
+  if (Array.isArray(node)) return node.flatMap((n) => limitedTwice(n, field, left));
+  const s = node as JsonSchema;
+  const out: JsonSchema[] = [];
+  if (Array.isArray(s.allOf)) {
+    const parts = new Map<string, JsonSchema[]>();
+    const collect = (n: unknown): void => {
+      if (!n || typeof n !== 'object' || left.nodes-- <= 0) return;
+      const part = n as JsonSchema;
+      for (const [k, v] of Object.entries(part.properties ?? {})) parts.set(k, [...(parts.get(k) ?? []), asSchema(v)]);
+      if (Array.isArray(part.allOf)) part.allOf.forEach(collect);
+      for (const union of [part.anyOf, part.oneOf]) if (Array.isArray(union) && union.length === 1) collect(union[0]);
+    };
+    collect(s);
+    for (const [k, list] of parts) {
+      if (list.length < 2) continue;
+      if (k === field) out.push({ allOf: list });
+      out.push(...limitedTwice({ allOf: list }, field, left));
+    }
+  }
+  return [...out, ...Object.values(s).flatMap((n) => limitedTwice(n, field, left))];
+}
+
 /**
- * Is this break only read off the schemas? Two parts of an allOf that both limit a field, one
- * of them a union, say more together than either does. There it takes a value that passes one
- * schema and fails the other to call it a break, if values can be made up for it at all.
+ * A tool and the one it was paired with by parameters alone, which `get_invoice(id)` and
+ * `get_quote(id)` are too: do their results share half the old one's fields, or more?
  */
-function unshown(w: Walk, before: JsonSchema, after: JsonSchema): (r: Raw) => boolean {
-  const of = parameterOf(w.tool, before, after);
-  const answers = new Map<string, boolean>();
-  return (r) => {
-    const p = of(r.place);
-    const [a, b] = p === undefined ? [] : [before.properties?.[p], after.properties?.[p]];
-    if (p === undefined || !a || !b) return false;
-    const held = Array.isArray(r.node) && r.node.some((n) => Array.isArray((n as JsonSchema | null)?.allOf));
-    if (!held && !limitedTwice(a, fieldOf(r.place!)) && !limitedTwice(b, fieldOf(r.place!))) return false;
-    if (!answers.has(p)) answers.set(p, !lostValue(a, b, w.open) && witnesses(a, hints(a, b), w.open?.[0]).some((v) => passes(v, a, w.open?.[0]) === true));
-    return answers.get(p)!;
-  };
-}
-
-/** The field a place ends in: `rows[].state(string)` → `state`. */
-const fieldOf = (place: string) => place.replace(/(\[\d*\]|\([^()]*(?:\([^()]*\)[^()]*)*\))+$/, '').split('.').pop()!;
-
-/** Do two parts of one allOf (or a part and what stands beside it) describe a field of this name? Conditions don't count. */
-function limitedTwice(node: unknown, field: string): boolean {
-  const describes = (n: unknown): boolean => {
-    if (!n || typeof n !== 'object') return false;
-    if (Array.isArray(n)) return n.some(describes);
-    const s = n as JsonSchema;
-    if (s.properties && typeof s.properties === 'object' && Object.hasOwn(s.properties, field)) return true;
-    return Object.entries(s).some(([k, v]) => !CONDITIONS.has(k) && (SCHEMA_MAPS.has(k) && v && typeof v === 'object' ? Object.values(v).some(describes) : describes(v)));
-  };
-  if (!node || typeof node !== 'object') return false;
-  if (Array.isArray(node)) return node.some((n) => limitedTwice(n, field));
-  const { allOf, ...own } = node as JsonSchema;
-  if (Array.isArray(allOf) && [own, ...allOf].filter(describes).length > 1) return true;
-  return Object.values(node).some((n) => limitedTwice(n, field));
-}
-
-const CONDITIONS = new Set(['if', 'then', 'else', 'not', 'default', 'examples', 'enum', 'const']);
-
-/** Do two tools paired by their parameters return the same kind of thing: half the old result's fields, or more? */
-function sameResults(from: MenuTool, to: MenuTool): boolean {
-  const [a, b] = [from, to].map((t) => Object.keys((t.outputSchema as JsonSchema | null | undefined)?.properties ?? {}));
-  return a.length > 0 && a.filter((n) => b.includes(n)).length * 2 >= a.length;
+function unlikeResults(from: MenuTool, to: MenuTool): boolean {
+  if (!from.outputSchema || !to.outputSchema) return false;
+  const [a, b] = [from, to].map((t) => Object.keys(resolveRefs(t.outputSchema)?.properties ?? {}));
+  return a.length > 0 && a.filter((n) => b.includes(n)).length * 2 < a.length;
 }
 
 /**
@@ -2625,7 +2687,7 @@ function sameResults(from: MenuTool, to: MenuTool): boolean {
  * is said field by field; the rest is one line per tool, since a release that adds twelve
  * fields to a result has one thing to say.
  */
-function asResults(name: string, raws: Raw[], guessed: (r: Raw) => boolean): Raw[] {
+function asResults(name: string, raws: Raw[], shown: Shown): Raw[] {
   const w: Walk = { tool: name, out: [] };
   const gains = { 'new fields': new Set<string>(), 'now always there': new Set<string>(), 'narrower than before': new Set<string>() };
   const rest = { 'optional fields gone': new Set<string>(), 'limits changed': new Set<string>(), 'changed in a way toolmenu doesn\'t classify': new Set<string>() };
@@ -2639,7 +2701,8 @@ function asResults(name: string, raws: Raw[], guessed: (r: Raw) => boolean): Raw
     const to = r.rule === 'diff/param-renamed' ? /^ → `(.+)` looks like a rename$/.exec(r.head!)?.[1] : undefined;
     if (!to) continue;
     const siblings = raws.filter((o) => o.rule === 'diff/param-required' && o.place!.endsWith(`.${to}`));
-    const parent = siblings.map((o) => o.place!.slice(0, -to.length)).find((p) => r.place!.startsWith(p));
+    // The nearest: a field of this name may be gone from the object around it too.
+    const parent = siblings.map((o) => o.place!.slice(0, -to.length)).filter((p) => r.place!.startsWith(p)).sort((x, y) => y.length - x.length)[0];
     if (parent !== undefined) renamed.set(parent + to, r.place!.slice(parent.length));
   }
   for (const r of raws) {
@@ -2651,7 +2714,7 @@ function asResults(name: string, raws: Raw[], guessed: (r: Raw) => boolean): Raw
     // Same field, same change, in another object: another change (collapsePlaces).
     w.scope = r.group;
     const [at, head, tail] = [r.place, r.head!, r.tail!];
-    if ((r.rule === 'diff/param-type' || r.rule === 'diff/enum-narrowed') && guessed(r)) {
+    if ((r.rule === 'diff/param-type' || r.rule === 'diff/enum-narrowed') && shown.guessed(r)) {
       rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
       continue;
     }
@@ -2713,8 +2776,19 @@ function asResults(name: string, raws: Raw[], guessed: (r: Raw) => boolean): Raw
       case 'diff/param-renamed':
         break;
       default:
-        rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
+        // The old schema only said "an object".
+        if (head.startsWith(': no longer says what fields it has')) for (const p of Object.keys((r.node as JsonSchema[])[0].properties ?? {})) gains['new fields'].add(`${rel(at)}.${p}`);
+        else rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
     }
+  }
+  // What the comparison left at a limit or a "review it" can still be a break: tried on values.
+  w.scope = undefined;
+  const places = (list: Raw[], but?: string) => new Set(list.filter((r) => r.rule !== but).map((r) => shown.of(r.place)));
+  const found = places(w.out.filter((r) => r.rule === 'diff/output-changed'));
+  for (const p of places(raws, 'diff/description')) {
+    if (p === undefined || found.has(p)) continue;
+    const lost = shown.proof(p);
+    if (lost) say(w, 'diff/output-changed', `${name}.${p}`, `: can now be ${values([lost.value])}`, 'The old schema ruled it out.', lost.node, { fix: `Keep to the old shape for one release, or ${BREAKING_RELEASE}.` });
   }
   const written = (groups: Record<string, Set<string>>, show: (places: string[]) => string) => Object.entries(groups).filter(([, places]) => places.size).map(([what, places]) => `${what}${show([...places])}`);
   const line = (rule: string, groups: Record<string, Set<string>>, fix?: string) => {

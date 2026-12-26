@@ -53,16 +53,26 @@ test('differential: a schema written another way, or made nullable, is never a b
 
 test('differential, results: one the new output schema allows and the old one ruled out is never silent, and a respelled schema never breaks readers', () => {
   const missed = [];
+  const quiet = [];
   let broke = 0;
+  let reshaped = 0;
   for (let seed = 1; seed <= 900; seed++) {
     const t = trial(seed, 40, { results: true, wild: seed > 600 });
     if (t.broken === undefined) continue;
     broke++;
+    if (t.reshaped !== undefined) {
+      reshaped++;
+      if (!t.breaking.length) quiet.push(`seed ${seed}: ${JSON.stringify(t.reshaped)}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}; diff said ${t.findings.map((f) => f.message).join(' ')}`);
+    }
     // New fields in an object that listed them all are diff/output-added; everything else has a word for it too.
     if (!t.findings.some((f) => /^diff\/(output-changed|output-added|schema-other)$/.test(f.rule))) missed.push(`seed ${seed}: ${JSON.stringify(t.broken)}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);
   }
   assert.ok(broke > 150, `only ${broke} pairs let a new result through`);
   assert.deepEqual(missed, []);
+  // Not a limit: a break, and said to be one.
+  assert.ok(reshaped > 100, `only ${reshaped} changed what a result looks like`);
+  // One in a hundred at most is left as "review it": a map whose pattern no name was made up for.
+  assert.ok(quiet.length <= reshaped / 100, quiet.join('\n'));
   for (let seed = 1; seed <= 300; seed++) {
     const t = trial(seed, 5, { results: true, respell: true });
     assert.deepEqual(t.breaking.map((f) => f.message), [], `seed ${seed}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);

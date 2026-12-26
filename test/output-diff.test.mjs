@@ -154,6 +154,51 @@ test('a tool replaced by another with the same parameters is a rename only; a re
   assert.deepEqual(swap({ total: str, due: str }, { total: str }), ['diff/tool-renamed', 'diff/output-changed']);
 });
 
+test('a break the comparison can only call a limit is found by trying values', () => {
+  const contact = (status, required = ['status']) => obj({ contact: { ...obj({ email: str, phone: str, ...(status ? { status } : {}) }, required), anyOf: [{ required: ['email'] }, { required: ['phone'] }] } });
+  for (const [what, next] of [['null', contact({ type: ['string', 'null'] })], ['optional', contact(str, [])], ['gone', contact(undefined, [])]]) {
+    const d = diff(contact(str), next);
+    assert.ok(d.findings.some((f) => f.rule === 'diff/output-changed'), `${what}: ${said(d).join('\n')}`);
+    assert.equal(d.suggestedBump, 'major');
+  }
+  // Limits alone, and fields a closed object didn't list, stay what they are.
+  for (const [x, y] of [[{ type: 'integer', maximum: 5 }, { type: 'integer', maximum: 9 }], [{ ...str, pattern: '^a' }, str], [obj({ a: str }, ['a'], { additionalProperties: false }), obj({ a: str, b: str })]]) assert.ok(!said({ findings: diff(obj({ p: x }), obj({ p: y })).findings }).join().includes('output-changed'));
+});
+
+test('a deep field with an allOf of its own: found where it is', () => {
+  const name = (type) => ({ type, allOf: [{ pattern: '^a' }, { pattern: 'b$' }] });
+  const deep = (type) => obj({ pages: { type: 'array', items: obj({ rows: { type: 'array', items: obj({ user: obj({ name: name(type) }) }) } }) } });
+  assert.match(said(diff(deep('string'), deep(['string', 'null'])))[0], /^output-changed .*user\.name changed type: string → null\|string/);
+  const wide = (type) => obj({ p: obj({ ...Object.fromEntries(Array.from({ length: 39 }, (_, i) => [`f${i}`, str])), last: name(type) }) });
+  assert.match(said(diff(wide('string'), wide(['string', 'null'])))[0], /^output-changed .*p\.last/);
+});
+
+test('a renamed tool: a root $ref is followed, a schema dropped or unlike the old one is said', () => {
+  const root = (props) => ({ $ref: '#/$defs/R', $defs: { R: obj(props) } });
+  const t = (name, outputSchema) => menuOf([{ ...tool(name, ['id']), ...(outputSchema ? { outputSchema } : {}) }]);
+  const rename = (a, b) => said(diffMenus(t('get_a', a), t('get_b', b))).filter((m) => !/tool-renamed/.test(m));
+  assert.match(rename(root({ x: str, y: str }), root({ x: str }))[0], /^output-changed .*get_b\.y is no longer in the result/);
+  assert.match(rename(obj({ x: str }), undefined)[0], /^output-changed .*no longer declares/);
+  assert.deepEqual(rename(obj({ x: str }), obj({ y: str })), ["schema-other info/notice: get_b returns few of the fields get_a did, so their results aren't compared."]);
+});
+
+test('a dialect switch the input finding leaves out is said of the output', () => {
+  const m = ($schema, more) => menuOf([{ name: 't', description: 'T.', inputSchema: { $schema, ...obj({ a: str }), ...more }, outputSchema: { $schema, ...obj({ id: str }) } }]);
+  assert.ok(said(diffMenus(m('http://json-schema.org/draft-07/schema#', {}), m('https://json-schema.org/draft/2020-12/schema', { not: { required: ['z'] } }))).some((f) => /^schema-dialect .*the output schema/.test(f)));
+});
+
+test('the rename hint goes to the field beside the new one', () => {
+  const d = said(diff(obj({ total_cost: str, sub: obj({ total_cost: str }) }), obj({ sub: obj({ totalCost: str }) })));
+  const by = (place) => d.find((m) => m.includes(`${place} is no longer`));
+  assert.match(by('t.sub.total_cost'), /totalCost is new beside it/);
+  assert.doesNotMatch(by('t.total_cost'), /new name/);
+});
+
+test('fields described where the old schema only said object are new fields', () => {
+  const rows = (items) => obj({ rows: { type: 'array', items } });
+  assert.deepEqual(said(diff(rows({ type: 'object' }), rows(obj({ id: str, n: str })))), ['output-added info/minor: The result of t: new fields: rows[].id, rows[].n.']);
+});
+
 test('through the CLI: exit 0 by default, 1 with --fail-on warn, and a small bump is called out', async () => {
   const dir = tempDir();
   const file = (name, schema) => (writeFileSync(join(dir, name), JSON.stringify(menu(schema))), join(dir, name));
