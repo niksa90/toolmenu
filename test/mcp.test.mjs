@@ -74,7 +74,7 @@ test('review_baseline: the verdict on two releases of the filesystem server; exi
     const cwd = join(FIXTURES, 'menus');
     const r = await call('review_baseline', { baseline: 'server-filesystem-2026.1.14.json', candidate: 'server-filesystem-2026.8.31.json', cwd });
     assert.equal(r.isError, undefined, textOf(r));
-    assert.match(textOf(r), /verdict\s+✗ don't accept as is: 1 breaking change/);
+    assert.match(textOf(r), /verdict\s+✗ don't accept as is: 2 breaking changes/);
     assert.match(textOf(r), /diff\/safety-hint/);
     assert.match(textOf(r), /Exit 1: the verdict is not to accept the new menu as it is\./);
     const same = await call('review_baseline', { baseline: 'server-filesystem-2026.8.31.json', candidate: 'server-filesystem-2026.8.31.json', cwd });

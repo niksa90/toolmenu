@@ -95,6 +95,8 @@ means for semver: breaking → major, minor → minor, notice → no bump.
 | `diff/extension-removed` | warn (breaking) | The server no longer declares an extension: clients stop using what it adds (MCP Apps' UI, Tasks); core requests go on working |
 | `diff/extension-settings` | info (notice) | An extension's settings object changed |
 | `diff/lists-unread` | info | Only one menu was snapshotted with `--lists`, so prompts or resources weren't compared |
+| `diff/output-added` | info (minor) | What a tool returns (`outputSchema`) promises more: new fields, fields that are now always there, or that can hold less than before. One finding per tool |
+| `diff/output-changed` | warn (breaking) | What a tool returns can surprise whoever reads it: a field that was always there is gone or may be left out, a field can hold a type, an option or a listed value the old `outputSchema` ruled out, or the tool no longer declares one. A warning, since every call still works |
 | `diff/order` | info (notice) | The tool order changed. It matters within a session (the prompt cache), not between releases |
 | `diff/other` | info (notice) | Other tool fields changed (`title`, `icons`, `_meta`). Clients may show these; the agent may read them |
 | `diff/param-added` | info (minor) | A new optional parameter |

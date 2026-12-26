@@ -508,7 +508,7 @@ test('real data: server-filesystem 2026.1.14 → 2026.8.31', async () => {
   const before = await loadMenu(join(FIXTURES, 'menus/server-filesystem-2026.1.14.json'));
   const after = await loadMenu(join(FIXTURES, 'menus/server-filesystem-2026.8.31.json'));
   const d = diffMenus(before, after);
-  assert.deepEqual(d.findings.filter((f) => f.class === 'breaking').map((f) => f.tool), ['move_file']);
+  assert.deepEqual(d.findings.filter((f) => f.class === 'breaking').map((f) => `${f.rule} ${f.tool}`), ['diff/safety-hint move_file', 'diff/output-changed read_media_file']);
   const hints = d.findings.filter((f) => f.rule === 'diff/annotations');
   // The same annotation change in 13 tools: one finding that lists them.
   assert.equal(hints.length, 1);

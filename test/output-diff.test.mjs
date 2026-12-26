@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { diffMenus } from '../dist/diff.js';
+import { menuOf, run, tempDir, tool } from './helpers.mjs';
+
+// What a tool returns, compared from the side of whoever reads it: more is what breaks.
+const str = { type: 'string' };
+const obj = (properties, required = Object.keys(properties), more = {}) => ({ type: 'object', properties, required, ...more });
+const menu = (outputSchema, names = ['t'], more = {}) => menuOf(names.map((n) => ({ ...tool(n, ['a']), ...(outputSchema ? { outputSchema } : {}), ...more })), { name: 'fx', version: '1.0.0' });
+const diff = (a, b, names) => diffMenus(menu(a, names), menu(b, names));
+const said = (d) => d.findings.map((f) => `${f.rule.slice(5)} ${f.severity}/${f.class}: ${f.message.replace(/`/g, '')}`);
+const one = (a, b) => said(diff(obj({ p: a }), obj({ p: b })));
+
+test('a field that was always there and is gone, or may be left out, breaks readers', () => {
+  const gone = diff(obj({ id: str, total: { type: 'number' } }), obj({ id: str }));
+  assert.deepEqual(said(gone), ['output-changed warn/breaking: t.total is no longer in the result. It was always there, so whatever reads it gets nothing.']);
+  assert.equal(gone.suggestedBump, 'major');
+  assert.deepEqual(said(diff(obj({ id: str }), obj({ id: str }, []))), ['output-changed warn/breaking: t.id was always there and may now be left out. Whatever reads it without checking gets nothing.']);
+});
+
+test('a field that can hold more than it did breaks readers: a type, an option, a listed value', () => {
+  assert.deepEqual(one(str, { type: ['string', 'null'] }), ['output-changed warn/breaking: t.p changed type: string → null|string. Results can now hold a null there, which the old schema ruled out.']);
+  assert.deepEqual(one({ type: 'integer' }, str), ['output-changed warn/breaking: t.p changed type: integer → string. Results can now hold a string there, which the old schema ruled out.']);
+  assert.deepEqual(one({ enum: ['open', 'closed'] }, { enum: ['open', 'closed', 'merged'] }), ['output-changed warn/breaking: t.p: can now also be merged. Code that handles every listed value has none for it.']);
+  assert.deepEqual(one({ type: 'string', enum: ['open', 'closed'] }, str), ['output-changed warn/breaking: t.p: no longer limited to open, closed. Code that handles every listed value has none for the others.']);
+  assert.match(one({ anyOf: [obj({ a: str }), { type: 'null' }] }, { anyOf: [obj({ a: str }), { type: 'null' }, { type: 'array', items: str }] })[0], /^output-changed warn\/breaking: t\.p: can now also be the array option/);
+  assert.match(one({ anyOf: [obj({ a: str }), { type: 'null' }] }, {})[0], /^output-changed warn\/breaking: t\.p can now be any value, not only/);
+});
+
+test('new fields and stricter ones are minor, in one line per tool, a closed object included', () => {
+  const closed = { additionalProperties: false };
+  assert.deepEqual(said(diff(obj({ id: str }, ['id'], closed), obj({ id: str, a: str, b: str }, ['id', 'a'], closed))), ['output-added info/minor: The result of t: new fields: a, b.']);
+  const d = diff(obj({ id: str, s: str, n: { type: ['string', 'null'] } }, ['id']), obj({ id: str, s: { enum: ['x'] }, n: str }, ['id', 's']));
+  assert.deepEqual(said(d), ['output-added info/minor: The result of t: now always there: s; narrower than before: s, n.']);
+  assert.equal(d.suggestedBump, 'minor');
+});
+
+test('limits, descriptions, optional fields gone and unlisted ones are notices', () => {
+  assert.deepEqual(one({ type: 'string', maxLength: 10 }, { type: 'string', maxLength: 20 }), ['schema-other info/notice: The result of t: limits changed: p.']);
+  assert.deepEqual(one({ ...str, description: 'A.' }, { ...str, description: 'B.' }), ['description info/notice: The result of t: the description changed at p.']);
+  assert.deepEqual(said(diff(obj({ id: str, x: str }, ['id']), obj({ id: str }))), ['schema-other info/notice: The result of t: optional fields gone: x.']);
+  const open = diff(obj({ id: str }, ['id'], { additionalProperties: false }), obj({ id: str }), ['t', 'u']);
+  assert.deepEqual(said(open), ["schema-other info/notice: The results of 2 tools (t, u): may now hold fields it doesn't list (additionalProperties: false removed)."]);
+  assert.equal(open.suggestedBump, 'patch');
+});
+
+test('declared, no longer declared, respelled, reordered, another dialect', () => {
+  assert.match(said(diff(undefined, obj({ id: str })))[0], /^schema-other info\/notice: t now declares an outputSchema\./);
+  assert.match(said(diff(obj({ id: str }), undefined))[0], /^output-changed warn\/breaking: t no longer declares an outputSchema\./);
+  assert.match(said(diff(obj({ id: str }), undefined, ['t', 'u']))[0], /2 tools no longer declare an outputSchema: t, u\./);
+  assert.deepEqual(said(diff(obj({ p: obj({ a: str }) }), { ...obj({ p: { $ref: '#/$defs/P' } }), $defs: { P: obj({ a: str }) } })), ['schema-equivalent info/notice: t: the output schema was restructured or respelled but describes the same results.']);
+  assert.deepEqual(said(diff(obj({ a: str, b: str }, ['a', 'b']), obj({ b: str, a: str }, ['b', 'a']))), ['schema-equivalent info/notice: t: the output schema was restructured or respelled but describes the same results.']);
+  assert.match(said(diff({ $schema: 'http://json-schema.org/draft-07/schema#', ...obj({ id: str }) }, { $schema: 'https://json-schema.org/draft/2020-12/schema', ...obj({ id: str }) }))[0], /^schema-dialect .*"http:\/\/json-schema\.org\/draft-07\/schema#" → "https:/);
+});
+
+test('a result that is no object, a malformed schema, and one that refers to itself: said, no crash', () => {
+  assert.match(said(diff({ type: 'array', items: str }, { type: 'string' }))[0], /^schema-other .*the output schema changed/);
+  for (const odd of [{}, { type: 'object', properties: null }, { type: 'object', required: 'id' }, { type: 5 }]) assert.ok(diff(obj({ id: str }), odd).findings.length, JSON.stringify(odd));
+  const node = (v) => ({ ...obj({ root: { $ref: '#/$defs/N' } }), $defs: { N: obj({ v, next: { $ref: '#/$defs/N' } }, ['v']) } });
+  assert.match(said(diff(node(str), node({ type: ['string', 'null'] })))[0], /^output-changed .*\.v changed type: string → null\|string/);
+});
+
+test('a field that looks renamed: the gone one names the new one', () => {
+  assert.match(said(diff(obj({ total_cost: { type: 'number' } }), obj({ totalCost: { type: 'number' } })))[0], /t\.total_cost is no longer in the result\..* totalCost is new beside it, and may be its new name\./);
+});
+
+test('the same change in several tools is one finding; the input schema is still judged as an input', () => {
+  const d = diff(obj({ id: str, x: str }), obj({ id: str }), ['t', 'u', 'v']);
+  assert.deepEqual(said(d), ['output-changed warn/breaking: x is no longer in the result in all 3 tools: t, u, v. It was always there, so whatever reads it gets nothing.']);
+  const input = diffMenus(menuOf([tool('t', ['a', 'b'])]), menuOf([tool('t', ['a'])]));
+  assert.ok(input.findings.some((f) => f.rule === 'diff/param-removed' || f.rule === 'diff/param-dropped'));
+});
+
+test('review accepts it, and its verdict says how many breaking changes it lets by', async () => {
+  const dir = tempDir();
+  const file = (name, schema) => (writeFileSync(join(dir, name), JSON.stringify(menu(schema))), join(dir, name));
+  const files = [file('a.json', obj({ id: str, x: str })), file('b.json', obj({ id: str }))];
+  const lenient = await run(['review', ...files]);
+  assert.equal(lenient.code, 0, lenient.stdout);
+  assert.match(lenient.stdout, /✓ safe to accept: 1 breaking change, none at or above error, and no new finding at or above error\./);
+  const strict = await run(['review', '--fail-on', 'warn', ...files]);
+  assert.equal(strict.code, 1);
+  assert.match(strict.stdout, /don't accept as is: 1 breaking change/);
+});
+
+test('through the CLI: exit 0 by default, 1 with --fail-on warn, and a small bump is called out', async () => {
+  const dir = tempDir();
+  const file = (name, schema) => (writeFileSync(join(dir, name), JSON.stringify(menu(schema))), join(dir, name));
+  const [a, b] = [file('a.json', obj({ id: str, x: str })), file('b.json', obj({ id: str }))];
+  const plain = await run(['diff', a, b]);
+  assert.equal(plain.code, 0, plain.stdout + plain.stderr);
+  assert.match(plain.stdout, /t\.x`? is no longer in the result/);
+  assert.match(plain.stdout, /Next: Keep returning it for one release, or ship it in a major release\./);
+  assert.equal((await run(['diff', '--fail-on', 'warn', a, b])).code, 1);
+  assert.match((await run(['diff', '--release', '1.0.0..1.1.0', a, b])).stdout, /version-bump[\s\S]*2\.0\.0/);
+});

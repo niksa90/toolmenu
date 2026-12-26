@@ -171,6 +171,7 @@ function respelled(r, s) {
       else if (k === '$ref') out[k] = v.replace(/F$/, 'FInput');
       else out[k] = walk(v);
     }
+    if (out.$defs && !out.$defs.F) return out;
     if (out.$defs) {
       out.$defs.FInput = out.$defs.F;
       delete out.$defs.F;
@@ -263,7 +264,7 @@ function holdsItself(r) {
   return r.chance(0.2) ? { anyOf: [node, leaf(r)] } : node;
 }
 
-const menu = (inputSchema) => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', inputSchema, tokens: 1 }] });
+const menu = (schema, side = 'inputSchema') => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', inputSchema: { type: 'object' }, [side]: schema, tokens: 1 }] });
 
 /** Ajv's 2020-12 has no draft-07 tuples: the same thing, as it writes them. */
 function modern(node) {
@@ -279,9 +280,10 @@ function modern(node) {
  * One random pair: what diff said, and a call that worked and now fails, if one was found.
  * `wild`: the rarer shapes too, and a new parameter beside the change, so a change diff
  * says nothing of shows. `respell`: the new schema is the old one written another way;
- * `nullable`: and each parameter takes null too.
+ * `nullable`: and each parameter takes null too. `results`: they're output schemas, where
+ * what breaks is a result the new one allows and the old one ruled out.
  */
-export function trial(seed, tries = 60, { wild = false, respell = false, nullable = false } = {}) {
+export function trial(seed, tries = 60, { wild = false, respell = false, nullable = false, results = false } = {}) {
   const r = Object.assign(random(seed), { wild });
   const root = (props) => ({ type: 'object', properties: props, required: ['p'], $defs: { D: leaf(r), E: object(r, 2), ...(wild ? { F: holdsItself(r) } : {}) } });
   const before = root({ p: schema(r), q: leaf(r) });
@@ -295,9 +297,9 @@ export function trial(seed, tries = 60, { wild = false, respell = false, nullabl
   let broken;
   for (let i = 0; i < tries && broken === undefined; i++) {
     const v = value(r, i % 4 === 3 ? after : before, before.$defs);
-    if (was(v) && !now(v)) broken = v;
+    if (results ? now(v) && !was(v) : was(v) && !now(v)) broken = v;
   }
-  const d = diffMenus(menu(before), menu(after));
+  const d = results ? diffMenus(menu(before, 'outputSchema'), menu(after, 'outputSchema')) : diffMenus(menu(before), menu(after));
   const breaking = d.findings.filter((f) => f.class === 'breaking');
   // Not the last resort, said where nothing else was: here that's a miss.
   const review = d.findings.some((f) => f.rule === 'diff/schema-other' && !/in a way toolmenu doesn't classify/.test(f.message));

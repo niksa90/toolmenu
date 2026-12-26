@@ -7,7 +7,7 @@ npx toolmenu diff menu.json new-menu.json
 ```
 $ npx toolmenu diff --release 2026.1.14..2026.8.31 fs-2026.1.14.json fs-2026.8.31.json
 toolmenu diff  secure-filesystem-server 2026.1.14 → 2026.8.31
-  changes  1 breaking (1 tool) · 0 minor · 3 notice (13 tools)
+  changes  2 breaking (2 tools) · 1 minor (1 tool) · 2 notice (13 tools)
   version  suggested bump: major · not checked (calendar version)
   tokens   ~1,640 → ~1,664 (+24, estimate): this release adds ~24 tokens to every conversation that loads the menu
   tools    14 → 14
@@ -15,6 +15,9 @@ toolmenu diff  secure-filesystem-server 2026.1.14 → 2026.8.31
 ERROR  diff/safety-hint
        `move_file` was marked additive-only and is now destructive (destructiveHint false → true; unset means destructive). Clients that auto-approve additive tools may now ask first.
        → Next: If the tool still never deletes or overwrites, set destructiveHint: false; if it does now, say so in the release notes.
+WARN   diff/output-changed
+       `read_media_file.content[]`: can now also be the `object{resource,type}` option. The old schema ruled it out.
+       → Next: Keep to the old type for one release, or ship it in a major release.
 INFO   diff/annotations
        Annotations changed the same way (openWorldHint (unset) → false) in 13 of 14 tools: read_file, read_text_file, read_media_file, read_multiple_files, write_file, edit_file, … (+7).
 …
@@ -29,7 +32,7 @@ the way OpenAPI breaking-change checkers do it:
 |---|---|---|
 | **breaking** (error) | tool removed or renamed, parameter removed, new required parameter, narrower or different type, enum narrowed, a limit added or tightened (`maximum` 100 → 50, a new `pattern`, `minItems`), unlisted properties now rejected (`additionalProperties: false` added), a tool becoming less safe (no longer read-only, or additive → destructive); with `--lists` on both sides, a prompt removed or newly requiring an argument, a resource template removed | `diff/tool-removed`, `diff/tool-renamed`, `diff/param-removed`, `diff/param-required`, `diff/param-type`, `diff/enum-narrowed`, `diff/constraint-tightened`, `diff/properties-closed`, `diff/safety-hint`, `diff/prompt-removed`, `diff/prompt-argument-required`, `diff/resource-template-removed` |
 | **minor** (info) | tool added, new optional parameter, parameter now optional, type or enum widened, a limit loosened or dropped, unlisted properties now accepted (`additionalProperties: false` removed), a prompt or resource template added | `diff/tool-added`, `diff/param-added`, `diff/param-relaxed`, `diff/type-widened`, `diff/enum-widened`, `diff/constraint-relaxed`, `diff/properties-opened`, `diff/prompt-added`, `diff/resource-template-added` |
-| **notice** (info) | optional parameter dropped (extra properties still allowed), description changed (with the text diff: it changes what the agent does), output schema, annotations, other fields, order, a schema restructured but accepting the same input, only the declared `$schema` dialect changed, a prompt's description or optional arguments, resources added or gone (data, so no bump) | `diff/param-dropped`, `diff/description`, `diff/schema-other`, `diff/annotations`, `diff/other`, `diff/order`, `diff/schema-equivalent`, `diff/schema-dialect`, `diff/prompt-changed`, `diff/resources` |
+| **notice** (info) | optional parameter dropped (extra properties still allowed), description changed (with the text diff: it changes what the agent does), a limit, a description or an optional field gone in an output schema, annotations, other fields, order, a schema restructured but accepting the same input, only the declared `$schema` dialect changed, a prompt's description or optional arguments, resources added or gone (data, so no bump) | `diff/param-dropped`, `diff/description`, `diff/schema-other`, `diff/annotations`, `diff/other`, `diff/order`, `diff/schema-equivalent`, `diff/schema-dialect`, `diff/prompt-changed`, `diff/resources` |
 
 The same rules apply inside parameters: fields of an object parameter, array items,
 and the options of an `anyOf`/`oneOf` union (zod's unions, discriminated unions and
@@ -93,6 +96,27 @@ when the server reported the same version in both releases. `diff` also enforces
 (`diff/token-budget`). Order changes are only a notice here: between releases, prompt caches rebuild. Order
 matters *within* a session.
 
+## What a tool returns
+
+An `outputSchema` is compared too, from the other side. An input schema breaks callers
+when it takes less; an output schema breaks readers when it allows more:
+
+| Change in `outputSchema` | Finding |
+|---|---|
+| a field that was always there is gone, or may be left out | `diff/output-changed`, warn (breaking) |
+| a field can hold another type, option or listed value (`string` → `string\|null`) | `diff/output-changed`, warn (breaking) |
+| the tool no longer declares one | `diff/output-changed`, warn (breaking) |
+| new fields, fields now always there, fields that can hold less | `diff/output-added`, info (minor) |
+| limits, descriptions, an optional field gone, unlisted fields allowed or not | a notice |
+
+It's a warning because every call still works: what may fail is code written against the old
+results. So it asks for a major release and `diff/version-bump` holds you to it, but it fails
+CI only with `--fail-on warn`. New fields are never breaking, even where the old schema had
+`additionalProperties: false`: a client lists the tools again before it checks results.
+
+On `@sentry/mcp-server` 0.49.0 → 4.9.0 this finds `conversations[].totalCost` gone from
+`search_agent_conversations`, where 64 tools used to read as "changed their outputSchema".
+
 ## Accepting a new baseline: `review`
 
 `diff` says what changed. Before you commit a refreshed `menu.json`, `review` answers
@@ -105,8 +129,8 @@ npx toolmenu review --release 1.4.0..1.5.0 menu.json new-menu.json
 
 ```
 toolmenu review  new-menu.json as the new menu.json
-  verdict   ✗ don't accept as is: 1 breaking change, and the release's minor bump is too small (release 2.0.0).
-  changes   1 breaking (1 tool) · 0 minor · 3 notice (13 tools)
+  verdict   ✗ don't accept as is: 2 breaking changes, and the release's minor bump is too small (release 2.0.0).
+  changes   2 breaking (2 tools) · 1 minor (1 tool) · 2 notice (13 tools)
   findings  0 new · 0 gone · 1 changed · 1 unchanged
 ```
 
@@ -117,7 +141,7 @@ names another tool counts as worse). The verdict is one of:
 | Verdict | Exit | When |
 |---|---|---|
 | `unchanged` | 0 | The same menu and the same findings |
-| `safe` | 0 | Nothing breaks callers, and no finding at or above `--fail-on` is new or worse |
+| `safe` | 0 | No breaking change and no new or worse finding at or above `--fail-on` (a changed result is a warning: it's listed, and the verdict counts it) |
 | `breaking-released` | 0 | Breaking changes, and `--release` shows a bump that allows them |
 | `breaking` | 1 | Breaking changes, and no release that allows them: none given, too small, or not checkable (calendar versions) |
 | `review` | 1 | Nothing breaks, but findings at or above `--fail-on` are new or worse, or `diff`'s own checks fail (`tokenBudget`) |

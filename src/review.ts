@@ -14,7 +14,7 @@ import { mdCode, mdText, plain } from './sanitize.js';
 
 /**
  * - `unchanged`: the same menu, the same findings.
- * - `safe`: nothing breaks callers and no finding at or above --fail-on is new.
+ * - `safe`: nothing at or above --fail-on breaks callers and no finding at or above --fail-on is new.
  * - `breaking-released`: breaking changes, and the release versions given allow them.
  * - `breaking`: breaking changes, and no release that allows them (none given, too small, or not checkable).
  * - `review`: nothing breaks, but the new menu has findings at or above --fail-on the old one didn't,
@@ -134,11 +134,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function verdictLine(r: ReviewResult, failOn: Severity): { mark: string; text: string } {
   const b = r.diff.classes.breaking.changes;
   const worse = [...r.findings.introduced, ...r.findings.changed.filter((c) => c.worse).map((c) => c.after)].filter((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[failOn]).length;
+  // Breaking changes below --fail-on (a result's, an extension's) don't stop it, and aren't passed over.
+  const nothing = b ? `${plural(b, 'breaking change')}, none at or above ${failOn}` : 'nothing breaks callers';
   switch (r.verdict) {
     case 'unchanged':
       return { mark: '✓', text: 'unchanged: the same menu and the same findings. Nothing to accept.' };
     case 'safe':
-      return { mark: '✓', text: 'safe to accept: nothing breaks callers, and no new finding at or above ' + failOn + '.' };
+      return { mark: '✓', text: `safe to accept: ${nothing}, and no new finding at or above ${failOn}.` };
     case 'breaking-released':
       return r.accept
         ? { mark: '✓', text: `accept with the release: ${plural(b, 'breaking change')}, and the release's ${r.diff.actualBump} bump allows ${b === 1 ? 'it' : 'them'}.` }
@@ -151,7 +153,7 @@ function verdictLine(r: ReviewResult, failOn: Severity): { mark: string; text: s
         }.`,
       };
     case 'review':
-      return { mark: '!', text: `review before accepting: nothing breaks callers, but ${worse ? `${plural(worse, 'finding')} at or above ${failOn} ${worse === 1 ? 'is' : 'are'} new` : "diff's own checks fail"}.` };
+      return { mark: '!', text: `review before accepting: ${nothing}, but ${worse ? `${plural(worse, 'finding')} at or above ${failOn} ${worse === 1 ? 'is' : 'are'} new` : "diff's own checks fail"}.` };
   }
 }
 

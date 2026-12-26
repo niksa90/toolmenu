@@ -51,6 +51,24 @@ test('differential: a schema written another way, or made nullable, is never a b
   }
 });
 
+test('differential, results: one the new output schema allows and the old one ruled out is never silent, and a respelled schema never breaks readers', () => {
+  const missed = [];
+  let broke = 0;
+  for (let seed = 1; seed <= 900; seed++) {
+    const t = trial(seed, 40, { results: true, wild: seed > 600 });
+    if (t.broken === undefined) continue;
+    broke++;
+    // New fields in an object that listed them all are diff/output-added; everything else has a word for it too.
+    if (!t.findings.some((f) => /^diff\/(output-changed|output-added|schema-other)$/.test(f.rule))) missed.push(`seed ${seed}: ${JSON.stringify(t.broken)}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);
+  }
+  assert.ok(broke > 150, `only ${broke} pairs let a new result through`);
+  assert.deepEqual(missed, []);
+  for (let seed = 1; seed <= 300; seed++) {
+    const t = trial(seed, 5, { results: true, respell: true });
+    assert.deepEqual(t.breaking.map((f) => f.message), [], `seed ${seed}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);
+  }
+});
+
 const p = (schema) => menuOf([{ name: 't', description: 'T.', inputSchema: { type: 'object', properties: { p: schema } } }]);
 const diff = (a, b) => diffMenus(p(a), p(b));
 const said = (d) => d.findings.map((f) => `${f.severity} ${f.message.replace(/`/g, '')}`);

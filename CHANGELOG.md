@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **`diff` and `review` judge what a tool returns.** `diff/output-changed` (warn, breaking): a field
+  of the `outputSchema` that was always there is gone or may be left out, one can hold a type or
+  value the old schema ruled out, or the tool no longer declares a schema. `diff/output-added` (info,
+  minor): new fields, and stricter ones. Until now either was "changed its outputSchema". It's a
+  warning, so CI fails on it only with `--fail-on warn`, but the suggested release is a major.
+  On the official filesystem server's 2026.1.14 → 2026.8.31, `read_media_file` can now return a
+  kind of content its old schema ruled out.
+- `review` says how many breaking changes it lets by when all are below `--fail-on`. It said
+  "nothing breaks callers" above a list of them.
+
 ## 0.34.0
 
 ### New

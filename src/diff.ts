@@ -55,6 +55,11 @@ export const DIFF_RULES: Record<string, DiffRule> = {
   'diff/description': { severity: 'info', class: 'notice' },
   'diff/param-dropped': { severity: 'info', class: 'notice' },
   'diff/schema-other': { severity: 'info', class: 'notice' },
+  // What a tool returns (outputSchema), read from the other side: a result the new schema
+  // allows and the old one ruled out. A warning: every call still works, and what may fail is
+  // whatever was written against the old results.
+  'diff/output-changed': { severity: 'warn', class: 'breaking' },
+  'diff/output-added': { severity: 'info', class: 'minor' },
   'diff/param-default': { severity: 'info', class: 'notice' },
   // x-mcp-header (2026-07-28): a parameter mirrored into an Mcp-Param-* HTTP header,
   // added, removed or renamed. Callers don't change; proxies and WAFs routing on the
@@ -591,9 +596,10 @@ function headerLoss(t: MenuTool, headers: boolean, old: MenuTool | undefined): R
 /**
  * Compare one tool across releases. `headers`: check x-mcp-header validity, for a
  * 2026-07-28 menu's own tools (not operations behind a search tool, which no client
- * lists, and not a 2025 server, where the annotation means nothing).
+ * lists, and not a 2025 server, where the annotation means nothing). `results`: the
+ * schemas are output schemas, swapped (compareOutput).
  */
-function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders = false }: { headers?: boolean; oldHeaders?: boolean } = {}): Raw[] {
+function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders = false, results = false }: { headers?: boolean; oldHeaders?: boolean; results?: boolean } = {}): Raw[] {
   const out: Raw[] = [];
   const name = t.name;
 
@@ -678,6 +684,7 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
     compareDefinitions(walk, name, oldRaw ?? {}, newRaw ?? {});
     drain(walk);
   }
+  if (results) out.splice(found, out.length, ...asResults(name, out.slice(found), unshown(walk, withParts(a!), withParts(b!))));
   collapsePlaces(out, found);
   const shell = (s: JsonSchema | undefined) => {
     // additionalProperties and the property counts are said by compareObject, as properties and required are: where it can read them.
@@ -2521,23 +2528,169 @@ function compareCatalogs(before: Menu['catalog'], after: Menu['catalog'], ignore
 
 const TOOL_FIELDS = new Set(['name', 'description', 'inputSchema', 'outputSchema', 'annotations', 'tokens']);
 
+/**
+ * What a tool returns, across releases. An input schema breaks callers when it takes less;
+ * an output schema breaks readers when it allows more. So the two are compared as inputs
+ * the other way round, new against old, and what comes out is said about results.
+ */
+function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
+  const [before, after] = [old.outputSchema, t.outputSchema];
+  if (canonical(before) === canonical(after)) return [];
+  const name = t.name;
+  if (before === undefined || after === undefined) {
+    const [rule, what, whats, why, fix] = after
+      ? ['diff/schema-other', 'now declares an outputSchema', 'now declare an outputSchema', 'Clients that validate structured output will check results against it.', 'Check that what the tool returns matches it.']
+      : ['diff/output-changed', 'no longer declares an outputSchema', 'no longer declare an outputSchema', 'Clients that relied on structured output get none described.', `Keep declaring it, or ${BREAKING_RELEASE}.`];
+    const across = { key: `output\u0000${what}`, say: (count: string, list: string) => `${count[0].toUpperCase()}${count.slice(1)} ${whats}: ${list}. ${why}` };
+    return [{ rule, tool: name, message: `${code(name)} ${what}. ${why}`, fix, across }];
+  }
+  const as = (inputSchema: JsonSchema) => ({ name, inputSchema }) as MenuTool;
+  return compareTool(as(after), as(before), { results: true }).map((r) => {
+    // Findings about a field were reworded by asResults; these are about the schema as a whole.
+    if (r.place !== undefined || r.across?.key.startsWith('output\u0000')) return r;
+    const whole = (rule: string, head: string, fix?: string): Raw => ({
+      rule,
+      tool: name,
+      message: `${code(name)}: the output schema ${head}.`,
+      ...(fix ? { fix } : {}),
+      across: { key: `output\u0000${rule}\u0000${head}`, say: (count, list) => `The output schema ${head} in ${count}: ${list}.` },
+    });
+    if (r.rule === 'diff/schema-dialect') return whole(r.rule, `declares a different JSON Schema dialect ($schema ${show(before.$schema)} → ${show(after.$schema)})`);
+    if (r.rule === 'diff/schema-equivalent') return whole(r.rule, 'was restructured or respelled but describes the same results');
+    if (r.rule === 'diff/description') return whole(r.rule, 'changed its own text, and allows the same results');
+    return whole('diff/schema-other', "changed in a way toolmenu doesn't classify", 'Review it by hand: results may no longer look the way the old schema said.');
+  });
+}
+
+/**
+ * Is a break at this place only read off the schemas? Two parts of an allOf that both limit a
+ * field, one of them a union, say more together than either does, so there it takes a value
+ * that passes one schema and fails the other to call it one.
+ */
+function unshown(w: Walk, before: JsonSchema, after: JsonSchema): (place: string) => boolean {
+  const of = parameterOf(w.tool, before, after);
+  const answers = new Map<string, boolean>();
+  return (place) => {
+    const p = of(place);
+    const [a, b] = p === undefined ? [] : [before.properties?.[p], after.properties?.[p]];
+    if (p === undefined || !a || !b) return false;
+    if (!answers.has(p)) answers.set(p, [a, b].some((s) => JSON.stringify(s).includes('"allOf"')) && !lostValue(a, b, w.open));
+    return answers.get(p)!;
+  };
+}
+
+/**
+ * Findings of a swapped comparison (compareOutput), about results. What readers can trip on
+ * is said field by field; the rest is one line per tool, since a release that adds twelve
+ * fields to a result has one thing to say.
+ */
+function asResults(name: string, raws: Raw[], guessed: (place: string) => boolean): Raw[] {
+  const w: Walk = { tool: name, out: [] };
+  const gains = { 'new fields': new Set<string>(), 'now always there': new Set<string>(), 'narrower than before': new Set<string>() };
+  const rest = { 'optional fields gone': new Set<string>(), 'limits changed': new Set<string>(), 'changed in a way toolmenu doesn\'t classify': new Set<string>() };
+  const texts = new Set<string>();
+  // A generator upgrade does this to every object of every tool: said once, without the places.
+  const unlisted = new Set<string>();
+  const rel = (place: string) => (place.startsWith(name) ? place.slice(name.length).replace(/^\./, '') : place) || 'the whole result';
+  // From the swapped side: the new release's name for a field, by the old one's place.
+  const renamed = new Map<string, string>();
+  for (const r of raws) {
+    const to = r.rule === 'diff/param-renamed' ? /^ → `(.+)` looks like a rename$/.exec(r.head!)?.[1] : undefined;
+    if (!to) continue;
+    const siblings = raws.filter((o) => o.rule === 'diff/param-required' && o.place!.endsWith(`.${to}`));
+    const parent = siblings.map((o) => o.place!.slice(0, -to.length)).find((p) => r.place!.startsWith(p));
+    if (parent !== undefined) renamed.set(parent + to, r.place!.slice(parent.length));
+  }
+  for (const r of raws) {
+    const [at, head, tail] = [r.place!, r.head!, r.tail!];
+    if ((r.rule === 'diff/param-type' || r.rule === 'diff/enum-narrowed') && guessed(at)) {
+      rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
+      continue;
+    }
+    const changed = (h: string, t: string, fix: string) => say(w, 'diff/output-changed', at, h, t, r.node, { fix: `${fix}, or ${BREAKING_RELEASE}.` });
+    switch (r.rule) {
+      case 'diff/param-required':
+        if (head === ' is new and required') {
+          const to = renamed.get(at);
+          changed(' is no longer in the result', `It was always there, so whatever reads it gets nothing.${to ? ` ${code(to)} is new beside it, and may be its new name.` : ''}`, 'Keep returning it for one release');
+        } else changed(' was always there and may now be left out', 'Whatever reads it without checking gets nothing.', 'Keep it in required if every result still has it');
+        break;
+      case 'diff/param-type': {
+        const pair = /^ changed type: (.+) → (.+)$/.exec(head);
+        const option = /^: no longer accepts the (`.+`) option$/.exec(head);
+        const any = /^ accepted any value and now only (.+)$/.exec(head);
+        const lost = /^Calls that send (an? .+) fail validation\.$/.exec(tail)?.[1];
+        const fix = 'Keep to the old type for one release';
+        if (pair) changed(` changed type: ${pair[2]} → ${pair[1]}`, `Results can now hold ${lost ?? 'another type'} there, which the old schema ruled out.`, fix);
+        else if (option) changed(`: can now also be the ${option[1]} option`, 'The old schema ruled it out.', fix);
+        else if (any) changed(` can now be any value, not only ${any[1]}`, 'The old schema ruled the others out.', fix);
+        else changed(': can now hold values the old schema ruled out', '', fix);
+        break;
+      }
+      case 'diff/enum-narrowed': {
+        const more = /^: no longer accepts (.+)$/.exec(head)?.[1];
+        const set = /^: now limited to (`.+)$/.exec(head)?.[1];
+        const fix = 'Say so in the release notes';
+        if (more) changed(`: can now also be ${more}`, 'Code that handles every listed value has none for it.', fix);
+        else changed(set ? `: no longer limited to ${set}` : ': can now hold values the old schema ruled out', 'Code that handles every listed value has none for the others.', fix);
+        break;
+      }
+      case 'diff/param-removed':
+      case 'diff/param-dropped':
+        gains['new fields'].add(rel(at));
+        break;
+      case 'diff/param-relaxed':
+        gains['now always there'].add(rel(at));
+        break;
+      case 'diff/type-widened':
+      case 'diff/enum-widened':
+        gains['narrower than before'].add(rel(at));
+        break;
+      case 'diff/param-added':
+        rest['optional fields gone'].add(rel(at));
+        break;
+      case 'diff/constraint-tightened':
+      case 'diff/constraint-relaxed':
+        rest['limits changed'].add(rel(at));
+        break;
+      case 'diff/properties-closed':
+        unlisted.add('may now hold fields it doesn\'t list (additionalProperties: false removed)');
+        break;
+      case 'diff/properties-opened':
+        unlisted.add('no longer holds fields it doesn\'t list (additionalProperties: false added)');
+        break;
+      case 'diff/description':
+        texts.add(rel(at));
+        break;
+      case 'diff/param-renamed':
+        break;
+      default:
+        rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
+    }
+  }
+  const listed = (groups: Record<string, Set<string>>) => Object.entries(groups).filter(([, places]) => places.size).map(([what, places]) => `${what}: ${values([...places])}`).join('; ');
+  const line = (rule: string, what: string, fix?: string) =>
+    w.out.push({
+      rule,
+      tool: name,
+      message: `The result of ${code(name)}: ${what}.`,
+      ...(fix ? { fix } : {}),
+      across: { key: `output\u0000${rule}\u0000${what}`, say: (count, list) => `The results of ${count} (${list}): ${what}.` },
+    });
+  if (listed(gains)) line('diff/output-added', listed(gains));
+  if (listed(rest)) line('diff/schema-other', listed(rest));
+  for (const what of unlisted) line('diff/schema-other', what);
+  if (texts.size) line('diff/description', `the description changed at ${values([...texts])}`);
+  return w.out;
+}
+
 /** Output schema, annotations and any other fields (title, icons, _meta…). */
 function compareRest(old: MenuTool, t: MenuTool): Raw[] {
   const out: Raw[] = [];
   const name = t.name;
   // Tool-level changes that read the same in any tool: said once for all of them.
   const same = (key: string, say: Across['say']): Across => ({ key, say });
-  if (canonical(old.outputSchema) !== canonical(t.outputSchema)) {
-    const what = old.outputSchema === undefined ? 'now declares an outputSchema' : t.outputSchema === undefined ? 'no longer declares an outputSchema' : 'changed its outputSchema';
-    const why = old.outputSchema === undefined ? 'Clients that validate structured output will check results against it.' : t.outputSchema === undefined ? 'Clients that relied on structured output get none described.' : 'Clients that validate structured output check results against the new one.';
-    out.push({
-      rule: 'diff/schema-other',
-      tool: name,
-      message: `${code(name)} ${what}. ${why}`,
-      ...(t.outputSchema !== undefined ? { fix: 'Check that what the tool returns matches it.' } : {}),
-      across: same(`output\u0000${what}`, (count, list) => `${count[0].toUpperCase()}${count.slice(1)} ${what.replace(/^now declares/, 'now declare').replace(/^no longer declares/, 'no longer declare').replace(/^changed its/, 'changed their')}: ${list}. ${why}`),
-    });
-  }
+  out.push(...compareOutput(old, t));
 
   const a = old.annotations ?? {};
   const b = t.annotations ?? {};
