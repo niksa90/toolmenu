@@ -25,11 +25,53 @@ const SILENT = new Set(['default', '$schema', '$id', '$defs', 'definitions', 'ad
 /** What a $ref points to, where the caller knows. */
 export type Open = (ref: string) => JsonSchema | undefined;
 
-export function passes(value: unknown, schema: unknown, open?: Open, depth = 0): Answer {
+/** $refs one question may follow. A value a real tool takes needs a few; definitions that only name each other never end. */
+const MAX_FOLLOWED = 1_000;
+
+interface Run {
+  open: Open | undefined;
+  followed: number;
+  /** The definitions being read, with the value each is read for. */
+  within: Map<string, unknown[]>;
+}
+
+/** Does the schema take this value? What it costs in $refs followed comes off `spend`, where one is given. */
+export function passes(value: unknown, schema: unknown, open?: Open, spend?: { left: number }): Answer {
+  const run: Run = { open, followed: 0, within: new Map() };
+  const answer = read(value, schema, run, 0);
+  if (spend) spend.left -= run.followed;
+  return answer;
+}
+
+function follow(value: unknown, ref: string, run: Run, depth: number): Answer {
+  const reading = run.within.get(ref) ?? [];
+  // Back at the same definition with the same value: it says nothing new.
+  if (reading.includes(value) || run.followed >= MAX_FOLLOWED) return undefined;
+  run.followed++;
+  const target = run.open?.(ref);
+  if (!target) return undefined;
+  run.within.set(ref, [...reading, value]);
+  const answer = read(value, target, run, depth);
+  run.within.set(ref, reading);
+  return answer;
+}
+
+/** Each option's answer until they settle it, the ones that follow no $ref first. */
+function until(options: unknown[], ask: (o: unknown) => Answer, settled: (answers: Answer[]) => boolean): Answer[] {
+  const refs = (o: unknown) => isObject(o) && typeof o.$ref === 'string';
+  const answers: Answer[] = [];
+  for (const o of [...options.filter((x) => !refs(x)), ...options.filter(refs)]) {
+    answers.push(ask(o));
+    if (settled(answers)) break;
+  }
+  return answers;
+}
+
+function read(value: unknown, schema: unknown, run: Run, depth: number): Answer {
   if (typeof schema === 'boolean') return schema;
   if (!isObject(schema) || depth > 32) return undefined;
   const s = schema as JsonSchema & Record<string, unknown>;
-  const go = (v: unknown, sub: unknown) => passes(v, sub, open, depth + 1);
+  const go = (v: unknown, sub: unknown) => read(v, sub, run, depth + 1);
   const answers: Answer[] = [];
   for (const [k, x] of Object.entries(s)) {
     if (SILENT.has(k) || limitsNothing(k)) continue;
@@ -40,13 +82,12 @@ export function passes(value: unknown, schema: unknown, open?: Open, depth = 0):
     else if (k === 'multipleOf' && typeof value === 'number' && typeof x === 'number' && x > 0 && multipleUnsure(value, x)) answers.push(undefined);
     else if (BOUND_KEYS.includes(k)) answers.push(!readable(s, k) ? undefined : k === 'uniqueItems' ? unique(value, x) : valueBounds(value, { [k]: x }));
     else if (k === 'format') answers.push(typeof value === 'string' || (typeof value === 'number' && pastFormat(value, x)) ? undefined : true);
-    else if (k === 'allOf') answers.push(Array.isArray(x) ? all(x.map((o) => go(value, o))) : undefined);
-    else if (k === 'anyOf') answers.push(Array.isArray(x) ? any(x.map((o) => go(value, o))) : undefined);
-    else if (k === 'oneOf') answers.push(Array.isArray(x) ? exactlyOne(x.map((o) => go(value, o))) : undefined);
+    else if (k === 'allOf') answers.push(Array.isArray(x) ? all(until(x, (o) => go(value, o), (l) => l.at(-1) === false)) : undefined);
+    else if (k === 'anyOf') answers.push(Array.isArray(x) ? any(until(x, (o) => go(value, o), (l) => l.at(-1) === true)) : undefined);
+    else if (k === 'oneOf') answers.push(Array.isArray(x) ? exactlyOne(until(x, (o) => go(value, o), (l) => l.at(-1) === true && l.filter((a) => a === true).length > 1)) : undefined);
     else if (k === '$ref') {
-      const target = typeof x === 'string' ? open?.(x) : undefined;
       // Steps through definitions count for more: one that only points to itself has no end.
-      answers.push(target && passes(value, target, open, depth + 8));
+      answers.push(typeof x === 'string' ? follow(value, x, run, depth + 8) : undefined);
     } else if (k === 'not') {
       const a = go(value, x);
       answers.push(a === undefined ? undefined : !a);

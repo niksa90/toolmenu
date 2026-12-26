@@ -99,3 +99,23 @@ test('a session is planned for an unlock whose parameter holds the wrong thing',
     }
   }
 });
+
+test('definitions that only name each other are compared in seconds, not minutes', () => {
+  const ref = (n, x = {}) => ({ $ref: `#/$defs/${n}`, ...x });
+  const text = (maxLength) => ({ type: 'string', maxLength });
+  const range = (n) => Array.from({ length: n }, (_, i) => i);
+  // One that lists itself many times, each a little differently or not at all.
+  const itself = (n, x) => (max) => ({ D0: { anyOf: [...range(n).map((i) => ref('D0', x(i))), text(max)] } });
+  const eachOther = (n, key) => (max) => Object.fromEntries(range(n).map((i) => [`D${i}`, { [key]: [...range(n).map((j) => ref(`D${j}`)), text(max + i)] }]));
+  const fields = (n) => (max) => Object.fromEntries(range(n).map((i) => [`D${i}`, { type: 'object', properties: Object.fromEntries(range(n).map((j) => [`f${j}`, { anyOf: [ref(`D${j}`), text(max)] }])) }]));
+  const cases = [];
+  for (const n of [3, 5, 7, 12]) cases.push([`itself ${n}`, itself(n, () => ({}))], [`itself, titled ${n}`, itself(n, (i) => ({ title: `T${i}` }))], [`itself, limited ${n}`, itself(n, (i) => ({ minLength: i }))], ...['anyOf', 'oneOf', 'allOf'].map((k) => [`each other ${k} ${n}`, eachOther(n, k)]), [`fields ${n}`, fields(n)]);
+  const root = ($defs) => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', tokens: 1, inputSchema: { type: 'object', properties: { x: ref('D0') }, $defs } }] });
+  for (const [name, defs] of cases) {
+    const start = performance.now();
+    const d = diffMenus(root(defs(10)), root(defs(9)));
+    assert.ok(d.findings.length > 0, `${name}: nothing said`);
+    if (process.env.SHOW_TIMES) console.log(name, Math.round(performance.now() - start));
+    assert.ok(performance.now() - start < 15_000, `${name}: ${Math.round(performance.now() - start)} ms`);
+  }
+});

@@ -283,3 +283,18 @@ test('an optional unlock parameter runs every value it lists, null aside', () =>
     assert.deepEqual(sent, ['alpha', 'beta', 'gamma', 'alpha'].map((v) => (list ? [v] : v)), JSON.stringify(toolset));
   }
 });
+
+test('a value the schema gives is checked against its own limits before it is sent', () => {
+  const ajv = new Ajv2020({ strict: false, validateFormats: false, logger: false });
+  const str = { type: 'string' };
+  const cases = [['query', { ...str, minLength: 5 }], ['query', { ...str, minLength: 25 }], ['search', { ...str, maxLength: 3 }], ['q', { ...str, enum: [null, 'a'] }], ['q', { ...str, maxLength: 2, enum: ['long', 'b'] }], ['link', { ...str, format: 'uri', minLength: 30 }]];
+  for (const [p, schema] of cases) {
+    const menu = { toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 'find', description: 'Find.', tokens: 1, annotations: { readOnlyHint: true }, inputSchema: { type: 'object', properties: { [p]: schema }, required: [p] } }] };
+    for (const everything of [false, true]) {
+      const calls = autoScenario(menu, { everything }).scenario.steps.filter((s) => s.kind === 'call');
+      if (everything) assert.ok(calls.length > 0);
+      for (const c of calls) assert.ok(ajv.validate(schema, c.args[p]), `${JSON.stringify(schema)} got ${JSON.stringify(c.args[p])}`);
+    }
+  }
+  assert.equal(synthesizeArgs({ type: 'object', properties: { query: str }, required: ['query'] }).args.query, 'test');
+});

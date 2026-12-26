@@ -986,3 +986,22 @@ test('an open object with empty lists, a type no option fits, and a format spell
   go('3 email','review soft',f('email'),{...st,pattern:'^[^@]+@[^@]+\\.[a-z]+$'});
   go('3 none','BREAK',st,{...st,pattern:iso});
 });
+
+test('a oneOf whose one option takes anything, and an untyped option beside a list', () => {
+  const st={type:'string'},it={type:'integer'},nu={type:'number'};const ref=n=>({$ref:'#/$defs/'+n});const cl={additionalProperties:false};
+  const menu = (x, d, extra) => menuOf([{ name: 't', inputSchema: { type: 'object', properties: { x, ...(extra ? { extra: {} } : {}) }, ...(d ? { $defs: d } : {}) } }]);
+  const go = (name, want, a, b, d, d2) => {
+    const findings = diffMenus(menu(a, d), menu(b, d2 ?? d, true)).findings.filter((f) => f.rule !== 'diff/param-added' && !lastResort(f));
+    const got = findings.some((f) => f.class === 'breaking') ? 'BREAK' : findings.some((f) => f.rule === 'diff/schema-other') ? 'review' : findings.length ? 'soft' : 'silent';
+    assert.ok(want.includes(got), `${name}: ${got}, not ${want}: ${findings.map((f) => f.message).join(' | ')}`);
+  };
+  const an=(...o)=>({anyOf:o});
+  const li=(x)=>({type:'array',items:st,...x});
+  go('2 one option','soft',st,{oneOf:[true]});
+  go('2 one of two','soft',an(st,{...it,minimum:1}),{oneOf:[{description:'anything'}]});
+  go('2 two','BREAK',{},{oneOf:[{},st]});
+  go('3 untyped beside','silent soft review',an(li({}),{minLength:3}),an(li({minItems:1}),{minLength:3}));
+  go('3 same limit','silent soft review',an(li({maxItems:9}),{type:'array',maxItems:9}),an(li({maxItems:5}),{type:'array',maxItems:9}));
+  go('3 it limits lists','BREAK',an(li({}),{minItems:3}),an(li({minItems:1}),{minItems:3}));
+  go('3 other items','BREAK',an(li({}),{type:'array',items:it}),an(li({minItems:1}),{type:'array',items:it,minItems:1}));
+});

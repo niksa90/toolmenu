@@ -111,6 +111,8 @@ function leastSize(schema: JsonSchema | undefined): number {
   return Math.max(1, own + inner + items);
 }
 
+const FORMATTED: Record<string, string> = { 'date-time': DATE_TIME, date: DATE, uri: 'https://example.com', url: 'https://example.com', email: 'user@example.com' };
+
 /**
  * A value the schema itself vouches for: `const`, a `default` or `examples` value
  * that fits the type, `enum`, then by type and format. Never a guess at an ID or
@@ -123,7 +125,10 @@ export function synthesize(schema: JsonSchema | undefined, name = ''): Synthesiz
   if ('default' in schema && fits(schema.default, schema)) return { ok: true, value: schema.default };
   const example = Array.isArray(schema.examples) ? schema.examples.find((e) => fits(e, schema)) : undefined;
   if (example !== undefined) return { ok: true, value: example };
-  if (Array.isArray(schema.enum) && schema.enum.length) return { ok: true, value: schema.enum[0] };
+  if (Array.isArray(schema.enum) && schema.enum.length) {
+    const i = schema.enum.findIndex((v) => passes(v, schema) !== false);
+    return i < 0 ? { ok: false } : { ok: true, value: schema.enum[i] };
+  }
   const branches = (schema.anyOf ?? schema.oneOf) as JsonSchema[] | undefined;
   const type = Array.isArray(schema.type) ? schema.type.find((t) => t !== 'null') : schema.type;
   if (!type && Array.isArray(branches)) {
@@ -145,12 +150,10 @@ export function synthesize(schema: JsonSchema | undefined, name = ''): Synthesiz
     case 'string': {
       if (typeof schema.pattern === 'string') return { ok: false };
       const format = typeof schema.format === 'string' ? schema.format : '';
-      if (format === 'date-time') return { ok: true, value: DATE_TIME };
-      if (format === 'date') return { ok: true, value: DATE };
-      if (format === 'uri' || format === 'url') return { ok: true, value: 'https://example.com' };
-      if (format === 'email') return { ok: true, value: 'user@example.com' };
-      if (SEARCH_WORDS.test(name)) return { ok: true, value: 'test' };
-      return { ok: false };
+      const known = Object.hasOwn(FORMATTED, format) ? FORMATTED[format] : undefined;
+      // The first that keeps to the schema's lengths.
+      const value = (known ? [known, ...(/^ur[il]$/.test(format) ? [`${known}/`.padEnd(Math.min(Number(schema.minLength) || 0, 1_000), 'toolmenu-test')] : [])] : SEARCH_WORDS.test(name) ? ['test', 'testing', 'test search', 'a', 'test'.padEnd(Math.min(Number(schema.minLength) || 0, 1_000), ' test')] : []).find((v) => passes(v, schema) !== false);
+      return value === undefined ? { ok: false } : { ok: true, value };
     }
     case 'array': {
       // A required list is there to be filled: `{"urls": []}` is refused by the

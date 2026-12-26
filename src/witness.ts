@@ -100,6 +100,7 @@ function search(schema: unknown, q: Search, depth: number): unknown[] {
 }
 
 function look(schema: unknown, q: Search, depth: number): unknown[] {
+  if (q.budget.left <= 0) return [];
   const { pool, open } = q;
   const as = (v: unknown) => (isObject(v) ? v : {}) as JsonSchema & Record<string, unknown>;
   const opened = (n: JsonSchema & Record<string, unknown>) => (typeof n.$ref === 'string' ? { ...as(open?.(n.$ref)), ...n } : n);
@@ -107,16 +108,21 @@ function look(schema: unknown, q: Search, depth: number): unknown[] {
   const tried: unknown[] = [...pool];
   if (depth < 4) {
     // The node, and each option of its unions and part of its allOf, say what fields and items there are.
-    const nodes = [s, ...[s.anyOf, s.oneOf, s.allOf].flatMap((l) => (Array.isArray(l) ? l.filter(isObject).map((n) => opened(as(n))) : []))];
+    // One $ref named twice says it once.
+    const options = [s.anyOf, s.oneOf, s.allOf].flatMap((l) => (Array.isArray(l) ? l.filter(isObject) : []));
+    const met = new Set<unknown>();
+    const nodes = [s, ...options.filter((n) => typeof n.$ref !== 'string' || Object.keys(n).length > 1 || (!met.has(n.$ref) && met.add(n.$ref))).map((n) => opened(as(n)))];
     for (const n of nodes) {
       if (n !== s && (n.anyOf || n.oneOf || n.allOf)) tried.push(...search(n, q, depth + 1));
       tried.push(...objects(n, s, q, depth), ...arrays(n, q, depth));
     }
   }
+  // Building them costs too.
+  q.budget.left -= Math.ceil(tried.length / 4);
   const out: unknown[] = [];
   for (const v of tried) {
     if (q.budget.left-- <= 0) break;
-    if (passes(v, s, open) === true) out.push(v);
+    if (passes(v, s, open, q.budget) === true) out.push(v);
     if (out.length >= MAX_VALUES) break;
   }
   return out;
@@ -158,6 +164,6 @@ function arrays(n: JsonSchema, q: Search, depth: number): unknown[] {
 
 /** A value the old schema takes and the new one refuses: undefined when none of those tried is one. */
 export function lostValue(before: JsonSchema, after: JsonSchema, open: [Open?, Open?] = [], spend = budget(), pool = hints(before, after)): { value: unknown } | undefined {
-  for (const value of witnesses(before, pool, open[0], spend)) if (passes(value, after, open[1]) === false) return { value };
+  for (const value of witnesses(before, pool, open[0], spend)) if (passes(value, after, open[1], spend) === false) return { value };
   return undefined;
 }
