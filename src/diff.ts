@@ -683,7 +683,7 @@ function compareTool(old: MenuTool, t: MenuTool, { headers = false, oldHeaders =
   }
 
   const found = out.length;
-  const walk: Walk = { tool: name, out, asked: { answers: [], left: MAX_TRIALS, steps: MAX_STEPS, values: budget() }, memory: memory(), ...(expanded ? { open: [opener(old.inputSchema), opener(t.inputSchema)] as [Opener, Opener] } : {}) };
+  const walk: Walk = { tool: name, out, asked: { answers: [], left: MAX_TRIALS, steps: MAX_STEPS, values: budget() }, memory: memory(), ...(expanded ? { open: [opener(old.inputSchema), opener(t.inputSchema)] as [Opener, Opener] } : {}), ...(results ? { results } : {}) };
   const [ownA, ownB] = canonical(a!.allOf) === canonical(b!.allOf) ? [a!, b!] : besideAllOf(a!, b!);
   compareObject(walk, name, ownA, ownB, 0);
   drain(walk);
@@ -949,6 +949,8 @@ interface Walk {
   memory?: Memory;
   /** The union being compared, for the places a trial names. */
   at?: string;
+  /** Are these output schemas, the new one first (compareOutput)? */
+  results?: boolean;
 }
 
 interface Memory {
@@ -1076,7 +1078,7 @@ function sentence(head: string, tail: string, more = ''): string {
 function pathAcross(rule: string, rel: string, head: string, tail: string, node: unknown, detail: string[] | undefined, more = '', places = ''): Across {
   return {
     key: [rule, rel, head, tail, digest(shape(node)), digest(detail), places].join('\u0000'),
-    say: (count, list) => sentence(`${rel ? code(rel) : 'The input schema'}${head} in ${count}: ${list}`, tail, more),
+    say: (count, list) => sentence(`${rel ? code(rel) : rule === 'diff/output-changed' ? 'The result' : 'The input schema'}${head} in ${count}: ${list}`, tail, more),
   };
 }
 
@@ -1185,6 +1187,8 @@ function compareObject(outer: Walk, path: string, wasS: JsonSchema, isS: JsonSch
       compareSchema(w, `${path}.${p}`, oldProps[p], unlisted(newS, p), depth);
     } else if (oldReq.has(p)) {
       say(w, 'diff/param-removed', `${path}.${p}`, ' was removed', `It was required, so every existing call sends it${closed ? ', and the object now rejects properties it doesn\'t list: those calls fail validation.' : ', and the server no longer reads it.'}`, oldProps[p], { fix });
+      // Read as a result (compareOutput): a new field of a map, of another type than its values had.
+      if (w.results && isMap(newS, p)) asKey(`${path}.${p}`, oldProps[p], unlisted(newS, p));
     } else if (closed) {
       say(w, 'diff/param-removed', `${path}.${p}`, ' (optional) was removed', 'The object rejects properties it doesn\'t list, so calls that still send it fail validation.', oldProps[p], { fix });
     } else {
@@ -2565,9 +2569,17 @@ function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
   const as = (inputSchema: JsonSchema) => ({ name, inputSchema }) as MenuTool;
   const compared = (x: JsonSchema, y: JsonSchema) => compareTool(as(x), as(y), { results: true });
   // Two plain objects are compared by their fields; anything else as a field is, whole.
-  const [is, was] = byFields(before, after) ? [] : [asField(after), asField(before)];
-  const raw = is && was ? compared(is, was) : compared(after, before);
-  if (is && was && [before, after].every(plainObject)) {
+  const [is, was] = [asField(after), asField(before)];
+  const fields = byFields(before, after);
+  const raw = is && was && !fields ? compared(is, was) : compared(after, before);
+  // What the fields don't show (a pattern's values, an allOf beside them): tried on the whole.
+  if (is && was && fields) {
+    const leftover = (r: Raw) => r.place === undefined && !r.across?.key.startsWith(OF_RESULTS) && !['diff/schema-dialect', 'diff/schema-equivalent', 'diff/description'].includes(r.rule);
+    const apart = (r: Raw) => !raw.some((o) => o.rule === 'diff/output-changed' && (r.place === name || o.place === r.place));
+    const more = raw.some(leftover) ? compared(is, was).filter((r) => r.rule === 'diff/output-changed' && apart(r)) : [];
+    if (more.length) raw.splice(0, raw.length, ...raw.filter((r) => !leftover(r)), ...more);
+  }
+  if (is && was && !fields && [before, after].every(plainObject)) {
     const more = besideUnions(compared(after, before), raw, name, [before, after]);
     // The field says it better than a whole result with it.
     if (more.length) raw.splice(0, raw.length, ...raw.filter((r) => !(r.place === name && r.head?.startsWith(': can now be '))));
@@ -2658,12 +2670,17 @@ interface Shown {
   guessed: (r: Raw) => boolean;
   /** A value the new schema takes and the old one's fields, types and listed values rule out: where a finding is, or in a whole top-level field. */
   proof: (at: Raw | string) => { value: unknown; node: unknown } | undefined;
+  /** Fields whose shape changed and that weren't tried on values: too many of them. */
+  untried: () => number;
+  /** Does another part of an allOf still require the field a finding calls gone or optional? */
+  still: (r: Raw) => boolean;
   /** The top-level field a finding is about. */
   of: (place: string | undefined) => string | undefined;
 }
 
-/** How many places of one tool are tried on values. */
+/** How many places of one tool are tried on values, and how many of its top-level fields. */
 const MAX_PROOFS = 60;
+const MAX_FIELDS_PROVED = 200;
 
 /** `now` and `was` are the new and the old output schema, as the swapped comparison (compareOutput) reads them. */
 function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
@@ -2671,7 +2688,10 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
   const open: [Opener | undefined, Opener | undefined] = [w.open?.[0], w.open?.[1]];
   const opened: [Opener | undefined, Opener | undefined] = [open[0], open[1] && ((ref) => loosened(open[1]!(ref)) as JsonSchema | undefined)];
   const isSchema = (s: unknown): s is JsonSchema => !!s && typeof s === 'object' && !Array.isArray(s);
-  let left = MAX_PROOFS;
+  const left = { places: MAX_PROOFS, fields: MAX_FIELDS_PROVED };
+  let untried = 0;
+  // Limits alone changed: nothing the old fields, types and listed values rule out.
+  const sameShape = ([a, b]: [JsonSchema, JsonSchema]) => canonical(loosened(a)) === canonical(loosened(b));
   // What holds at a finding's place, where an allOf splits it over its parts: one part alone says too little.
   const split = (r: Raw): [JsonSchema[], JsonSchema[]] | undefined => {
     const [a, b] = [now, was].map((s) => partsAt(s, r.place!.slice(w.tool.length)));
@@ -2691,15 +2711,26 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       const parts = split(r);
       return !!parts && !parts[0].some((x) => parts[1].some((y) => lostValue(x, y, open)));
     },
+    untried: () => untried,
+    still(r) {
+      const place = r.place!.slice(w.tool.length);
+      const field = /\.([^.[(]+)$/.exec(place)?.[1];
+      const ways = field === undefined ? [] : partsAt(now, place.slice(0, -field.length - 1));
+      return ways.length > 0 && ways.every((parts) => parts.length > 1 && parts.some((p) => requiredNames(p).includes(field!)));
+    },
     proof(at) {
-      if (left-- <= 0) return undefined;
       const top = (p: string): [JsonSchema, JsonSchema] | undefined => {
         const [a, b] = [now, was].map((s) => (s.properties && Object.hasOwn(s.properties, p) ? asSchema(s.properties[p]) : undefined));
         return a && b && [a, b];
       };
       if (typeof at === 'string') {
         const pair = top(at);
-        const lost = pair && lostValue(pair[0], loosened(pair[1]) as JsonSchema, opened);
+        if (!pair || sameShape(pair)) return undefined;
+        if (left.fields-- <= 0) {
+          untried++;
+          return undefined;
+        }
+        const lost = lostValue(pair[0], loosened(pair[1]) as JsonSchema, opened);
         return lost && { value: lost.value, node: pair };
       }
       const place = at.place!.slice(w.tool.length);
@@ -2708,7 +2739,7 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       // An option of a union says nothing without the others: the value found for it is put
       // into a value of the whole union.
       const pair = union >= 0 && isSchema((at.node as unknown[] | undefined)?.[0]) && isSchema((at.node as unknown[])[1]) && !split(at) ? (at.node as [JsonSchema, JsonSchema]) : here;
-      if (!pair) return undefined;
+      if (!pair || sameShape(pair) || left.places-- <= 0) return undefined;
       const lost = lostValue(pair[0], loosened(pair[1]) as JsonSchema, opened);
       if (!lost) return undefined;
       if (union < 0) return { value: lost.value, node: pair };
@@ -2885,6 +2916,10 @@ function asResults(name: string, raws: Raw[], shown: Shown): Raw[] {
       rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
       continue;
     }
+    if (r.rule === 'diff/param-required' && shown.still(r)) {
+      rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
+      continue;
+    }
     const changed = (h: string, t: string, fix: string) => say(w, 'diff/output-changed', at, h, t, r.node, { fix: `${fix}, or ${BREAKING_RELEASE}.` });
     switch (r.rule) {
       case 'diff/param-required':
@@ -2963,6 +2998,10 @@ function asResults(name: string, raws: Raw[], shown: Shown): Raw[] {
   const unclear = raws.filter((r) => r.place !== undefined && ['diff/schema-other', 'diff/constraint-tightened', 'diff/constraint-relaxed', 'diff/param-type', 'diff/enum-narrowed'].includes(r.rule));
   for (const r of [...unclear].sort((x, y) => y.place!.length - x.place!.length)) prove(named(r.place!), r);
   for (const p of new Set(raws.filter((r) => r.rule !== 'diff/description').map((r) => shown.of(r.place)))) if (p !== undefined) prove(named(`${name}.${p}`), p);
+  // Said once, as a break.
+  for (const b of broken) gains['new fields'].delete(rel(b));
+  const untried = shown.untried();
+  if (untried) w.out.push({ rule: 'diff/schema-other', tool: name, message: `The result of ${code(name)} changed in too many places to try them all on values: ${untried} top-level field${untried === 1 ? '' : 's'} not checked.`, fix: 'Review the rest by hand.', across: { key: `${OF_RESULTS}untried`, say: (count, list) => `The results of ${count} (${list}) changed in too many places to try them all on values.` } });
   const written = (groups: Record<string, Set<string>>, show: (places: string[]) => string) => Object.entries(groups).filter(([, places]) => places.size).map(([what, places]) => `${what}${show([...places])}`);
   const line = (rule: string, groups: Record<string, Set<string>>, fix?: string) => {
     const what = written(groups, (places) => (places.length ? values(places) : '')).join('; ');

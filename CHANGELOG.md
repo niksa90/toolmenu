@@ -13,6 +13,8 @@
   kind of content its old schema ruled out.
 - `review` says how many breaking changes it lets by when all are below `--fail-on`. It said
   "nothing breaks callers" above a list of them.
+- `history --format github` prints a changed result as a warning, as `diff` does; `history.json`
+  lists those in `breakingWarnings`.
 
 ## 0.34.0
 

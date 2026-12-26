@@ -1035,3 +1035,26 @@ test('a oneOf whose one option takes anything, and an untyped option beside a li
   go('3 it limits lists','BREAK',an(li({}),{minItems:3}),an(li({minItems:1}),{minItems:3}));
   go('3 other items','BREAK',an(li({}),{type:'array',items:it}),an(li({minItems:1}),{type:'array',items:it,minItems:1}));
 });
+
+test('a whole result gets the verdict it would get as a field', () => {
+  // Of ordinary shapes: the wild ones include schemas that take nothing, where any verdict is a guess.
+  const menu = (outputSchema) => menuOf([{ name: 't', description: 'Does t.', inputSchema: { type: 'object' }, outputSchema }]);
+  const verdict = (a, b) => {
+    const d = diffMenus(menu(a), menu(b));
+    return `${d.findings.some((f) => f.class === 'breaking')} ${d.suggestedBump}`;
+  };
+  const counts = { breaking: 0, objects: 0 };
+  const apart = [];
+  for (let seed = 1; seed <= 700; seed++) {
+    const { before, after } = trial(seed, 1, { results: true });
+    const [a, b] = [before.properties.p, after.properties.p];
+    if (!a || !b || JSON.stringify(a) === JSON.stringify(b)) continue;
+    const root = verdict({ ...a, $defs: before.$defs }, { ...b, $defs: after.$defs });
+    const field = verdict(...[[a, before], [b, after]].map(([p, { $defs }]) => ({ type: 'object', properties: { p }, required: ['p'], $defs })));
+    if (root !== field) apart.push(`seed ${seed}: ${root}, as a field ${field}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+    if (root.startsWith('true')) counts.breaking++;
+    if (a.type === 'object' && b.type === 'object') counts.objects++;
+  }
+  assert.deepEqual(apart, []);
+  assert.ok(counts.breaking > 50 && counts.objects > 50, JSON.stringify(counts));
+});

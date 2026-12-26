@@ -287,6 +287,41 @@ test('a renamed tool whose one field changed type is still compared', () => {
   }
 });
 
+test('at the root: the values of a pattern, and a field an allOf part describes', () => {
+  const map = (type) => ({ type: 'object', patternProperties: { '^x': { type } } });
+  assert.equal(breaks(map('string'), map('integer')).length, 1);
+  const part = (...of) => ({ ...obj({ y: str }), allOf: of });
+  const typed = (id) => ({ properties: { ...(id ? { id } : {}) }, required: id ? ['id'] : [], additionalProperties: str });
+  assert.ok(breaks(part(typed(str)), part(typed({ type: ['string', 'null'] }))).length >= 1);
+});
+
+test('many limits changed do not use up the search for a break', () => {
+  const contact = (status) => ({ ...obj({ email: str, phone: str, status }, ['status']), anyOf: [{ required: ['email'] }, { required: ['phone'] }] });
+  const many = (max, status) => obj({ ...Object.fromEntries(Array.from({ length: 90 }, (_, i) => [`f${i}`, { ...str, maxLength: max }])), c: contact(status) });
+  assert.equal(breaks(many(10, str), many(20, { type: ['string', 'null'] })).length, 1);
+  // Past what is tried, it says so.
+  const wide = (status) => obj(Object.fromEntries(Array.from({ length: 230 }, (_, i) => [`c${i}`, contact(status)])));
+  assert.ok(said(diff(wide({ type: ['string', 'null'] }), wide(str))).some((m) => /30 top-level fields not checked/.test(m)));
+});
+
+test('a new field of a map must hold what the map held', () => {
+  const map = (more) => ({ type: 'object', additionalProperties: str, ...more });
+  assert.deepEqual(breaks(map({}), map({ properties: { n: { type: 'integer' } }, required: ['n'] })).map((m) => m.slice(0, 70)), ['output-changed warn/breaking: t.n changed type: string → integer. Resu']);
+  assert.deepEqual(breaks(map({}), map({ properties: { n: str }, required: ['n'] })), []);
+});
+
+test('a field one allOf part stops requiring and another still requires is still there', () => {
+  const p = (first) => obj({ p: { allOf: [first, { properties: { id: { type: 'string', pattern: 'b$' } }, required: ['id'] }] } });
+  const id = { id: { type: 'string', pattern: '^a' } };
+  assert.deepEqual(breaks(p({ properties: id, required: ['id'] }), p({ properties: id })), []);
+  assert.deepEqual(breaks(p({ properties: id, required: ['id'], additionalProperties: str }), p({ properties: {}, additionalProperties: str })), []);
+});
+
+test('the same change to the whole result of two tools is said of the results', () => {
+  const two = (outputSchema) => menuOf(['t', 'u'].map((n) => ({ ...tool(n, ['id']), outputSchema })));
+  assert.match(said(diffMenus(two(obj({ a: str })), two({ type: 'array', items: str })))[0], /^output-changed warn\/breaking: The result changed type: object → array in 2 tools/);
+});
+
 test('{} promises nothing: the same as no schema', () => {
   assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer declares an outputSchema/);
   assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now declares an outputSchema/);

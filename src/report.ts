@@ -293,7 +293,7 @@ export function formatHistory(h: HistoryResult, format: Format, outDir: string, 
     const lines = h.rows.flatMap((r) =>
       r.status === 'failed'
         ? [`::warning title=toolmenu history ${r.version} (${r.reason}${r.confidence === 'unsure' ? ' · unsure' : ''})::${ghEscape([failure(r), ...(r.fix ? [`→ Next: ${r.fix}`] : [])].join('\n'))}`]
-        : (r.diff?.breakingChanges ?? []).map((m) => `::error title=toolmenu history ${r.version}::${ghEscape(`${m} (vs ${r.diff!.from})`)}`),
+        : (r.diff?.breakingChanges ?? []).map((m) => `::${r.diff!.breakingWarnings?.includes(m) ? 'warning' : 'error'} title=toolmenu history ${r.version}::${ghEscape(`${m} (vs ${r.diff!.from})`)}`),
     );
     return [...lines, `::notice title=toolmenu history::${ghEscape(`${h.package}: ${summary.slice(2)}. ${saved}.`)}`].join('\n');
   }
