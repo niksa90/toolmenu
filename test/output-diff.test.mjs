@@ -322,6 +322,58 @@ test('the same change to the whole result of two tools is said of the results', 
   assert.match(said(diffMenus(two(obj({ a: str })), two({ type: 'array', items: str })))[0], /^output-changed warn\/breaking: The result changed type: object → array in 2 tools/);
 });
 
+test('a break read off one part of a schema is held to the whole of it', () => {
+  // Split into its own cases: every new value was allowed.
+  const open = obj({ status: { enum: ['ok', 'err'] }, data: str, error: str }, ['status']);
+  const cases = { anyOf: [obj({ status: { const: 'ok' }, data: str }), obj({ status: { const: 'err' }, error: str })] };
+  for (const at of [(p) => p, (p) => obj({ p }), (p) => obj({ rows: { type: 'array', items: p } })]) assert.deepEqual(breaks(at(open), at(cases)), []);
+  // A union beside the fields still guarantees one.
+  const oneOf = [1, 2].map((k) => obj({ k: { const: k }, id: str }));
+  const base = (props, required) => ({ ...obj(props, required), oneOf });
+  const n = { type: 'integer' };
+  for (const next of [base({ n }), base({ id: str, n }, ['n']), base({ id: { type: ['string', 'null'] }, n })]) {
+    assert.deepEqual(breaks(base({ id: str, n }), next), []);
+    assert.deepEqual(breaks(obj({ p: base({ id: str, n }) }), obj({ p: next })), []);
+  }
+  assert.equal(breaks(base({ id: str, n }), base({ id: str })).length, 1);
+});
+
+test('a break among many required fields, or beside a deep one, is found', () => {
+  const p = (status, count) => obj({ p: { ...obj({ ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`f${i}`, str])), deep: obj({ a: obj({ b: obj({ c: obj({ d: str }) }) }) }), email: str, phone: str, status }, [...Array.from({ length: count }, (_, i) => `f${i}`), 'deep', 'status']), anyOf: [{ required: ['email'] }, { required: ['phone'] }] } });
+  for (const count of [3, 60]) assert.equal(breaks(p(str, count), p({ type: ['string', 'null'] }, count)).length, 1);
+  const map = (type) => obj({ ...Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`f${i}`, str])) }, undefined, { patternProperties: { '^x': { type } } });
+  assert.equal(breaks(map('string'), map('integer')).length, 1);
+});
+
+test('a renamed tool that stops declaring its result, or returns a union', () => {
+  const t = (name, outputSchema) => menuOf([{ ...tool(name, ['id']), outputSchema }]);
+  const rename = (a, b) => said(diffMenus(t('get_a', a), t('get_b', b))).filter((m) => !/tool-renamed/.test(m)).join('\n');
+  assert.match(rename(obj({ id: str }), {}), /output-changed .*no longer declares/);
+  assert.match(rename({}, obj({ id: str })), /now declares/);
+  assert.match(rename(obj({ id: str, n: str }), { anyOf: [obj({ id: str, n: str }), obj({ err: str })] }), /output-changed .*err/);
+});
+
+test('a field called $id, one change said once, new fields beside a nested union, and outputSchema: false', () => {
+  const either = (v) => ({ type: 'object', anyOf: [obj({ $id: str, v }), obj({ w: str })] });
+  assert.equal(breaks(either(str), either({ type: ['string', 'null'] })).length, 1);
+  const cases = [obj({ status: { const: 'ok' } }), obj({ status: { const: 'err' } })];
+  assert.equal(breaks(obj({ id: str, n: str }), { ...obj({ id: str }), anyOf: cases }).filter((m) => /n is no longer/.test(m)).length, 1);
+  const p = (more = {}) => obj({ p: { ...obj({ a: str, b: str, ...more }, Object.keys(more)), anyOf: [{ required: ['a'] }, { required: ['b'] }] } });
+  assert.deepEqual(said(diff(p(), p({ c: str }))), ['output-added info/minor: The result of t: new fields: p.c.']);
+  const t0 = (more) => menuOf([{ ...tool('t', ['id']), ...more }]);
+  assert.match(said(diffMenus(t0({}), t0({ outputSchema: false })))[0], /^schema-other .*now declares/);
+});
+
+test('a break in a later option of a union, and beside one that is never taken', () => {
+  const legacy = (project) => obj({ p: { oneOf: Array.from({ length: 12 }, (_, i) => obj({ kind: { const: `k${i}` }, name: str, ...(i === 9 ? { project } : { other: str }) }, undefined, { additionalProperties: false })) } });
+  assert.match(breaks(legacy(str), legacy({ type: ['string', 'null'] }))[0], /t\.p\(kind="k9"\)\.project changed type/);
+  const never = (rules) => obj({ p: { anyOf: [{ anyOf: [{ not: {} }, obj({ enabled: { type: 'boolean' }, rules }, undefined, { additionalProperties: false })] }, { type: 'null' }] } });
+  assert.equal(breaks(never({ type: 'array', items: str }), never({ type: ['array', 'null'], items: str })).length, 1);
+  // The union beside it takes only the methods it lists: a longer list there adds nothing.
+  const method = (list) => ({ ...obj({ method: { enum: list }, a: str }, ['method']), oneOf: [{ properties: { method: { enum: ['x'] } }, required: ['a'] }, { properties: { method: { enum: ['y'] }, a: { not: {} } } }] });
+  assert.deepEqual(breaks(method(['x', 'y']), method(['x', 'y', 'z'])), []);
+});
+
 test('{} promises nothing: the same as no schema', () => {
   assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer declares an outputSchema/);
   assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now declares an outputSchema/);

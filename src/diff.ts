@@ -1430,6 +1430,12 @@ function compareSchema(w: Walk, at: string, rawBefore: JsonSchema, rawAfter: Jso
   // Whether one covers the other, their text says nothing about.
   const text = (s: JsonSchema) => canonical(w.trial ? shape(undescribed(s)) : s);
   if ((unionOf(before) || before.allOf) && text(before) === text(after) && !canonical(before).includes('"$ref"')) return;
+  // Fields beside a union that stayed as it was: a result is compared by them.
+  const unions = (s: JsonSchema) => canonical([s.anyOf, s.oneOf]);
+  if (w.results && unionOf(before) && unions(before) === unions(after) && hasProperties(before) && hasProperties(after)) {
+    const [a, b] = [before, after].map(({ anyOf: _any, oneOf: _one, ...own }) => own as JsonSchema);
+    if (typeOf(a) === typeOf(b)) return compareSchema(w, at, a, b, depth);
+  }
   // Beside a union, a schema with an allOf is one option among others.
   if (canonical(before.allOf) !== canonical(after.allOf) && !unionOf(before) === !unionOf(after)) return compareAllOf(w, at, before, after, depth);
   const oldOptions = unionOf(before);
@@ -2560,7 +2566,7 @@ function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
   if (canonical(before) === canonical(after)) return [];
   const name = t.name;
   if (before === undefined || after === undefined) {
-    const [rule, what, whats, why, fix] = after
+    const [rule, what, whats, why, fix] = after !== undefined
       ? ['diff/schema-other', 'now declares an outputSchema', 'now declare an outputSchema', 'Clients that validate structured output will check results against it.', 'Check that what the tool returns matches it.']
       : ['diff/output-changed', 'no longer declares an outputSchema', 'no longer declare an outputSchema', 'Clients that relied on structured output get none described.', `Keep declaring it, or ${BREAKING_RELEASE}.`];
     const across = { key: `${OF_RESULTS}${what}`, say: (count: string, list: string) => `${count[0].toUpperCase()}${count.slice(1)} ${whats}: ${list}. ${why}` };
@@ -2636,8 +2642,10 @@ function byFields(before: JsonSchema, after: JsonSchema): boolean {
  */
 function besideUnions(fields: Raw[], whole: Raw[], name: string, schemas: JsonSchema[]): Raw[] {
   const spoken = new Set(schemas.flatMap((s) => fieldNames(rootUnions(s)).concat(unionRequired(rootUnions(s)))));
-  const known = new Set(whole.map((r) => r.message));
-  return fields.filter((r) => r.rule === 'diff/output-changed' && r.place?.startsWith(`${name}.`) && !known.has(r.message) && ![...spoken].some((p) => r.place === `${name}.${p}` || (r.place!.startsWith(`${name}.${p}`) && /^[.[(]/.test(r.place!.slice(name.length + 1 + p.length)))));
+  // `t(object{id,n}).n` and `t.n` are one field.
+  const plain = (r: Raw) => `${r.place!.replace(OPTION, '')}\u0000`;
+  const known = new Set(whole.filter((r) => r.place !== undefined && r.rule === 'diff/output-changed').map(plain));
+  return fields.filter((r) => r.rule === 'diff/output-changed' && r.place?.startsWith(`${name}.`) && !known.has(plain(r)) && ![...spoken].some((p) => r.place === `${name}.${p}` || (r.place!.startsWith(`${name}.${p}`) && /^[.[(]/.test(r.place!.slice(name.length + 1 + p.length)))));
 }
 
 function unionRequired(node: unknown): string[] {
@@ -2655,9 +2663,12 @@ function asField(s: JsonSchema): JsonSchema | undefined {
   if (typeof s !== 'object' || Array.isArray(s)) return undefined;
   const { $schema, $defs, definitions, $id: _id, ...whole } = structuredClone(s) as Record<string, unknown>;
   const out = Object.fromEntries(Object.entries({ type: 'object', properties: { [WHOLE]: whole }, required: [WHOLE], $schema, $defs, definitions }).filter(([, v]) => v !== undefined)) as JsonSchema;
-  if (/"\$(id|anchor|dynamicRef|recursiveRef|dynamicAnchor|recursiveAnchor)":/.test(JSON.stringify(out))) return undefined;
-  for (const { node } of indexSchema(out).refs) {
+  const index = indexSchema(out);
+  if (index.refs.some(({ node }) => '$dynamicRef' in node || '$recursiveRef' in node)) return undefined;
+  for (const { node, base } of index.refs) {
     const at = node as { $ref?: unknown };
+    // One inside a resource of its own (a nested $id) means that resource.
+    if (base !== LOCAL) continue;
     if (typeof at.$ref !== 'string' || !/^#($|\/)/.test(at.$ref)) return undefined;
     if (!/^#\/(\$defs|definitions)\//.test(at.$ref)) at.$ref = `#/properties/${WHOLE}${at.$ref.slice(1)}`;
   }
@@ -2672,8 +2683,8 @@ interface Shown {
   proof: (at: Raw | string) => { value: unknown; node: unknown } | undefined;
   /** Fields whose shape changed and that weren't tried on values: too many of them. */
   untried: () => number;
-  /** Does another part of an allOf still require the field a finding calls gone or optional? */
-  still: (r: Raw) => boolean;
+  /** Do values say no to a break read off one part of a schema: what stands beside it still rules it out, or the old one allowed it? */
+  disproved: (r: Raw) => boolean;
   /** The top-level field a finding is about. */
   of: (place: string | undefined) => string | undefined;
 }
@@ -2686,9 +2697,9 @@ const MAX_FIELDS_PROVED = 200;
 function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
   const of = parameterOf(w.tool, now, was);
   const open: [Opener | undefined, Opener | undefined] = [w.open?.[0], w.open?.[1]];
-  const opened: [Opener | undefined, Opener | undefined] = [open[0], open[1] && ((ref) => loosened(open[1]!(ref)) as JsonSchema | undefined)];
+  const opened: [Opener | undefined, Opener | undefined] = [open[0], open[1] && ((ref) => loosened(open[1]!(ref), true) as JsonSchema | undefined)];
   const isSchema = (s: unknown): s is JsonSchema => !!s && typeof s === 'object' && !Array.isArray(s);
-  const left = { places: MAX_PROOFS, fields: MAX_FIELDS_PROVED };
+  const left = { places: MAX_PROOFS, fields: MAX_FIELDS_PROVED, claims: MAX_FIELDS_PROVED };
   let untried = 0;
   // Limits alone changed: nothing the old fields, types and listed values rule out.
   const sameShape = ([a, b]: [JsonSchema, JsonSchema]) => canonical(loosened(a)) === canonical(loosened(b));
@@ -2703,6 +2714,21 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
     const [a, b] = [now, was].map((s) => partsAt(s, place).map((parts) => (parts.length > 1 ? { allOf: parts } : parts[0]) as JsonSchema));
     return a.length && b.length ? [a.length > 1 ? { anyOf: a } : a[0], b.length > 1 ? { anyOf: b } : b[0]] : undefined;
   };
+  const union = (s: JsonSchema): boolean => !!(s.anyOf || s.oneOf || (Array.isArray(s.allOf) && s.allOf.some((p) => union(asSchema(p)))));
+  // A value ruled out at a place is ruled out for good only when no union around it allowed it:
+  // from the nearest out to the whole result, it's put into a value of each.
+  const lifted = (place: string, inner: number, value: unknown): boolean => {
+    const steps = [...place.matchAll(STEP)].map((m) => m.index).filter((i) => i < inner);
+    for (const at of steps.reverse()) {
+      const owner = both(place.slice(0, at));
+      if (place[at] !== '(' && !(owner && owner.some(union))) continue;
+      const under = place.slice(at, inner);
+      const whole = owner && fitsUnder(under[0] === '.' ? trimmed(...owner, /^\.([^.[(]+)/.exec(under)?.[1]) : owner, under, value, opened);
+      if (!whole) return false;
+      [inner, value] = [at, whole.value];
+    }
+    return true;
+  };
   return {
     of,
     // Two parts of an allOf that both limit a field say more together than either does: there
@@ -2712,11 +2738,43 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       return !!parts && !parts[0].some((x) => parts[1].some((y) => lostValue(x, y, open)));
     },
     untried: () => untried,
-    still(r) {
+    disproved(r) {
       const place = r.place!.slice(w.tool.length);
+      if (/^: no longer accepts the `.+` option$/.test(r.head!)) {
+        const here = both(place);
+        if (!here || left.claims-- <= 0) return false;
+        // A value of the option, if there is one: does the old schema take each?
+        const old = loosened(here[1], true) as JsonSchema;
+        const values = witnesses(r.node, hints(r.node, here[1]), open[0]);
+        return values.length > 0 && values.every((v) => passes(v, old, opened[1]) === true);
+      }
       const field = /\.([^.[(]+)$/.exec(place)?.[1];
-      const ways = field === undefined ? [] : partsAt(now, place.slice(0, -field.length - 1));
-      return ways.length > 0 && ways.every((parts) => parts.length > 1 && parts.some((p) => requiredNames(p).includes(field!)));
+      const around = field === undefined ? undefined : both(place.slice(0, -field.length - 1));
+      // Only a union or an allOf beside the field can say more of it.
+      if (!around || !around.some((s) => s.allOf || s.anyOf || s.oneOf) || left.claims-- <= 0) return false;
+      const [a, b] = trimmed(around[0], around[1], field);
+      const objects = samples(a, hints(a, b), open[0]).filter((v): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v));
+      if (r.rule === 'diff/param-required') {
+        const ways = partsAt(now, place.slice(0, -field!.length - 1));
+        if (ways.length && ways.every((parts) => parts.length > 1 && parts.some((p) => requiredNames(p).includes(field!)))) return true;
+      }
+      if (!objects.length) return false;
+      if (r.rule === 'diff/param-required') {
+        return objects.every((v) => {
+          const { [field!]: _gone, ...others } = v;
+          return passes(others, a, open[0]) === false;
+        });
+      }
+      const pair = r.node as unknown[];
+      if (!Array.isArray(pair) || !pair.every(isSchema)) return false;
+      const old = loosened(pair[1]);
+      const lost = witnesses(pair[0], hints(...pair), open[0]).filter((v) => passes(v, old, opened[1]) === false).slice(0, 4);
+      // Another option that doesn't list the field and is closed never allowed it.
+      const whole = loosened(b, true);
+      return lost.length > 0 && lost.every((x) => objects.every((v) => {
+        const next = { ...v, [field!]: x };
+        return passes(next, a, open[0]) === false || passes(next, whole, opened[1]) === true;
+      }));
     },
     proof(at) {
       const top = (p: string): [JsonSchema, JsonSchema] | undefined => {
@@ -2730,43 +2788,79 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
           untried++;
           return undefined;
         }
-        const lost = lostValue(pair[0], loosened(pair[1]) as JsonSchema, opened);
-        return lost && { value: lost.value, node: pair };
+        const [a, b] = trimmed(...pair);
+        const lost = lostValue(a, loosened(b) as JsonSchema, opened);
+        return lost && lifted(`.${at}`, `.${at}`.length, lost.value) ? { value: lost.value, node: pair } : undefined;
       }
       const place = at.place!.slice(w.tool.length);
-      const union = place.indexOf('(');
+      const option = place.includes('(');
       const here = both(place);
       // An option of a union says nothing without the others: the value found for it is put
       // into a value of the whole union.
-      const pair = union >= 0 && isSchema((at.node as unknown[] | undefined)?.[0]) && isSchema((at.node as unknown[])[1]) && !split(at) ? (at.node as [JsonSchema, JsonSchema]) : here;
+      const pair = option && isSchema((at.node as unknown[] | undefined)?.[0]) && isSchema((at.node as unknown[])[1]) && !split(at) ? (at.node as [JsonSchema, JsonSchema]) : here;
       if (!pair || sameShape(pair) || left.places-- <= 0) return undefined;
-      const lost = lostValue(pair[0], loosened(pair[1]) as JsonSchema, opened);
+      const [a, b] = option ? pair : trimmed(...pair);
+      const lost = lostValue(a, loosened(b) as JsonSchema, opened);
       if (!lost) return undefined;
-      if (union < 0) return { value: lost.value, node: pair };
-      // From the nearest union out to the outermost.
-      const unions = [...place.matchAll(OPTION)].map((m) => m.index);
-      let [inner, value]: [number, unknown] = [place.length, lost.value];
-      for (const at of unions.reverse()) {
-        const owner = both(place.slice(0, at));
-        const whole = owner && fitsUnder(owner, place.slice(at, inner), value, opened);
-        if (!whole) return undefined;
-        [inner, value] = [at, whole.value];
-      }
-      return { value: lost.value, node: pair };
+      return lifted(place, place.length, lost.value) ? { value: lost.value, node: pair } : undefined;
     },
   };
 }
 
+/** Findings of a swapped comparison that say a result can break its reader. */
+const BREAKS_RESULTS = new Set(['diff/param-required', 'diff/param-type', 'diff/enum-narrowed']);
+
+/**
+ * Both schemas without the fields that are the same in each and that nothing beside them
+ * speaks of: values are looked for in what changed, however many fields stand around it.
+ */
+function trimmed(a: JsonSchema, b: JsonSchema, keep?: string, depth = 0): [JsonSchema, JsonSchema] {
+  if (depth > 20) return [a, b];
+  if (isPlain(a.items) && isPlain(b.items) && !a.prefixItems && !b.prefixItems) {
+    const [x, y] = trimmed(a.items as JsonSchema, b.items as JsonSchema, undefined, depth + 1);
+    [a, b] = [{ ...a, items: x }, { ...b, items: y }];
+  }
+  if (!hasProperties(a) || !hasProperties(b)) return [a, b];
+  const beside = JSON.stringify([a, b].map(({ properties: _p, required: _r, ...others }) => others));
+  const [ra, rb] = [a, b].map((s) => new Set(requiredNames(s)));
+  const [pa, pb] = [{ ...a.properties }, { ...b.properties }] as Record<string, JsonSchema>[];
+  const cut = new Set<string>();
+  for (const p of Object.keys(pa)) {
+    if (!Object.hasOwn(pb, p) || p === keep) continue;
+    if (canonical(pa[p]) !== canonical(pb[p])) {
+      const [x, y] = trimmed(asSchema(pa[p]), asSchema(pb[p]), undefined, depth + 1);
+      for (const [into, s] of [[pa, x], [pb, y]] as const) Object.defineProperty(into, p, { value: s, enumerable: true, configurable: true, writable: true });
+    } else if (ra.has(p) === rb.has(p) && !beside.includes(JSON.stringify(p))) {
+      cut.add(p);
+      delete pa[p];
+      delete pb[p];
+    }
+  }
+  const without = (s: JsonSchema, properties: Record<string, JsonSchema>) => ({ ...s, properties, ...(Array.isArray(s.required) ? { required: requiredNames(s).filter((p) => !cut.has(p)) } : {}) }) as JsonSchema;
+  return [without(a, pa), without(b, pb)];
+}
+
+const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
 /** An option of a union in a finding's place: `(object{id,n})`. */
 const OPTION = /\([^()]*(?:\([^()]*\)[^()]*)*\)/g;
+/** One step of a place: an option, an item, a field. */
+const STEP = /\([^()]*(?:\([^()]*\)[^()]*)*\)|\[\d*\]|\.[^.[(]+/g;
+
+/** Values a schema takes, a few from every option of its unions: the first ones alone would fill the list. */
+function samples(s: JsonSchema, pool: unknown[], open: Opener | undefined, depth = 0): unknown[] {
+  const options = depth > 3 ? [] : [s.anyOf, s.oneOf].flatMap((l) => (Array.isArray(l) ? l.map(asSchema) : [])).slice(0, 60);
+  const each = options.flatMap((o) => samples(o, pool, open, depth + 1).slice(0, 6)).filter((v) => passes(v, s, open) === true);
+  return [...each, ...witnesses(s, pool, open)];
+}
 
 /** A value the new union takes with this one in it, at a place under it, that the old union rules out. */
 function fitsUnder([now, was]: [JsonSchema, JsonSchema], place: string, value: unknown, open: [Opener | undefined, Opener | undefined]): { value: unknown } | undefined {
   const steps = place.replace(OPTION, '').match(/\[\d*\]|\.[^.[]+/g) ?? [];
-  const old = loosened(was) as JsonSchema;
+  const old = loosened(was, true) as JsonSchema;
   const refused = (v: unknown) => passes(v, now, open[0]) === true && passes(v, old, open[1]) === false;
   if (!steps.length) return refused(value) ? { value } : undefined;
-  for (const v of witnesses(now, hints(now, was), open[0])) {
+  for (const v of samples(now, hints(now, was), open[0])) {
     const copy = structuredClone(v);
     let at = copy as Record<string, unknown>;
     for (const [i, step] of steps.entries()) {
@@ -2833,16 +2927,22 @@ const NOT_SHAPE = new Set([
   'not', 'if', 'then', 'else', 'dependentRequired', 'dependentSchemas', 'dependencies', 'unevaluatedProperties', 'unevaluatedItems',
 ]);
 
-/** A schema by its fields, types and listed values alone: no limits, any further field, and a oneOf as an anyOf. */
-function loosened(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(loosened);
+/** A schema by its fields, types and listed values alone: no limits, any further field (unless `closed`: as it says), and a oneOf as an anyOf. */
+function loosened(node: unknown, closed = false): unknown {
+  const go = (n: unknown) => loosened(n, closed);
+  if (Array.isArray(node)) return node.map(go);
   if (!node || typeof node !== 'object') return node;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(node)) {
-    if (NOT_SHAPE.has(k) || (v === false && (k === 'additionalProperties' || k === 'additionalItems' || k === 'items'))) continue;
+    // `not: {}` is zod's never: no limit, but no value at all.
+    if (k === 'not' && (v === true || (isPlain(v) && !Object.keys(v).length))) {
+      out[k] = v;
+      continue;
+    }
+    if (NOT_SHAPE.has(k) || (v === false && !(closed && k === 'additionalProperties') && (k === 'additionalProperties' || k === 'additionalItems' || k === 'items'))) continue;
     if (k === 'enum' || k === 'const' || k === 'required' || k === 'default' || k === 'examples') out[k] = v;
-    else if (SCHEMA_MAPS.has(k) && v && typeof v === 'object' && !Array.isArray(v)) out[k] = mapValues(v as Record<string, unknown>, loosened);
-    else out[k] = loosened(v);
+    else if (SCHEMA_MAPS.has(k) && v && typeof v === 'object' && !Array.isArray(v)) out[k] = mapValues(v as Record<string, unknown>, go);
+    else out[k] = go(v);
   }
   if (Array.isArray(out.oneOf) && out.anyOf === undefined) {
     out.anyOf = out.oneOf;
@@ -2859,14 +2959,16 @@ function loosened(node: unknown): unknown {
  * `get_quote(id)` are too: do their results share half the old one's fields, or more?
  */
 function unlikeResults(from: MenuTool, to: MenuTool): boolean {
-  if (!from.outputSchema || !to.outputSchema) return false;
+  if (declared(from.outputSchema) === undefined || declared(to.outputSchema) === undefined) return false;
   let [x, y] = [from, to].map((t) => resolveRefs(t.outputSchema));
-  const names = (s: JsonSchema | undefined) => Object.keys(s?.properties ?? {});
+  // Its fields, and those of a union's options.
+  const names = (s: JsonSchema | undefined): string[] => [...new Set([...Object.keys(s?.properties ?? {}), ...[s?.anyOf, s?.oneOf].flatMap((l) => (Array.isArray(l) ? l.flatMap((o) => Object.keys(asSchema(o).properties ?? {})) : []))])];
+  const wraps = (s: JsonSchema | undefined) => names(s).length === 1 && Object.keys(s?.properties ?? {}).length === 1;
   // A list, or the one field a result is wrapped in (FastMCP's `result`): what it holds is what they return.
   let wrapped = false;
   for (let i = 0; i < 8; i++) {
     if (x?.items && y?.items) [x, y] = [asSchema(x.items), asSchema(y.items)];
-    else if (names(x).length === 1 && names(y).length === 1 && names(x)[0] === names(y)[0]) {
+    else if (wraps(x) && wraps(y) && names(x)[0] === names(y)[0]) {
       [x, y] = [x, y].map((s) => asSchema(s!.properties![names(s)[0]]));
       wrapped = true;
     }
@@ -2874,7 +2976,8 @@ function unlikeResults(from: MenuTool, to: MenuTool): boolean {
   }
   const [a, b] = [names(x), names(y)];
   // The same one field, now of another type, is a change to say.
-  if (!a.length || !b.length) return wrapped ? false : typeOf(x ?? {}) !== typeOf(y ?? {});
+  const [tx, ty] = [typeOf(x ?? {}), typeOf(y ?? {})];
+  if (!a.length || !b.length) return !wrapped && !!tx && !!ty && tx !== ty;
   return a.filter((n) => b.includes(n)).length * 2 < a.length;
 }
 
@@ -2916,7 +3019,7 @@ function asResults(name: string, raws: Raw[], shown: Shown): Raw[] {
       rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
       continue;
     }
-    if (r.rule === 'diff/param-required' && shown.still(r)) {
+    if (BREAKS_RESULTS.has(r.rule) && shown.disproved(r)) {
       rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
       continue;
     }

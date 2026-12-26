@@ -15,6 +15,9 @@ const MAX_TEXT = 300;
 const LONG_TEXTS = 12;
 const MAX_LONG = 100_000;
 const MAX_ITEMS = 20;
+/** The fields of an object that get values: every required one, or it has none at all. */
+const MAX_FIELDS = 30;
+const MAX_REQUIRED = 200;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -148,7 +151,7 @@ function objects(n: JsonSchema, node: JsonSchema, q: Search, depth: number): unk
   });
   const unnamed = n.additionalProperties === undefined ? q.names.filter((p) => !Object.hasOwn(properties, p)).flatMap((p) => [0, 'a', null].map((v) => ({ [p]: v }))) : [];
   if (!names.length && !required.size) return [{}, ...unnamed, ...extra.map((v) => ({ key: v })), ...patterned];
-  const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, search(Object.hasOwn(properties, p) ? properties[p] : {}, q, depth + 1)]));
+  const values = new Map([...new Set([...required, ...names])].slice(0, Math.max(MAX_FIELDS, Math.min(required.size, MAX_REQUIRED))).map((p) => [p, search(Object.hasOwn(properties, p) ? properties[p] : {}, q, depth + 1)]));
   const of = (list: Iterable<string>) => Object.fromEntries([...list].flatMap((p) => (values.get(p)?.length ? [[p, values.get(p)![0]]] : [])));
   const [least, most] = [of(required), of(values.keys())];
   return [least, most, ...[...unnamed, ...patterned].map((v) => ({ ...least, ...v })), ...[...values].flatMap(([p, vs]) => vs.slice(0, 16).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
