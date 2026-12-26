@@ -46,6 +46,15 @@ notice with its token change ("accepts the same input: ~899 tokens fewer"), and 
 breaking change inside `$defs` is breaking. A schema change no rule classifies is
 never silent: it's a `diff/schema-other` "review it".
 
+Beside the comparison, `diff` tries values on each parameter: the ones both schemas list, and
+those on and next to every limit. One that passed and now fails is breaking, whatever the
+comparison made of the rest. A limit that got tighter where nothing tried is refused (a `not`
+held it already) is a "review it". So is a narrower option of a union that also takes any
+object: calls that send the old one still validate.
+
+Definitions that name each other are followed so far and no further. Past that, a parameter is
+a "review it" too.
+
 A limit is judged by the values it lets through, not by the keyword: `minimum: 1` →
 `exclusiveMinimum: 0` on an integer is no change, and a `maxLength` added to an enum is
 breaking only if one of the enum's values is longer. Whether one `pattern` accepts all
