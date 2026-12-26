@@ -53,5 +53,6 @@ test('diff reads boolean schemas for what they accept: true is anything, false n
   assert.deepEqual(diffMenus(t(true), t(true)).findings, []);
   assert.deepEqual(diffMenus(t(true), t({ type: 'string' })).findings.map((f) => f.rule), ['diff/param-type'], 'anything → strings narrows');
   assert.deepEqual(diffMenus(t({ type: 'string' }), t(true)).findings.map((f) => f.rule), ['diff/type-widened']);
-  assert.deepEqual(diffMenus(t(true), t(false)).findings.map((f) => f.rule), ['diff/schema-other'], 'never silent');
+  assert.deepEqual(diffMenus(t(true), t(false)).findings.map((f) => f.rule), ['diff/param-type'], 'nothing gets through any more');
+  assert.deepEqual(diffMenus(t(false), t(true)).findings.map((f) => f.rule), ['diff/type-widened']);
 });

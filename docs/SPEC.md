@@ -543,6 +543,14 @@ Things building `snapshot` settled or changed. The spec above is updated to matc
   route on the header see the change, so the finding names the old and new header.
 - **Empty or invalid schemas aren't compared** parameter by parameter: that
   produced 17 false breaking changes on real data. Reported as `diff/schema-other`.
+- **Limits on values** (added 2026-12-24): `minimum`, `maxLength`, `pattern`, `minItems` and
+  the rest were a `diff/schema-other` notice, so a release that lowered a `maximum` was
+  suggested as a patch and `review` accepted it. Tightened or added is
+  `diff/constraint-tightened` (error, breaking); loosened is `diff/constraint-relaxed`
+  (info, minor). Judged by the values let through. A changed `pattern` stays a "review it".
+  `test/soundness.mjs` checks the promise behind "breaking" on random schema pairs, with
+  Ajv as the referee: when a call that passed the old schema fails the new one, `diff` says
+  breaking or "review it".
 - **Renames:** one removed + one added tool with the same non-empty parameter names,
   types and required set, and only when exactly one candidate matches.
 - **Version checks:** under 1.0.0 a minor bump may carry breaking changes (see below). Calendar

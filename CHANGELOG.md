@@ -2,8 +2,55 @@
 
 ## Unreleased
 
+### New
+
+- **`diff` and `review` judge limits on values.** `diff/constraint-tightened` (error,
+  breaking) says a parameter's `maximum`, `maxLength`, `pattern`, `minItems` or another
+  limit was added or tightened, and which calls stop working; `diff/constraint-relaxed`
+  (info, minor) is the other way. Until now `maximum` 100 → 50 was a "review it" notice: `diff`
+  suggested a patch bump and `review` accepted the menu. **A CI job that runs either can
+  start failing on such a change.**
+
 ### Changes
 
+- A change inside a union option that stands beside one taking any object (Notion's block and rich
+  text lists) breaks no call: it's a "review it" that says so, not a breaking change.
+- **`diff` reads more spellings as the same schema**: `allOf` around one schema (pydantic),
+  an enum written as a `oneOf` of titled `const`s, `const` and a one-value `enum`, a type
+  list and the `anyOf` that says the same, a pair of strings as a tuple or as a list of two,
+  all six types and no type at all. Each could read as a breaking change.
+- A union that opens to any value is one `diff/type-widened`. `diff` said its options were no
+  longer accepted, a false breaking change between two mongodb-mcp-server releases.
+- A union option split in two, its listed values shared between them, is no longer a narrowed
+  enum (`@sentry/mcp-server` 4.9.0).
+- `diff` compares an object that gains its first `properties` or `required`, a map's values
+  (`additionalProperties: { … }`), schemas that are just `true` or `false`, and a parameter
+  named like something every JavaScript object has (`constructor`). A changed `title`,
+  `examples`, `deprecated` or `x-google-enum-descriptions` inside a schema is `diff/description`, not an
+  unclassified keyword; so is text inside an `allOf` part, a `$ref`'s target or a tuple's place.
+- `diff` follows a recursive `$ref` to compare it with what replaced it, and checks an enum's
+  values one by one against the new schema: an enum loosened to a type that takes them all is
+  safe, a type that doesn't is breaking.
+- A `format` dropped is `diff/constraint-relaxed`. A length that only repeats what the `pattern`
+  beside it says (24 characters, on a 24-character pattern) is no change.
+- Tuples are compared place by place. A changed `if`/`then` rule in an `allOf` stays a "review it",
+  and the rest of the parameter is compared beside it.
+- `diff` tries values, from the limits and lists in both schemas, on each parameter it found no
+  breaking change in: one that passed and now fails is `diff/constraint-tightened`.
+- `diff` reads `patternProperties` by the names each pattern matches, and a map whose one pattern
+  matches every name (TypeBox's records) as `additionalProperties`.
+- A `oneOf` option that takes more than it did, next to one it may now overlap, is a "review it".
+- **`session --call-everything` makes up values the schema accepts**: strings that match the
+  `pattern`, `format` and lengths, numbers within bounds, arrays as long as `minItems`, and
+  parameters behind a `$ref` or `allOf`. On the 308 menus the bench keeps, 325 of 7,206
+  made-up calls broke the tool's own schema; now none do. `--auto` also follows a `$ref` to the
+  values it gives.
+- A search word, date, URL or email that `session --auto` and `--call-everything` fill in is
+  checked against the parameter's own lengths first, and an enum's first value against its type.
+- `session --save-scenario` and `--init` quote tool and parameter names in the YAML they write.
+  One named `null` or `a: b` gave a file that didn't replay, and one with a newline could add
+  steps of its own. A file saved from `--call-everything` now says `allow_writes: true`: its
+  own steps were refused without it.
 - **The SDK client's rejection of a 2026-07-28 result says which clients it reaches.**
   `spec/schema`, `lists/resource-read-schema`, `session/result-type` and
   `session/header-mismatch` said clients built on the official SDK list no tools, can't

@@ -1,13 +1,16 @@
+import { requiredNames } from './schema-spelling.js';
+import { commentText, yamlText } from './yaml-text.js';
 import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
 import { cacheBreak, canonical, compareMenus, type ToolChange } from './compare.js';
 import { listTools, type Connection, type Elicitation, type Target } from './connect.js';
 import { AfterInputError, callWithInput, MAX_CONTINUATIONS, MAX_ROUNDS, type InputKind, type InputTrace } from './mrtr.js';
+import { resolveRefs } from './diff.js';
 import { buildMenu, toolDefinition } from './menu.js';
 import { connectPatiently, isContainerWrapper, MAIN_SEED, probeMenu, probeSameEra, probeVariance, seeded } from './probe.js';
 import { outsideModel, varianceFinding } from './rules/determinism.js';
 import { classifyFailure, connectionLost, errorWords, structuredError, FAILURE_LABELS, httpStatus, patiently, RATE_LIMIT_WAITS_MS, quotedSentence, RATE_LIMITED, serverWords, SETUP_FAILURES, setupFailureAdvice, tooMany, waitedFor, whyNot, type FailureClass } from './failures.js';
-import type { Era, Finding, Menu, MenuTool, Severity } from './types.js';
+import type { Era, Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { leadingJson } from './catalog.js';
 import { allDifferences, describeToolDifference } from './difference.js';
@@ -1570,10 +1573,19 @@ function isWriteLike(t: MenuTool): boolean {
   return verb !== undefined && WRITE_VERBS.has(verb);
 }
 
+/** A parameter's schema with its $refs followed, and without the null beside it: pydantic writes an enum as a $ref, and an optional one as an anyOf with null. */
+function paramSchema(tool: MenuTool, param: string): MenuTool['inputSchema'] {
+  const schema = resolveRefs(tool.inputSchema)?.properties?.[param];
+  const options = schema?.anyOf ?? schema?.oneOf;
+  const real = Array.isArray(options) ? (options as JsonSchema[]).filter((o) => o && typeof o === 'object' && o.type !== 'null' && o.const !== null) : [];
+  return real.length === 1 ? real[0] : schema;
+}
+
 function enumOf(schema: MenuTool['inputSchema']): unknown[] {
   if (!schema) return [];
-  if (schema.enum?.length) return schema.enum;
-  if (schema.items?.enum?.length) return schema.items.enum;
+  // null unlocks nothing.
+  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum.filter((v) => v !== null);
+  if (Array.isArray(schema.items?.enum)) return schema.items.enum.filter((v) => v !== null);
   return [];
 }
 
@@ -1588,7 +1600,7 @@ export function unlockers(tools: MenuTool[]): Unlocker[] {
     const lookup = verb !== undefined && LOOKUPS.has(verb);
     if (lookup && !UNLOCK_SAYS.test(description)) continue;
     const backed = UNLOCK_NAME.test(tool.name) || UNLOCK_DESC.test(description);
-    const required = tool.inputSchema?.required ?? [];
+    const required = requiredNames(tool.inputSchema);
     const param =
       Object.keys(props).find((p) => UNLOCK_PARAM.test(p)) ??
       (backed ? Object.keys(props).find((p) => WEAK_UNLOCK_PARAM.test(p)) : undefined) ??
@@ -1599,10 +1611,11 @@ export function unlockers(tools: MenuTool[]): Unlocker[] {
     // A lookup that says a *different* parameter unlocks: its enum is a filter.
     if (lookup && !claims) continue;
     let score = 0;
-    if (param) score += enumOf(props[param]).length ? 3 : 2;
+    const values = param ? enumOf(paramSchema(tool, param)) : [];
+    if (param) score += values.length ? 3 : 2;
     if (UNLOCK_NAME.test(tool.name)) score += 2;
     if (UNLOCK_DESC.test(tool.description ?? '')) score += 1;
-    if (score >= 2) found.push({ tool, score, param, values: param ? enumOf(props[param]) : [], claims });
+    if (score >= 2) found.push({ tool, score, param, values, claims });
   }
   return found.sort((a, b) => b.score - a.score);
 }
@@ -1619,7 +1632,7 @@ export function unlockListers(tools: MenuTool[]): { unlock: string; lister: stri
     if (!u.param || u.values.length) continue;
     const mine = new Set([...nounSet(u.tool.name), ...nounSet(u.param)]);
     const lister = tools.find((t) => {
-      if (t === u.tool || t.annotations?.readOnlyHint !== true || (t.inputSchema?.required ?? []).length) return false;
+      if (t === u.tool || t.annotations?.readOnlyHint !== true || requiredNames(t.inputSchema).length) return false;
       const verb = verbOf(t.name);
       return !!verb && LOOKUPS.has(verb) && [...nounSet(t.name)].some((n) => mine.has(n));
     });
@@ -1676,9 +1689,14 @@ export function valuesFromListing(result: { structuredContent?: unknown; content
 }
 
 /** A YAML value for an unlock parameter: an array if the schema takes one. */
+/** Does the unlock take a list of values, not one? */
+export function takesList(u: Unlocker): boolean {
+  const schema = u.param ? paramSchema(u.tool, u.param) : undefined;
+  return schema?.type === 'array' || schema?.items !== undefined;
+}
+
 function unlockValue(u: Unlocker, value: unknown): string {
-  const schema = u.tool.inputSchema?.properties?.[u.param!];
-  return schema?.type === 'array' || schema?.items ? `[${JSON.stringify(value)}]` : JSON.stringify(value);
+  return takesList(u) ? `[${JSON.stringify(value)}]` : JSON.stringify(value);
 }
 
 /** At most this many values of one unlock in a scenario; the rest are named in a comment. */
@@ -1694,7 +1712,7 @@ export interface StarterOptions {
 
 export function starterScenario(menu: Menu, options: StarterOptions = {}): string {
   const readOnly = menu.tools.filter((t) => t.annotations?.readOnlyHint === true);
-  const required = (t: MenuTool) => t.inputSchema?.required ?? [];
+  const required = (t: MenuTool) => requiredNames(t.inputSchema);
   const found = unlockers(menu.tools.filter((t) => t.annotations?.readOnlyHint === true || !isWriteLike(t))).map((u) =>
     u.values.length === 0 && u.param && options.values?.[u.tool.name]?.length ? { ...u, values: options.values[u.tool.name] } : u,
   );
@@ -1710,7 +1728,7 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     const schema = t.inputSchema?.properties?.[p];
     const u = found.find((x) => x.tool === t && x.param === p);
     if (u?.values.length) return unlockValue(u, u.values[0]);
-    if (schema?.enum?.length) return JSON.stringify(schema.enum[0]);
+    if (Array.isArray(schema?.enum) && schema.enum.length) return JSON.stringify(schema.enum[0]);
     if (schema?.type === 'boolean') return 'false';
     if (schema?.type === 'integer' || schema?.type === 'number') return '1';
     return 'TODO';
@@ -1719,9 +1737,9 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     const u = found.find((x) => x.tool === t);
     return u?.param && !required(t).includes(u.param) ? [...required(t), u.param] : required(t);
   };
-  const placeholder = (t: MenuTool) => `{ ${argNames(t).map((p) => `${p}: ${example(t, p)}`).join(', ')} }`;
+  const placeholder = (t: MenuTool) => `{ ${argNames(t).map((p) => `${yamlText(p)}: ${example(t, p)}`).join(', ')} }`;
   const lines = [
-    `# toolmenu session scenario for ${menu.server.name ?? 'the server'} ${menu.server.version ?? ''}`.trimEnd(),
+    `# toolmenu session scenario for ${commentText(`${menu.server.name ?? 'the server'} ${menu.server.version ?? ''}`.trimEnd())}`,
     `# Written by \`toolmenu session --init\`. Every step lists the menu afterwards; toolmenu`,
     `# reports any change, where in the list it happened, and what it may cost the cache.`,
     '#',
@@ -1731,15 +1749,15 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     'steps:',
     '  - list',
   ];
-  for (const t of ready) lines.push(`  - call: ${t.name}`);
+  for (const t of ready) lines.push(`  - call: ${yamlText(t.name)}`);
   if (live) {
     const shown = live.values.slice(0, MAX_UNLOCKS);
-    lines.push('', `  # ${live.tool.name} looks like it unlocks tools. Unlock every ${live.param} (${live.values.length}), listing after each, then the first again:`);
-    for (const v of shown) lines.push(`  - call: ${live.tool.name}`, `    args: { ${live.param}: ${unlockValue(live, v)} }`, '  - list');
+    lines.push('', `  # ${commentText(live.tool.name)} looks like it unlocks tools. Unlock every ${commentText(live.param!)} (${live.values.length}), listing after each, then the first again:`);
+    for (const v of shown) lines.push(`  - call: ${yamlText(live.tool.name)}`, `    args: { ${yamlText(live.param!)}: ${unlockValue(live, v)} }`, '  - list');
     if (live.values.length > shown.length) {
       lines.push(`  # …and ${live.values.length - shown.length} more: ${live.values.slice(shown.length).map((v) => JSON.stringify(v)).join(', ')}`);
     }
-    lines.push('  # The same unlock twice should change nothing.', `  - call: ${live.tool.name}`, `    args: { ${live.param}: ${unlockValue(live, shown[0])} }`, '  - list');
+    lines.push('  # The same unlock twice should change nothing.', `  - call: ${yamlText(live.tool.name)}`, `    args: { ${yamlText(live.param!)}: ${unlockValue(live, shown[0])} }`, '  - list');
   }
   if (changers.length) {
     lines.push('', `  # ${live ? 'These also' : 'These'} look like they could change the menu. Try them:`);
@@ -1749,10 +1767,10 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
       // Every known value, as with a live unlock: each may bring different tools.
       const values = u.param && required(t).every((p) => p === u.param) ? u.values.slice(0, MAX_UNLOCKS) : [];
       if (values.length) {
-        for (const v of values) lines.push(`  # - call: ${t.name}`, `  #   args: { ${u.param}: ${unlockValue(u, v)} }`, '  # - list');
+        for (const v of values) lines.push(`  # - call: ${yamlText(t.name)}`, `  #   args: { ${yamlText(u.param!)}: ${unlockValue(u, v)} }`, '  # - list');
         continue;
       }
-      lines.push(`  # - call: ${t.name}`);
+      lines.push(`  # - call: ${yamlText(t.name)}`);
       if (argNames(t).length) lines.push(`  #   args: ${placeholder(t)}`);
       lines.push('  # - list');
     }
@@ -1760,11 +1778,11 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
   const rest = needsArgs.filter((t) => !changers.includes(t) && t !== live?.tool).slice(0, 10);
   if (rest.length) {
     lines.push('', '  # Read-only tools that need arguments:');
-    for (const t of rest) lines.push(`  # - call: ${t.name}`, `  #   args: ${placeholder(t)}`);
+    for (const t of rest) lines.push(`  # - call: ${yamlText(t.name)}`, `  #   args: ${placeholder(t)}`);
   }
   // The unlock block already ends with a list.
   if (!live) lines.push('', '  - list');
-  if (ready[0]) lines.push(`  # Repeat a call: the menu shouldn't change the second time either.`, `  - call: ${ready[0].name}`, '  - list');
+  if (ready[0]) lines.push(`  # Repeat a call: the menu shouldn't change the second time either.`, `  - call: ${yamlText(ready[0].name)}`, '  - list');
   if (readOnly.length === 0) {
     lines.push('', '# No tool is marked readOnlyHint, so nothing can be called without allow_writes: true.');
   }

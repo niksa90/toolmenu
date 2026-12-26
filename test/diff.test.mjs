@@ -21,6 +21,27 @@ test('no changes: no findings, no bump', () => {
   assert.equal(d.tokens.delta, 0);
 });
 
+test('through the CLI: a tightened limit fails diff and review and names the calls that break; a loosened one passes', async () => {
+  const dir = tempDir();
+  const file = (name, maximum) => {
+    const path = join(dir, name);
+    writeFileSync(path, JSON.stringify(menu([{ name: 'list_items', description: 'List items.', inputSchema: schema({ page_size: { type: 'integer', maximum } }) }])));
+    return path;
+  };
+  const [wide, narrow] = [file('wide.json', 100), file('narrow.json', 50)];
+  const tight = await run(['diff', wide, narrow]);
+  assert.equal(tight.code, 1, tight.stderr);
+  assert.match(tight.stdout, /ERROR +diff\/constraint-tightened\n +`list_items\.page_size`: maximum 100 → 50\. Calls that send a number over 50 fail validation\.\n +→ Next: Keep accepting /);
+  assert.match(tight.stdout, /suggested bump: major/);
+  const refused = await run(['review', wide, narrow]);
+  assert.equal(refused.code, 1);
+  assert.match(refused.stdout, /don't accept as is: 1 breaking change/);
+  const loose = await run(['diff', narrow, wide]);
+  assert.equal(loose.code, 0, loose.stderr);
+  assert.match(loose.stdout, /INFO +diff\/constraint-relaxed\n +`list_items\.page_size`: maximum 50 → 100/);
+  assert.match(loose.stdout, /suggested bump: minor/);
+});
+
 test('removed tool is breaking; added tool is minor', () => {
   const d = diffMenus(menu([tool('a', ['x']), tool('b', ['y'])]), menu([tool('a', ['x']), tool('c', ['z', 'w'])], '2.0.0'));
   assert.deepEqual(rules(d), ['diff/tool-added:c', 'diff/tool-removed:b']);
@@ -214,22 +235,23 @@ test('zod 3 → 4 spellings are the same schema (chrome-devtools-mcp 1.9.0 → 1
   assert.deepEqual(rules(diffMenus(gen(v3), gen(v4))), ['diff/schema-dialect:gen']);
   // A real maximum is still a change.
   const capped = { ...v4, properties: { pageSize: { type: 'integer', exclusiveMinimum: 0, maximum: 100 } } };
-  assert.ok(diffMenus(gen(v3), gen(capped)).findings.some((f) => f.rule === 'diff/schema-other' && plain(f.message).startsWith('gen.pageSize')));
+  assert.ok(diffMenus(gen(v3), gen(capped)).findings.some((f) => f.rule === 'diff/constraint-tightened' && plain(f.message).startsWith('gen.pageSize: maximum (unset) → 100.')));
 });
 
 test('a zod 3 → 4 upgrade of an MCP SDK server: the real changes, and nothing else (review of #15)', async () => {
   const [v3, v4] = await Promise.all(['zod3', 'zod4'].map((f) => loadMenu(join(FIXTURES, 'zod', `${f}.json`))));
   const d = diffMenus(v3, v4);
   assert.deepEqual(d.findings.map((f) => `${f.rule} ${f.tool ?? '(menu)'}`).sort(), [
+    // A tuple's bounds dropped: it takes more.
+    'diff/constraint-relaxed zod_tuple',
     // z.any() / z.unknown() keys become required in zod 4: breaking.
     // The same change in two tools: one finding that lists them.
     'diff/param-required (menu)',
     // additionalProperties: false dropped from every object: one line for the menu.
     'diff/properties-opened (menu)',
-    // Real changes toolmenu doesn't classify: patterns zod 4 adds, a tuple's bounds dropped.
+    // Patterns zod 4 adds next to the format that was there: the same rule spelled out, or not.
     'diff/schema-other zod_datetime',
     'diff/schema-other zod_email',
-    'diff/schema-other zod_tuple',
     'diff/schema-other zod_uuid',
   ]);
   const opened = d.findings.find((f) => f.rule === 'diff/properties-opened');
@@ -417,7 +439,7 @@ test('a recursive schema refactored into $defs is equivalent; a change in the re
 
 test('a schema change no rule classifies is never silent', () => {
   // A keyword toolmenu doesn't compare, deep in a union option: still a "review it".
-  const s = (min) => ({ type: 'object', properties: { v: { anyOf: [{ type: 'object', properties: { n: { type: 'integer', minimum: min } } }, { type: 'null' }] } } });
+  const s = (n) => ({ type: 'object', properties: { v: { anyOf: [{ type: 'object', properties: { n: { type: 'array', contains: { const: n } } } }, { type: 'null' }] } } });
   const d = diffMenus(gen(s(0)), gen(s(1)));
   assert.ok(d.findings.length > 0 && d.findings.every((f) => f.rule === 'diff/schema-other'), JSON.stringify(d.findings));
 });
@@ -433,7 +455,7 @@ test('only the $schema dialect changing, in several tools, is one notice naming 
   assert.match(d.findings[0].message, /connect, find, count\.$/);
   // One tool: said for it. With another change outside the parameters: still a review.
   assert.deepEqual(rules(diffMenus(menu([{ name: 'find', inputSchema: s(d7) }]), menu([{ name: 'find', inputSchema: s(d20) }]))), ['diff/schema-dialect:find']);
-  assert.deepEqual(rules(diffMenus(menu([{ name: 'find', inputSchema: s(d7) }]), menu([{ name: 'find', inputSchema: s(d20, { minProperties: 1 }) }]))), ['diff/schema-other:find']);
+  assert.deepEqual(rules(diffMenus(menu([{ name: 'find', inputSchema: s(d7) }]), menu([{ name: 'find', inputSchema: s(d20, { not: { required: ['x'] } }) }]))), ['diff/schema-other:find']);
 });
 
 test('a $ref to another document is left as it is', () => {
