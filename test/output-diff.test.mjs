@@ -416,6 +416,49 @@ test('a paginated list tool replaced by an unrelated one is not compared', () =>
   assert.equal(said(diffMenus(t('list_invoices', { id: str, due: str }), t('list_bills', { id: str }))).filter((m) => m.startsWith('output-changed')).length, 1);
 });
 
+test('an object split by kind, or options merged into one: only what is new', () => {
+  const list = { type: 'array', items: str };
+  const row = (state, kind, more = {}) => obj({ id: str, title: str, url: str, author: { type: ['string', 'null'] }, created_at: str, updated_at: str, labels: list, repo: str, state: { enum: state }, kind, ...more });
+  const split = (pr, more) => rowsOf({ anyOf: [row(['open', 'closed'], { const: 'issue' }), row(pr, { const: 'pr' }, more)] });
+  const one = rowsOf(row(['open', 'closed'], { enum: ['issue', 'pr'] }));
+  assert.ok(breaks(one, split(['open', 'closed', 'merged'])).length > 0);
+  assert.deepEqual(breaks(one, split(['open', 'closed'], { fresh: str })), []);
+  const p = (...of) => obj({ p: { anyOf: [...of, { type: 'null' }] } });
+  const kind = (k, more = {}) => obj({ kind: k, x: str, ...more });
+  assert.deepEqual(breaks(p(kind({ const: 'a' }), kind({ const: 'b' })), p(kind({ enum: ['a', 'b'] }, { fresh: str }))), []);
+});
+
+test('an option or an item another option already allowed is no break', () => {
+  const p = (...anyOf) => obj({ p: { anyOf } });
+  const time = { ...str, format: 'date-time' };
+  assert.deepEqual(breaks(p(time, { type: 'null' }), p(time, str)), []);
+  const ints = (type) => p({ type: 'array', items: { type } }, { type: 'array', minItems: 1 });
+  assert.deepEqual(breaks(ints('integer'), ints(['integer', 'null'])), []);
+});
+
+test('a list whose rows are named by an $anchor or an $id', () => {
+  const rows = (ref, name, props) => ({ type: 'array', items: { $ref: ref }, $defs: { row: { ...name, ...obj(props) } } });
+  for (const [ref, name] of [['#row', { $anchor: 'row' }], ['Row', { $id: 'Row' }]]) assert.match(breaks(rows(ref, name, { a: str, b: str }), rows(ref, name, { a: str }))[0], /t\[\]\.b is no longer/);
+});
+
+test('an allOf field no value could be made for, and a tuple that lost a place', () => {
+  const p = (amount, own) => obj({ p: { allOf: [obj({ amount }), obj({ amount: own, id: str })] } });
+  assert.ok(breaks(p({ type: 'number' }, { pattern: '^[0-9]' }), p({ ...str, pattern: '^(?=[0-9])(?!00)[0-9]{3}Z$' }, { pattern: '^[0-9]' })).length > 0);
+  const tuple = (...of) => obj({ v: { type: 'array', prefixItems: of, minItems: of.length, maxItems: of.length } });
+  assert.equal(breaks(tuple(str, { type: 'integer' }, str), tuple(str, { type: 'integer' })).length, 1);
+  assert.deepEqual(breaks(tuple(str), tuple(str, str)), []);
+});
+
+test('a field with a dot in its name', () => {
+  const rows = (type, required) => rowsOf({ ...obj({ [type]: str, id: str }, required), anyOf: [{ properties: { a: str }, required: [type, 'a'] }, { properties: { b: str }, required: [type, 'b'] }] });
+  for (const type of ['odata_type', '@odata.type']) assert.deepEqual(breaks(rows(type, [type, 'id']), rows(type, ['id'])), [], type);
+});
+
+test('an example result says when fields are left out of it', () => {
+  const root = (name, more = {}) => ({ ...obj({ id: str, name }), anyOf: [obj({ kind: { const: 'a' }, owner: obj({ name }), ...more }), obj({ kind: { const: 'b' } })] });
+  for (const m of breaks(root(str), root(nullable, { extra: str })).filter((x) => /t: can now be/.test(x))) assert.match(m, /left out/);
+});
+
 test('{} promises nothing: the same as no schema', () => {
   assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer declares an outputSchema/);
   assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now declares an outputSchema/);
