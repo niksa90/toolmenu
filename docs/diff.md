@@ -129,7 +129,7 @@ npx toolmenu review --release 1.4.0..1.5.0 menu.json new-menu.json
 
 ```
 toolmenu review  new-menu.json as the new menu.json
-  verdict   ✗ don't accept as is: 2 breaking changes, and the release's minor bump is too small (release 2.0.0).
+  verdict   ✗ don't accept as is: 1 breaking change (and 1 below error), and the release's minor bump is too small (release 2.0.0).
   changes   2 breaking (2 tools) · 1 minor (1 tool) · 2 notice (13 tools)
   findings  0 new · 0 gone · 1 changed · 1 unchanged
 ```

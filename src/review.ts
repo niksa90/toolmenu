@@ -136,6 +136,9 @@ function verdictLine(r: ReviewResult, failOn: Severity): { mark: string; text: s
   const worse = [...r.findings.introduced, ...r.findings.changed.filter((c) => c.worse).map((c) => c.after)].filter((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[failOn]).length;
   // Breaking changes below --fail-on (a result's, an extension's) don't stop it, and aren't passed over.
   const nothing = b ? `${plural(b, 'breaking change')}, none at or above ${failOn}` : 'nothing breaks callers';
+  // What refuses the menu, then what's breaking but below --fail-on.
+  const refused = r.diff.findings.filter((f) => f.class === 'breaking' && SEVERITY_RANK[f.severity] >= SEVERITY_RANK[failOn]).length;
+  const more = b > refused ? ` (and ${b - refused} below ${failOn})` : '';
   switch (r.verdict) {
     case 'unchanged':
       return { mark: '✓', text: 'unchanged: the same menu and the same findings. Nothing to accept.' };
@@ -148,7 +151,7 @@ function verdictLine(r: ReviewResult, failOn: Severity): { mark: string; text: s
     case 'breaking':
       return {
         mark: '✗',
-        text: `don't accept as is: ${plural(b, 'breaking change')}, and ${
+        text: `don't accept as is: ${plural(refused, 'breaking change')}${more}, and ${
           r.diff.releaseAs ? `the release's ${r.diff.actualBump} bump is too small (release ${r.diff.releaseAs})` : r.diff.bumpNotChecked ? `the bump wasn't checked (${r.diff.bumpNotChecked})` : 'no release versions to check them against (--release old..new)'
         }.`,
       };

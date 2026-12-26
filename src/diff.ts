@@ -305,7 +305,11 @@ export function diffMenus(before: Menu, after: Menu, options: DiffOptions = {}):
     const old = oldByName.get(t.name);
     if (old) raw.push(...compareTool(old, t, headers));
   }
-  for (const { from, to } of renames) raw.push(...compareTool(from, to, headers).filter((f) => f.rule !== 'diff/description' && f.rule !== 'diff/other'));
+  for (const { from, to } of renames) {
+    // Paired by parameters alone, `get_invoice(id)` and `get_quote(id)` too: results are compared only if they look alike.
+    const [a, b] = sameResults(from, to) ? [from, to] : [from, to].map((t) => ({ ...t, outputSchema: undefined }));
+    raw.push(...compareTool(a, b, headers).filter((f) => f.rule !== 'diff/description' && f.rule !== 'diff/other'));
+  }
 
   collapseDialects(raw);
   collapseMenuWide(raw);
@@ -553,7 +557,8 @@ const MENU_WIDE: Record<string, { say: (tools: number, places: number) => string
 
 function collapseMenuWide(raw: Raw[]): void {
   for (const [rule, { say, fix }] of Object.entries(MENU_WIDE)) {
-    const list = raw.filter((r) => r.rule === rule && r.tool);
+    // An output schema's say what they are about, and are joined by `across`.
+    const list = raw.filter((r) => r.rule === rule && r.tool && !r.across?.key.startsWith(OF_RESULTS));
     if (list.length < 2) continue;
     const at = raw.indexOf(list[0]);
     for (const r of list) raw.splice(raw.indexOf(r), 1);
@@ -2528,57 +2533,91 @@ function compareCatalogs(before: Menu['catalog'], after: Menu['catalog'], ignore
 
 const TOOL_FIELDS = new Set(['name', 'description', 'inputSchema', 'outputSchema', 'annotations', 'tokens']);
 
+/** How `across` keys of findings about results start. */
+const OF_RESULTS = 'output\u0000';
+
 /**
  * What a tool returns, across releases. An input schema breaks callers when it takes less;
  * an output schema breaks readers when it allows more. So the two are compared as inputs
  * the other way round, new against old, and what comes out is said about results.
  */
 function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
-  const [before, after] = [old.outputSchema, t.outputSchema];
+  // A serializer that writes null for "none" declares none.
+  const [before, after] = [old.outputSchema ?? undefined, t.outputSchema ?? undefined];
   if (canonical(before) === canonical(after)) return [];
   const name = t.name;
   if (before === undefined || after === undefined) {
     const [rule, what, whats, why, fix] = after
       ? ['diff/schema-other', 'now declares an outputSchema', 'now declare an outputSchema', 'Clients that validate structured output will check results against it.', 'Check that what the tool returns matches it.']
       : ['diff/output-changed', 'no longer declares an outputSchema', 'no longer declare an outputSchema', 'Clients that relied on structured output get none described.', `Keep declaring it, or ${BREAKING_RELEASE}.`];
-    const across = { key: `output\u0000${what}`, say: (count: string, list: string) => `${count[0].toUpperCase()}${count.slice(1)} ${whats}: ${list}. ${why}` };
+    const across = { key: `${OF_RESULTS}${what}`, say: (count: string, list: string) => `${count[0].toUpperCase()}${count.slice(1)} ${whats}: ${list}. ${why}` };
     return [{ rule, tool: name, message: `${code(name)} ${what}. ${why}`, fix, across }];
   }
   const as = (inputSchema: JsonSchema) => ({ name, inputSchema }) as MenuTool;
   // A generator upgrade switches both of a tool's schemas: the input schema's finding says it.
   const said = (r: Raw) => r.rule === 'diff/schema-dialect' && old.inputSchema?.$schema === before.$schema && t.inputSchema?.$schema === after.$schema;
-  return compareTool(as(after), as(before), { results: true }).filter((r) => !said(r)).map((r) => {
+  const found = compareTool(as(after), as(before), { results: true }).filter((r) => !said(r)).map((r) => {
     // Findings about a field were reworded by asResults; these are about the schema as a whole.
-    if (r.place !== undefined || r.across?.key.startsWith('output\u0000')) return r;
+    if (r.place !== undefined || r.across?.key.startsWith(OF_RESULTS)) return r;
     const whole = (rule: string, head: string, fix?: string): Raw => ({
       rule,
       tool: name,
       message: `${code(name)}: the output schema ${head}.`,
       ...(fix ? { fix } : {}),
-      across: { key: `output\u0000${rule}\u0000${head}`, say: (count, list) => `The output schema ${head} in ${count}: ${list}.` },
+      across: { key: `${OF_RESULTS}${rule}\u0000${head}`, say: (count, list) => `The output schema ${head} in ${count}: ${list}.` },
     });
     if (r.rule === 'diff/schema-dialect') return whole(r.rule, `declares a different JSON Schema dialect ($schema ${show(before.$schema)} → ${show(after.$schema)})`);
     if (r.rule === 'diff/schema-equivalent') return whole(r.rule, 'was restructured or respelled but describes the same results');
     if (r.rule === 'diff/description') return whole(r.rule, 'changed its own text, and allows the same results');
     return whole('diff/schema-other', "changed in a way toolmenu doesn't classify", 'Review it by hand: results may no longer look the way the old schema said.');
   });
+  return found.filter((r, i) => found.findIndex((o) => o.message === r.message) === i);
 }
 
 /**
- * Is a break at this place only read off the schemas? Two parts of an allOf that both limit a
- * field, one of them a union, say more together than either does, so there it takes a value
- * that passes one schema and fails the other to call it one.
+ * Is this break only read off the schemas? Two parts of an allOf that both limit a field, one
+ * of them a union, say more together than either does. There it takes a value that passes one
+ * schema and fails the other to call it a break, if values can be made up for it at all.
  */
-function unshown(w: Walk, before: JsonSchema, after: JsonSchema): (place: string) => boolean {
+function unshown(w: Walk, before: JsonSchema, after: JsonSchema): (r: Raw) => boolean {
   const of = parameterOf(w.tool, before, after);
   const answers = new Map<string, boolean>();
-  return (place) => {
-    const p = of(place);
+  return (r) => {
+    const p = of(r.place);
     const [a, b] = p === undefined ? [] : [before.properties?.[p], after.properties?.[p]];
     if (p === undefined || !a || !b) return false;
-    if (!answers.has(p)) answers.set(p, [a, b].some((s) => JSON.stringify(s).includes('"allOf"')) && !lostValue(a, b, w.open));
+    const held = Array.isArray(r.node) && r.node.some((n) => Array.isArray((n as JsonSchema | null)?.allOf));
+    if (!held && !limitedTwice(a, fieldOf(r.place!)) && !limitedTwice(b, fieldOf(r.place!))) return false;
+    if (!answers.has(p)) answers.set(p, !lostValue(a, b, w.open) && witnesses(a, hints(a, b), w.open?.[0]).some((v) => passes(v, a, w.open?.[0]) === true));
     return answers.get(p)!;
   };
+}
+
+/** The field a place ends in: `rows[].state(string)` → `state`. */
+const fieldOf = (place: string) => place.replace(/(\[\d*\]|\([^()]*(?:\([^()]*\)[^()]*)*\))+$/, '').split('.').pop()!;
+
+/** Do two parts of one allOf (or a part and what stands beside it) describe a field of this name? Conditions don't count. */
+function limitedTwice(node: unknown, field: string): boolean {
+  const describes = (n: unknown): boolean => {
+    if (!n || typeof n !== 'object') return false;
+    if (Array.isArray(n)) return n.some(describes);
+    const s = n as JsonSchema;
+    if (s.properties && typeof s.properties === 'object' && Object.hasOwn(s.properties, field)) return true;
+    return Object.entries(s).some(([k, v]) => !CONDITIONS.has(k) && (SCHEMA_MAPS.has(k) && v && typeof v === 'object' ? Object.values(v).some(describes) : describes(v)));
+  };
+  if (!node || typeof node !== 'object') return false;
+  if (Array.isArray(node)) return node.some((n) => limitedTwice(n, field));
+  const { allOf, ...own } = node as JsonSchema;
+  if (Array.isArray(allOf) && [own, ...allOf].filter(describes).length > 1) return true;
+  return Object.values(node).some((n) => limitedTwice(n, field));
+}
+
+const CONDITIONS = new Set(['if', 'then', 'else', 'not', 'default', 'examples', 'enum', 'const']);
+
+/** Do two tools paired by their parameters return the same kind of thing: half the old result's fields, or more? */
+function sameResults(from: MenuTool, to: MenuTool): boolean {
+  const [a, b] = [from, to].map((t) => Object.keys((t.outputSchema as JsonSchema | null | undefined)?.properties ?? {}));
+  return a.length > 0 && a.filter((n) => b.includes(n)).length * 2 >= a.length;
 }
 
 /**
@@ -2586,7 +2625,7 @@ function unshown(w: Walk, before: JsonSchema, after: JsonSchema): (place: string
  * is said field by field; the rest is one line per tool, since a release that adds twelve
  * fields to a result has one thing to say.
  */
-function asResults(name: string, raws: Raw[], guessed: (place: string) => boolean): Raw[] {
+function asResults(name: string, raws: Raw[], guessed: (r: Raw) => boolean): Raw[] {
   const w: Walk = { tool: name, out: [] };
   const gains = { 'new fields': new Set<string>(), 'now always there': new Set<string>(), 'narrower than before': new Set<string>() };
   const rest = { 'optional fields gone': new Set<string>(), 'limits changed': new Set<string>(), 'changed in a way toolmenu doesn\'t classify': new Set<string>() };
@@ -2604,8 +2643,15 @@ function asResults(name: string, raws: Raw[], guessed: (place: string) => boolea
     if (parent !== undefined) renamed.set(parent + to, r.place!.slice(parent.length));
   }
   for (const r of raws) {
-    const [at, head, tail] = [r.place!, r.head!, r.tail!];
-    if ((r.rule === 'diff/param-type' || r.rule === 'diff/enum-narrowed') && guessed(at)) {
+    // About the schema, not a field of it (definitions of one too large to expand): compareOutput says it.
+    if (r.place === undefined) {
+      w.out.push(r);
+      continue;
+    }
+    // Same field, same change, in another object: another change (collapsePlaces).
+    w.scope = r.group;
+    const [at, head, tail] = [r.place, r.head!, r.tail!];
+    if ((r.rule === 'diff/param-type' || r.rule === 'diff/enum-narrowed') && guessed(r)) {
       rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
       continue;
     }
@@ -2670,19 +2716,30 @@ function asResults(name: string, raws: Raw[], guessed: (place: string) => boolea
         rest['changed in a way toolmenu doesn\'t classify'].add(rel(at));
     }
   }
-  const listed = (groups: Record<string, Set<string>>) => Object.entries(groups).filter(([, places]) => places.size).map(([what, places]) => `${what}: ${values([...places])}`).join('; ');
-  const line = (rule: string, what: string, fix?: string) =>
+  const written = (groups: Record<string, Set<string>>, show: (places: string[]) => string) => Object.entries(groups).filter(([, places]) => places.size).map(([what, places]) => `${what}${show([...places])}`);
+  const line = (rule: string, groups: Record<string, Set<string>>, fix?: string) => {
+    const what = written(groups, (places) => (places.length ? values(places) : '')).join('; ');
+    if (!what) return;
+    // A message lists eight; the rest are in detail, and the same change is one with the same whole list.
+    const all = written(groups, (places) => places.join(', '));
+    const cut = Object.values(groups).some((places) => places.size > 8);
     w.out.push({
       rule,
       tool: name,
       message: `The result of ${code(name)}: ${what}.`,
+      ...(cut ? { detail: all } : {}),
       ...(fix ? { fix } : {}),
-      across: { key: `output\u0000${rule}\u0000${what}`, say: (count, list) => `The results of ${count} (${list}): ${what}.` },
+      across: { key: `${OF_RESULTS}${rule}\u0000${all.join('\u0000')}`, say: (count, list) => `The results of ${count} (${list}): ${what}.` },
     });
-  if (listed(gains)) line('diff/output-added', listed(gains));
-  if (listed(rest)) line('diff/schema-other', listed(rest));
-  for (const what of unlisted) line('diff/schema-other', what);
-  if (texts.size) line('diff/description', `the description changed at ${values([...texts])}`);
+  };
+  const colon = (groups: Record<string, Set<string>>) => Object.fromEntries(Object.entries(groups).map(([k, v]) => [`${k}: `, v]));
+  line('diff/output-added', colon(gains));
+  line('diff/schema-other', colon(rest));
+  for (const what of unlisted) {
+    const say = (whose: string) => `${whose} ${what}.`;
+    w.out.push({ rule: 'diff/schema-other', tool: name, message: say(`The result of ${code(name)}`), across: { key: `${OF_RESULTS}${what}`, say: (count, list) => say(`The results of ${count} (${list}):`) } });
+  }
+  line('diff/description', { 'the description changed at ': texts });
   return w.out;
 }
 

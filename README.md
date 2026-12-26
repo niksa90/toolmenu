@@ -138,7 +138,7 @@ verdict (can this menu replace the baseline as it is?), then the breaking change
 token change, the version bump the change needs, and anything `session` caught:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/review-comment.png" width="760" alt="toolmenu's review of two real releases of the official filesystem server, as markdown: don't accept as is, 2 breaking changes (move_file is now destructive, read_media_file can return a new kind of content), suggested bump major, +24 tokens">
+  <img src="https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/review-comment.png" width="760" alt="toolmenu's review of two real releases of the official filesystem server, as markdown: don't accept as is, 1 breaking change (move_file is now destructive) and 1 warning (read_media_file can return a new kind of content), suggested bump major, +24 tokens">
 </p>
 
 That's `toolmenu review --format markdown` on two real releases of the official

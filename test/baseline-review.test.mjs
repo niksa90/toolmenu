@@ -95,7 +95,7 @@ test('CLI: real filesystem releases, exit codes follow the verdict', async () =>
   const breaking = await run(['review', join(dir, 'server-filesystem-2026.1.14.json'), join(dir, 'server-filesystem-2026.8.31.json')]);
   assert.equal(breaking.code, 1, breaking.stdout + breaking.stderr);
   // move_file is destructive now, and read_media_file returns a new kind of content.
-  assert.match(breaking.stdout, /don't accept as is: 2 breaking changes/);
+  assert.match(breaking.stdout, /don't accept as is: 1 breaking change \(and 1 below error\), and/);
   assert.match(breaking.stdout, /WARN   diff\/output-changed\n +`read_media_file\.content\[\]`/);
   assert.match(breaking.stdout, /diff\/safety-hint/);
   const released = await run(['review', '--release', '1.0.0..2.0.0', join(dir, 'server-filesystem-2026.1.14.json'), join(dir, 'server-filesystem-2026.8.31.json')]);

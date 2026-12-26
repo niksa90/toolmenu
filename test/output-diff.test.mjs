@@ -94,6 +94,66 @@ test('review accepts it, and its verdict says how many breaking changes it lets 
   assert.match(strict.stdout, /don't accept as is: 1 breaking change/);
 });
 
+test('a schema too large to expand: definitions added and removed are said, no crash', () => {
+  const big = (extra) => {
+    const $defs = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`D${i}`, obj(Object.fromEntries(['a', 'b', 'c', 'd'].map((k) => [k, i ? { $ref: `#/$defs/D${i - 1}` } : str])))]));
+    return { ...obj({ top: { $ref: '#/$defs/D11' } }), $defs: { ...$defs, ...extra } };
+  };
+  for (const [a, b] of [[big({}), big({ X: str })], [big({ X: str }), big({})]]) assert.match(said(diff(a, b)).join('\n'), /^schema-other .*the output schema changed in a way toolmenu doesn't classify\.$/m);
+});
+
+test('beside an allOf of rules, and an id no value can be made up for, a break is still one', () => {
+  const rows = (status, id) => obj({ items: { type: 'array', items: { ...obj({ id, kind: str, status }), allOf: [{ if: { properties: { kind: { const: 'a' } } }, then: { required: ['x'] } }, { if: { properties: { kind: { const: 'b' } } }, then: { required: ['y'] } }] } } });
+  for (const id of [str, { type: 'string', pattern: '^(?=.*[0-9])(?=.*[a-f])[0-9a-f]{8}-(?!0000)[0-9a-f]{4}$' }]) {
+    const d = diff(rows(str, id), rows({ type: ['string', 'null'] }, id));
+    assert.match(said(d)[0], /^output-changed .*items\[\]\.status changed type: string → null\|string/, JSON.stringify(id));
+    assert.equal(d.suggestedBump, 'major');
+  }
+  assert.match(one(obj({ allOf: str }), obj({ allOf: { type: ['string', 'null'] } }))[0], /^output-changed /);
+});
+
+test('the same field lost from two different objects is two changes', () => {
+  const d = diff(obj({ user: obj({ id: str, name: str }), repo: obj({ url: str, name: str }) }), obj({ user: obj({ id: str }), repo: obj({ url: str }) }));
+  assert.deepEqual(said(d).map((m) => /t\.\w+\.name/.exec(m)[0]), ['t.user.name', 't.repo.name']);
+  assert.equal(d.classes.breaking.changes, 2);
+});
+
+test('both schemas respelled: each said as what it is, each tool named once', () => {
+  const inline = obj({ p: obj({ a: str }) });
+  const shared = { ...obj({ p: { $ref: '#/$defs/P' } }), $defs: { P: obj({ a: str }) } };
+  const both = (s, names) => menuOf(names.map((n) => ({ name: n, description: 'T.', inputSchema: s, outputSchema: s })));
+  const two = diffMenus(both(inline, ['t', 'u']), both(shared, ['t', 'u'])).findings.map((f) => f.message);
+  assert.equal(two.length, 2);
+  assert.match(two[0], /^2 tools were restructured or respelled .*accept the same input.*\. t, u\.$/);
+  assert.match(two[1], /^The output schema was restructured or respelled but describes the same results in 2 tools: t, u\.$/);
+  assert.equal(diffMenus(both(inline, ['t']), both(shared, ['t'])).findings.length, 2);
+});
+
+test('outputSchema: null is none, and other values that are no object do not crash', () => {
+  const as = (outputSchema) => menuOf([{ ...tool('t', ['a']), outputSchema }]);
+  assert.deepEqual(diffMenus(menuOf([tool('t', ['a'])]), as(null)).findings, []);
+  assert.deepEqual(diffMenus(as(null), menuOf([tool('t', ['a'])])).findings, []);
+  assert.match(said(diffMenus(as(obj({ id: str })), as(null)))[0], /^output-changed .*no longer declares an outputSchema/);
+  for (const odd of [true, false, 'x', 5, []]) for (const pair of [[as(odd), as(obj({ id: str }))], [as(obj({ id: str })), as(odd)]]) assert.ok(diffMenus(...pair).findings.length, JSON.stringify(odd));
+});
+
+test('more than eight fields: all of them in detail, and two different lists are two changes', () => {
+  const eight = Object.fromEntries('abcdefgh'.split('').map((k) => [k, str]));
+  const t = (name, props) => ({ ...tool(name, ['q']), outputSchema: obj(props) });
+  const d = diffMenus(menuOf([t('t', { id: str }), t('u', { id: str })]), menuOf([t('t', { id: str, ...eight, cost: str }), t('u', { id: str, ...eight, owner: str })]));
+  assert.equal(d.findings.length, 2);
+  assert.match(d.findings[0].message, /and 1 more/);
+  assert.match(d.findings[0].detail.join(), /cost/);
+  assert.match(d.findings[1].detail.join(), /owner/);
+});
+
+test('a tool replaced by another with the same parameters is a rename only; a renamed one keeps its results compared', () => {
+  const t = (name, props) => ({ ...tool(name, ['id']), outputSchema: obj(props) });
+  const swap = (a, b) => diffMenus(menuOf([t('get_invoice', a)]), menuOf([t('get_quote', b)])).findings.filter((f) => f.class === 'breaking').map((f) => f.rule);
+  assert.deepEqual(swap({ total: str, due: str }, { price: str, valid: str }), ['diff/tool-renamed']);
+  assert.deepEqual(swap({ total: str, due: str }, { total: str }), ['diff/tool-renamed', 'diff/output-changed']);
+});
+
 test('through the CLI: exit 0 by default, 1 with --fail-on warn, and a small bump is called out', async () => {
   const dir = tempDir();
   const file = (name, schema) => (writeFileSync(join(dir, name), JSON.stringify(menu(schema))), join(dir, name));
