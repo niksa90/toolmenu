@@ -1904,7 +1904,8 @@ function compareUnion(outer: Walk, at: string, oldOptions: JsonSchema[], newOpti
       if (!w.trial && freeBeside(o, newOptions)) say(w, 'diff/schema-other', at, `: no longer lists the ${code(oldLabels.get(o)!)} option`, ANY_BESIDE, o, { fix: 'Check that the server still handles it.' });
       continue;
     }
-    if (tried(w, before, o, newOptions) === 'kept') {
+    // Of a result, asResults asks it, and of the option's items too.
+    if (!w.results && tried(w, before, o, newOptions) === 'kept') {
       unsure(w, at, `: the ${code(oldLabels.get(o)!)} option is written another way`, [o, newOptions]);
       continue;
     }
@@ -2606,7 +2607,10 @@ function compareOutput(old: MenuTool, t: MenuTool): Raw[] {
     if (r.rule === 'diff/description') return whole(r.rule, 'changed its own text, and allows the same results');
     return whole('diff/schema-other', "changed in a way toolmenu doesn't classify", 'Review it by hand: results may no longer look the way the old schema said.');
   });
-  return found.filter((r, i) => found.findIndex((o) => o.message === r.message) === i);
+  const once = found.filter((r, i) => found.findIndex((o) => o.message === r.message) === i);
+  // "Allows the same results" is only so when nothing else changed.
+  const ownText = ' changed its own text, and allows the same results';
+  return once.length < 2 ? once : once.map((r) => (r.rule === 'diff/description' && r.place === undefined && r.message.includes(ownText) ? { ...r, message: r.message.replace(ownText, ' changed its own text'), across: undefined } : r));
 }
 
 /** An outputSchema that says something: a serializer that writes null for "none" declares none, and neither does `{}`. */
@@ -2692,6 +2696,8 @@ interface Shown {
 /** How many places of one tool are tried on values, and how many of its top-level fields. */
 const MAX_PROOFS = 60;
 const MAX_FIELDS_PROVED = 200;
+/** How many values may be tried for one tool's results in all: under a second. */
+const MAX_RESULT_VALUES = 5_000_000;
 
 /** `now` and `was` are the new and the old output schema, as the swapped comparison (compareOutput) reads them. */
 function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
@@ -2700,6 +2706,15 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
   const opened: [Opener | undefined, Opener | undefined] = [open[0], open[1] && ((ref) => loosened(open[1]!(ref), true) as JsonSchema | undefined)];
   const isSchema = (s: unknown): s is JsonSchema => !!s && typeof s === 'object' && !Array.isArray(s);
   const left = { places: MAX_PROOFS, fields: MAX_FIELDS_PROVED, claims: MAX_FIELDS_PROVED };
+  const total: Budget = { left: MAX_RESULT_VALUES };
+  // One search, out of what the tool has left.
+  const spend = <T>(search: (b: Budget) => T): T => {
+    const b = { left: Math.min(budget().left, Math.max(0, total.left)) };
+    const from = b.left;
+    const found = search(b);
+    total.left -= from - Math.max(0, b.left);
+    return found;
+  };
   let untried = 0;
   // Limits alone changed: nothing the old fields, types and listed values rule out.
   const sameShape = ([a, b]: [JsonSchema, JsonSchema]) => canonical(loosened(a)) === canonical(loosened(b));
@@ -2715,19 +2730,44 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
     return a.length && b.length ? [a.length > 1 ? { anyOf: a } : a[0], b.length > 1 ? { anyOf: b } : b[0]] : undefined;
   };
   const union = (s: JsonSchema): boolean => !!(s.anyOf || s.oneOf || (Array.isArray(s.allOf) && s.allOf.some((p) => union(asSchema(p)))));
-  // A value ruled out at a place is ruled out for good only when no union around it allowed it:
-  // from the nearest out to the whole result, it's put into a value of each.
-  const lifted = (place: string, inner: number, value: unknown): boolean => {
-    const steps = [...place.matchAll(STEP)].map((m) => m.index).filter((i) => i < inner);
-    for (const at of steps.reverse()) {
-      const owner = both(place.slice(0, at));
-      if (place[at] !== '(' && !(owner && owner.some(union))) continue;
+  // The one schema at a place; undefined when a union on the way doesn't say which option is meant.
+  const only = (s: JsonSchema, place: string): JsonSchema | undefined => {
+    const ways = partsAt(s, place);
+    return ways.length !== 1 ? undefined : ways[0].length > 1 ? ({ allOf: ways[0] } as JsonSchema) : ways[0][0];
+  };
+  const sampled = new Map<string, unknown[]>();
+  /** Values the new schema takes, a few from every option of its unions: the first ones alone would fill the list. */
+  const samples = (s: JsonSchema, pool: unknown[], depth = 0): unknown[] => {
+    const key = `${canonical(s)}\u0000${JSON.stringify(pool)}`;
+    const known = sampled.get(key);
+    if (known) return known;
+    const options = depth > 3 ? [] : unionsAt(s).flat();
+    const each = options.flatMap((o) => samples(o, pool, depth + 1).slice(0, 6)).filter((v) => passes(v, s, open[0], total) === true);
+    const all = [...each, ...spend((b) => witnesses(s, pool, open[0], b))];
+    sampled.set(key, all);
+    return all;
+  };
+  // What the old schema says of these results of a place, each put into results of what stands
+  // around it, out to the whole: a union around may have allowed them all along. 'unknown'
+  // where none could be made.
+  const fate = (place: string, results: unknown[]): 'allowed' | 'refused' | 'unknown' => {
+    const refused = (values: unknown[], old: JsonSchema | undefined) => (old ? values.filter((v) => passes(v, loosened(old, true), opened[1], total) !== true) : values);
+    let [inner, values] = [place.length, results];
+    for (const at of [...place.matchAll(STEP)].map((m) => m.index).reverse()) {
+      const [a, b] = [now, was].map((s) => only(s, place.slice(0, at)));
+      if (!a) return 'unknown';
+      if (place[at] !== '(' && place[at - 1] !== ')' && !union(a) && !(b && union(b))) continue;
       const under = place.slice(at, inner);
-      const whole = owner && fitsUnder(under[0] === '.' ? trimmed(...owner, /^\.([^.[(]+)/.exec(under)?.[1]) : owner, under, value, opened);
-      if (!whole) return false;
-      [inner, value] = [at, whole.value];
+      const [x, y] = b && under[0] === '.' ? trimmed(a, b, /^\.([^.[(]+)/.exec(under)?.[1]) : [a, b];
+      const pool = hints(x, y ?? {});
+      const around = under.replace(OPTION, '') ? samples(x, pool) : [];
+      const whole = values.flatMap((v) => (around.length || under.replace(OPTION, '') ? around.flatMap((o) => putUnder(o, under, v)) : [v])).filter((v) => passes(v, x, open[0], total) === true);
+      if (!whole.length) return 'unknown';
+      values = refused(whole, y).slice(0, 6);
+      if (!values.length) return 'allowed';
+      inner = at;
     }
-    return true;
+    return 'refused';
   };
   return {
     of,
@@ -2735,46 +2775,51 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
     // the parts are tried together, on values.
     guessed(r) {
       const parts = split(r);
-      return !!parts && !parts[0].some((x) => parts[1].some((y) => lostValue(x, y, open)));
+      return !!parts && !parts[0].some((x) => parts[1].some((y) => spend((b) => lostValue(x, y, open, b))));
     },
     untried: () => untried,
+    // Only on evidence: with a value of the very option, or for every option beside the field.
+    // Where none could be made, what the comparison read stands.
     disproved(r) {
       const place = r.place!.slice(w.tool.length);
       if (/^: no longer accepts the `.+` option$/.test(r.head!)) {
-        const here = both(place);
-        if (!here || left.claims-- <= 0) return false;
-        // A value of the option, if there is one: does the old schema take each?
-        const old = loosened(here[1], true) as JsonSchema;
-        const values = witnesses(r.node, hints(r.node, here[1]), open[0]);
-        return values.length > 0 && values.every((v) => passes(v, old, opened[1]) === true);
+        const old = only(was, place);
+        const option = asSchema(r.node as JsonSchema);
+        if (!old || left.claims-- <= 0) return false;
+        const pool = hints(option, old);
+        const values = samples(option, pool);
+        return covers(option, values, open[0]) && values.every((v) => passes(v, loosened(old, true), opened[1], total) === true);
       }
       const field = /\.([^.[(]+)$/.exec(place)?.[1];
-      const around = field === undefined ? undefined : both(place.slice(0, -field.length - 1));
-      // Only a union or an allOf beside the field can say more of it.
-      if (!around || !around.some((s) => s.allOf || s.anyOf || s.oneOf) || left.claims-- <= 0) return false;
-      const [a, b] = trimmed(around[0], around[1], field);
-      const objects = samples(a, hints(a, b), open[0]).filter((v): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v));
-      if (r.rule === 'diff/param-required') {
-        const ways = partsAt(now, place.slice(0, -field!.length - 1));
-        if (ways.length && ways.every((parts) => parts.length > 1 && parts.some((p) => requiredNames(p).includes(field!)))) return true;
-      }
-      if (!objects.length) return false;
-      if (r.rule === 'diff/param-required') {
-        return objects.every((v) => {
-          const { [field!]: _gone, ...others } = v;
-          return passes(others, a, open[0]) === false;
-        });
-      }
+      if (field === undefined) return false;
+      const parent = place.slice(0, -field.length - 1);
+      const [a, b] = [now, was].map((s) => only(s, parent));
+      // Only a union or an allOf around the field can say more of it.
+      if (!a || !(place.includes('(') || [a, b].some((s) => s && (s.allOf || union(s)))) || left.claims-- <= 0) return false;
+      const required = r.rule === 'diff/param-required';
+      if (required && [a, ...((a.allOf as JsonSchema[] | undefined) ?? [])].some((p) => requiredNames(asSchema(p)).includes(field))) return true;
       const pair = r.node as unknown[];
-      if (!Array.isArray(pair) || !pair.every(isSchema)) return false;
-      const old = loosened(pair[1]);
-      const lost = witnesses(pair[0], hints(...pair), open[0]).filter((v) => passes(v, old, opened[1]) === false).slice(0, 4);
-      // Another option that doesn't list the field and is closed never allowed it.
-      const whole = loosened(b, true);
-      return lost.length > 0 && lost.every((x) => objects.every((v) => {
-        const next = { ...v, [field!]: x };
-        return passes(next, a, open[0]) === false || passes(next, whole, opened[1]) === true;
+      let lost: unknown[] = [undefined];
+      if (!required) {
+        if (!Array.isArray(pair) || !pair.every(isSchema)) return false;
+        const old = loosened(pair[1]);
+        lost = spend((x) => witnesses(pair[0], hints(...pair), open[0], x)).filter((v) => passes(v, old, opened[1], total) === false).slice(0, 4);
+        if (!lost.length) return false;
+      }
+      const [x, y] = b ? trimmed(a, b, field) : [a, b];
+      const objects = samples(x, hints(x, y ?? {})).filter(isPlain);
+      const every = unionsAt(x).every((options) => options.every((o) => acceptsNothing(o) || objects.some((v) => passes(v, o, open[0], total) === true)));
+      if (!objects.length || !every) return false;
+      const next = lost.flatMap((v) => objects.map((o) => {
+        const { [field]: _was, ...others } = o;
+        return required ? others : { ...others, [field]: v };
       }));
+      // What stands beside it still rules it out.
+      if (next.every((v) => passes(v, x, open[0], total) === false)) return true;
+      const taken = next.filter((v) => passes(v, x, open[0], total) === true);
+      const refused = y ? taken.filter((v) => passes(v, loosened(y, true), opened[1], total) !== true) : taken;
+      if (!taken.length) return false;
+      return !refused.length || fate(parent, refused.slice(0, 6)) === 'allowed';
     },
     proof(at) {
       const top = (p: string): [JsonSchema, JsonSchema] | undefined => {
@@ -2789,8 +2834,9 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
           return undefined;
         }
         const [a, b] = trimmed(...pair);
-        const lost = lostValue(a, loosened(b) as JsonSchema, opened);
-        return lost && lifted(`.${at}`, `.${at}`.length, lost.value) ? { value: lost.value, node: pair } : undefined;
+        if (total.left <= 0) untried++;
+        const lost = spend((x) => lostValue(a, loosened(b) as JsonSchema, opened, x));
+        return lost && fate(`.${at}`, [lost.value]) === 'refused' ? { value: lost.value, node: pair } : undefined;
       }
       const place = at.place!.slice(w.tool.length);
       const option = place.includes('(');
@@ -2800,9 +2846,9 @@ function shownBy(w: Walk, now: JsonSchema, was: JsonSchema): Shown {
       const pair = option && isSchema((at.node as unknown[] | undefined)?.[0]) && isSchema((at.node as unknown[])[1]) && !split(at) ? (at.node as [JsonSchema, JsonSchema]) : here;
       if (!pair || sameShape(pair) || left.places-- <= 0) return undefined;
       const [a, b] = option ? pair : trimmed(...pair);
-      const lost = lostValue(a, loosened(b) as JsonSchema, opened);
+      const lost = spend((x) => lostValue(a, loosened(b) as JsonSchema, opened, x));
       if (!lost) return undefined;
-      return lifted(place, place.length, lost.value) ? { value: lost.value, node: pair } : undefined;
+      return fate(place, [lost.value]) === 'refused' ? { value: lost.value, node: pair } : undefined;
     },
   };
 }
@@ -2847,31 +2893,37 @@ const OPTION = /\([^()]*(?:\([^()]*\)[^()]*)*\)/g;
 /** One step of a place: an option, an item, a field. */
 const STEP = /\([^()]*(?:\([^()]*\)[^()]*)*\)|\[\d*\]|\.[^.[(]+/g;
 
-/** Values a schema takes, a few from every option of its unions: the first ones alone would fill the list. */
-function samples(s: JsonSchema, pool: unknown[], open: Opener | undefined, depth = 0): unknown[] {
-  const options = depth > 3 ? [] : [s.anyOf, s.oneOf].flatMap((l) => (Array.isArray(l) ? l.map(asSchema) : [])).slice(0, 60);
-  const each = options.flatMap((o) => samples(o, pool, open, depth + 1).slice(0, 6)).filter((v) => passes(v, s, open) === true);
-  return [...each, ...witnesses(s, pool, open)];
+/** The unions of a schema and of the parts of its allOf, each as its options. */
+function unionsAt(s: JsonSchema): JsonSchema[][] {
+  return [s, ...(Array.isArray(s.allOf) ? s.allOf.map(asSchema) : [])].flatMap((p) => [p.anyOf, p.oneOf]).filter(Array.isArray).map((l) => (l as JsonSchema[]).map(asSchema).slice(0, 200));
 }
 
-/** A value the new union takes with this one in it, at a place under it, that the old union rules out. */
-function fitsUnder([now, was]: [JsonSchema, JsonSchema], place: string, value: unknown, open: [Opener | undefined, Opener | undefined]): { value: unknown } | undefined {
+/** This value with another at a place under it: none where it has no such place. */
+function putUnder(whole: unknown, place: string, value: unknown): unknown[] {
   const steps = place.replace(OPTION, '').match(/\[\d*\]|\.[^.[]+/g) ?? [];
-  const old = loosened(was, true) as JsonSchema;
-  const refused = (v: unknown) => passes(v, now, open[0]) === true && passes(v, old, open[1]) === false;
-  if (!steps.length) return refused(value) ? { value } : undefined;
-  for (const v of samples(now, hints(now, was), open[0])) {
-    const copy = structuredClone(v);
-    let at = copy as Record<string, unknown>;
-    for (const [i, step] of steps.entries()) {
-      const key = step.startsWith('[') ? step.slice(1, -1) || '0' : step === '.*' ? 'key' : step.slice(1);
-      if (!at || typeof at !== 'object') break;
-      if (i === steps.length - 1) Object.defineProperty(at, key, { value, enumerable: true, configurable: true, writable: true });
-      else at = (Object.hasOwn(at, key) ? at[key] : undefined) as Record<string, unknown>;
-    }
-    if (refused(copy)) return { value: copy };
+  const copy = structuredClone(whole);
+  let at = copy as Record<string, unknown>;
+  for (const [i, step] of steps.entries()) {
+    const key = step.startsWith('[') ? step.slice(1, -1) || '0' : step === '.*' ? 'key' : step.slice(1);
+    if (!at || typeof at !== 'object' || Array.isArray(at) !== step.startsWith('[')) return [];
+    if (i === steps.length - 1) Object.defineProperty(at, key, { value, enumerable: true, configurable: true, writable: true });
+    else at = (Object.hasOwn(at, key) ? at[key] : undefined) as Record<string, unknown>;
   }
-  return undefined;
+  return [copy];
+}
+
+/** Do these values show all the schema has: each field, an item of each list, each option? An empty list says nothing of its items. */
+function covers(s: JsonSchema, values: unknown[], open: Opener | undefined, depth = 0): boolean {
+  if (acceptsNothing(s)) return true;
+  if (!values.length) return false;
+  // Past a definition that refers to itself, one value is enough.
+  if (depth > 8 || typeof s.$ref === 'string') return true;
+  const go = (sub: unknown, found: unknown[]) => covers(asSchema(sub as JsonSchema), found, open, depth + 1);
+  if (isPlain(s.items) && !go(s.items, values.filter(Array.isArray).flat())) return false;
+  if (hasProperties(s) && !Object.entries(s.properties!).every(([p, sub]) => go(sub, values.filter(isPlain).filter((v) => Object.hasOwn(v, p)).map((v) => v[p])))) return false;
+  if (isPlain(s.additionalProperties) && Object.keys(s.additionalProperties).length && !go(s.additionalProperties, values.filter(isPlain).flatMap((v) => Object.entries(v).filter(([p]) => !Object.hasOwn(s.properties ?? {}, p)).map(([, x]) => x)))) return false;
+  if (Array.isArray(s.allOf) && !s.allOf.every((p) => go(p, values))) return false;
+  return unionsAt({ anyOf: s.anyOf, oneOf: s.oneOf } as JsonSchema).every((options) => options.every((o) => go(o, values.filter((v) => passes(v, o, open) === true))));
 }
 
 /**
@@ -2879,7 +2931,7 @@ function fitsUnder([now, was]: [JsonSchema, JsonSchema], place: string, value: u
  * speak of it: one list for each way there through a union's options. Empty when it isn't found.
  */
 function partsAt(root: JsonSchema, place: string): JsonSchema[][] {
-  const MOST = 32;
+  const MOST = 64;
   // A schema and the parts of its allOf, a union of one read as its option.
   const flat = (s: unknown, depth = 0): JsonSchema[] => {
     if (!s || typeof s !== 'object' || Array.isArray(s) || depth > 20) return [];
@@ -2905,7 +2957,12 @@ function partsAt(root: JsonSchema, place: string): JsonSchema[][] {
       if (!end) return [];
       ways = ways.flatMap((parts) => {
         const union = parts.find((p) => Array.isArray(p.anyOf) || Array.isArray(p.oneOf));
-        return union ? ((union.anyOf ?? union.oneOf) as unknown[]).map((o) => flat(o)) : [parts];
+        if (!union) return [parts];
+        // The option the place names, or each of them.
+        const options = optionsOf(union);
+        const labels = optionLabels(options, discriminator(options));
+        const named = options.filter((o) => labels.get(o) === end[0].slice(1, -1));
+        return (named.length === 1 ? named : options).map((o) => [...flat(o), ...parts.filter((p) => p !== union)]);
       });
       rest = rest.slice(end[0].length);
     } else {
@@ -2978,7 +3035,15 @@ function unlikeResults(from: MenuTool, to: MenuTool): boolean {
   // The same one field, now of another type, is a change to say.
   const [tx, ty] = [typeOf(x ?? {}), typeOf(y ?? {})];
   if (!a.length || !b.length) return !wrapped && !!tx && !!ty && tx !== ty;
-  return a.filter((n) => b.includes(n)).length * 2 < a.length;
+  const share = (p: string[], q: string[]) => p.filter((n) => q.includes(n)).length * 2 >= p.length;
+  if (!share(a, b)) return true;
+  // `items` and `next_cursor` are any list's: what the lists hold decides.
+  const rows = (s: JsonSchema | undefined, p: string) => {
+    const field = s?.properties?.[p];
+    return field && isPlain(asSchema(field).items) ? names(asSchema(field).items as JsonSchema) : [];
+  };
+  const lists = a.map((p) => [rows(x, p), rows(y, p)]).filter(([p, q]) => p.length && q.length);
+  return lists.length > 0 && lists.every(([p, q]) => !p.some((n) => q.includes(n)));
 }
 
 /**

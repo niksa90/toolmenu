@@ -374,6 +374,48 @@ test('a break in a later option of a union, and beside one that is never taken',
   assert.deepEqual(breaks(method(['x', 'y']), method(['x', 'y', 'z'])), []);
 });
 
+const nullable = { type: ['string', 'null'] };
+const rowsOf = (p) => obj({ rows: { type: 'array', items: p } });
+
+test('a break in one option of a union is judged by that option', () => {
+  const blocks = (special) => rowsOf({ oneOf: Array.from({ length: 40 }, (_, i) => obj({ kind: { const: `k${i}` }, ...(i === 35 ? { special } : {}) })) });
+  assert.match(breaks(blocks(str), blocks(nullable))[0], /special changed type/);
+  // Another option's field of the same name is looser.
+  const events = (state) => obj({ page: obj({ events: { type: 'array', items: { anyOf: [obj({ kind: { const: 'issue' }, data: obj({ state, title: str }) }), obj({ kind: { const: 'comment' }, data: { type: 'object' } })] } } }) });
+  assert.match(breaks(events({ enum: ['open', 'closed'] }), events({ enum: ['open', 'closed', 'merged'] }))[0], /data\.state: can now also be merged/);
+  assert.match(breaks(events(str), events(nullable))[0], /data\.state changed type/);
+});
+
+test('a break stands where no value can be made to test it', () => {
+  const amount = { ...str, format: 'decimal' };
+  const pay = (id) => obj({ p: { oneOf: [obj({ kind: { const: 'cash' }, note: str }), obj({ kind: { const: 'card' }, id, amount })] } });
+  assert.match(breaks(pay(str), pay(nullable))[0], /\.id changed type/);
+  const either = (required) => obj({ p: { ...obj({ id: str, key: amount }, required), anyOf: [{ required: ['id'] }, { required: ['key'] }] } });
+  assert.match(breaks(either(['id']), either([]))[0], /p\.id was always there/);
+  const lists = (...more) => obj({ rows: { anyOf: [{ type: 'array', items: str }, ...more, { type: 'null' }] } });
+  assert.equal(breaks(lists(), lists({ type: 'array', items: obj({ id: str, amount }) })).length, 1);
+  assert.equal(breaks(lists(), lists({ type: 'array', items: obj({ a: obj({ b: obj({ c: obj({ d: obj({ e: str }) }) }) }) }) })).length, 1);
+});
+
+test('a shared field of a recursive union of many types: in seconds, not minutes', () => {
+  const menu = (text) => ({ ...rowsOf({ $ref: '#/$defs/B' }), $defs: { B: { oneOf: Array.from({ length: 40 }, (_, i) => obj({ type: { const: `t${i}` }, text, children: { type: 'array', items: { $ref: '#/$defs/B' } } }, ['type', 'text'])) } } });
+  const from = Date.now();
+  assert.ok(breaks(menu(str), menu(nullable)).length > 0);
+  assert.ok(Date.now() - from < 10_000, `${Date.now() - from} ms`);
+});
+
+test('new text at the root does not claim the same results beside a break', () => {
+  const d = said(diff({ ...obj({ a: str, b: str }), description: 'X' }, { ...obj({ a: str }), description: 'Y' }));
+  assert.ok(d.some((m) => /b is no longer/.test(m)));
+  assert.doesNotMatch(d.join('\n'), /same results/);
+});
+
+test('a paginated list tool replaced by an unrelated one is not compared', () => {
+  const t = (name, props) => menuOf([{ ...tool(name, ['limit']), outputSchema: obj({ items: { type: 'array', items: obj(props) }, next_cursor: str }) }]);
+  assert.deepEqual(said(diffMenus(t('list_invoices', { invoice_id: str, due: str }), t('list_quotes', { quote_id: str, price: str }))).filter((m) => m.startsWith('output-changed')), []);
+  assert.equal(said(diffMenus(t('list_invoices', { id: str, due: str }), t('list_bills', { id: str }))).filter((m) => m.startsWith('output-changed')).length, 1);
+});
+
 test('{} promises nothing: the same as no schema', () => {
   assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer declares an outputSchema/);
   assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now declares an outputSchema/);
