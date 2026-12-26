@@ -65,7 +65,7 @@ test("a dialect switched in both of a tool's schemas is said once, in one tool o
 });
 
 test('a result that is no object, a malformed schema, and one that refers to itself: said, no crash', () => {
-  assert.match(said(diff({ type: 'array', items: str }, { type: 'string' }))[0], /^schema-other .*the output schema changed/);
+  assert.match(said(diff({ type: 'array', items: str }, { type: 'string' }))[0], /^output-changed warn\/breaking: t changed type: array → string\./);
   for (const odd of [{}, { type: 'object', properties: null }, { type: 'object', required: 'id' }, { type: 5 }]) assert.ok(diff(obj({ id: str }), odd).findings.length, JSON.stringify(odd));
   const node = (v) => ({ ...obj({ root: { $ref: '#/$defs/N' } }), $defs: { N: obj({ v, next: { $ref: '#/$defs/N' } }, ['v']) } });
   assert.match(said(diff(node(str), node({ type: ['string', 'null'] })))[0], /^output-changed .*\.v changed type: string → null\|string/);
@@ -197,6 +197,77 @@ test('the rename hint goes to the field beside the new one', () => {
 test('fields described where the old schema only said object are new fields', () => {
   const rows = (items) => obj({ rows: { type: 'array', items } });
   assert.deepEqual(said(diff(rows({ type: 'object' }), rows(obj({ id: str, n: str })))), ['output-added info/minor: The result of t: new fields: rows[].id, rows[].n.']);
+});
+
+const uuid = { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' };
+const breaks = (a, b) => said(diff(a, b)).filter((m) => m.startsWith('output-changed'));
+
+test('an allOf elsewhere with a field of the same name does not hide a break', () => {
+  const result = (id) => obj({ result: obj({ owner: { allOf: [{ properties: { id: { type: 'string', pattern: '^usr_' } } }, { properties: { id: { type: 'string', pattern: '^[a-z_0-9]+$' } } }] }, item: obj({ id }) }) });
+  assert.match(breaks(result(str), result({ type: ['string', 'null'] }))[0], /t\.result\.item\.id changed type/);
+});
+
+test('a break beside a union of required lists, two lists deep or beside a uuid, is found', () => {
+  const contact = (status, more = {}) => ({ ...obj({ ...more, email: str, phone: str, status }, [...Object.keys(more), 'status']), anyOf: [{ required: ['email'] }, { required: ['phone'] }] });
+  const deep = (c) => obj({ p: { type: 'array', items: obj({ q: { type: 'array', items: obj({ c }) } }) } });
+  const nullable = { type: ['string', 'null'] };
+  assert.equal(breaks(obj({ contact: contact(str, { id: uuid }) }), obj({ contact: contact(nullable, { id: uuid }) })).length, 1);
+  assert.equal(breaks(deep(contact(str)), deep(contact(nullable))).length, 1);
+  assert.equal(breaks(deep(contact(str, { id: uuid })), deep(contact(nullable, { id: uuid }))).length, 1);
+});
+
+test('a result that is a list or a union is judged by what it holds', () => {
+  const list = (props) => ({ type: 'array', items: obj(props) });
+  assert.deepEqual(breaks(list({ id: str, x: str }), list({ id: str })), ['output-changed warn/breaking: t[].x is no longer in the result. It was always there, so whatever reads it gets nothing.']);
+  assert.deepEqual(said(diff(list({ id: str }), list({ id: str, x: str }))), ['output-added info/minor: The result of t: new fields: [].x.']);
+  const either = (ok) => ({ type: 'object', anyOf: [obj({ status: { const: 'ok' }, ...ok }), obj({ status: { const: 'err' }, message: str })] });
+  const lost = breaks(either({ data: str }), either({}));
+  assert.equal(lost.length, 1);
+  assert.match(lost[0], /t\(status="ok"\)\.data is no longer in the result/);
+  assert.doesNotMatch(JSON.stringify(diff(either({ data: str }), either({}))), /\\u0001/);
+  // Definitions stay where the $refs look for them.
+  const shared = (props) => ({ type: 'array', items: { $ref: '#/$defs/R' }, $defs: { R: obj(props) } });
+  assert.match(breaks(shared({ id: str, x: str }), shared({ id: str }))[0], /t\[\]\.x is no longer/);
+  assert.match(breaks(obj({ id: str }), { type: 'array', items: obj({ id: str }) })[0], /t changed type: object → array/);
+});
+
+test('fields with a union of required lists beside them, at the root: both are compared', () => {
+  const root = (method, more = {}, option = ['reason']) => ({ ...obj({ method, id: str, reason: str, body: str, ...more }, ['method', 'id']), oneOf: [{ type: 'object', required: ['body'] }, { type: 'object', required: option }] });
+  assert.match(breaks(root({ enum: ['a'] }), root({ enum: ['a', 'b'] }))[0], /t\.method can now also be "b"|t\.method.*b/);
+  assert.match(breaks(root(str), root({ type: ['string', 'null'] }))[0], /t\.method changed type/);
+  assert.deepEqual(breaks(root(str), root(str, { extra: str })), []);
+});
+
+test('one part of an allOf is not judged without the others', () => {
+  const p = (...parts) => obj({ p: { allOf: parts } });
+  const wide = obj({ c: { type: ['string', 'null'] } }, []);
+  const listed = (c) => obj({ b: { type: 'boolean' }, c }, ['c']);
+  assert.deepEqual(breaks(p(wide, listed({ enum: ['x', 'y'] })), p(wide, listed({ anyOf: [{ oneOf: [{ const: 'x' }, { const: 'y' }] }] }))), []);
+});
+
+test('{} promises nothing: the same as no schema', () => {
+  assert.match(said(diff(obj({ id: str }), {}))[0], /^output-changed .*no longer declares an outputSchema/);
+  assert.match(said(diff({}, obj({ id: str })))[0], /^schema-other .*now declares an outputSchema/);
+  assert.deepEqual(said(diff(undefined, { $schema: 'https://json-schema.org/draft/2020-12/schema' })), []);
+});
+
+test('a type and the list of all its values are the same, either way round', () => {
+  for (const [x, y] of [[{ type: 'null' }, { type: 'null', const: null }], [{ type: 'boolean' }, { type: 'boolean', enum: [true, false] }]]) {
+    for (const [p, q] of [[x, y], [y, x]]) assert.deepEqual(diff(obj({ p }), obj({ p: q })).findings.filter((f) => f.class !== 'notice').map((f) => f.message), []);
+  }
+});
+
+test('the values of a map by pattern: a type that changed and a field that is gone', () => {
+  const map = (v) => obj({ p: { type: 'object', patternProperties: { '^x[0-9]+$': v } } });
+  assert.equal(breaks(map(obj({ a: str, b: str })), map(obj({ a: str }))).length, 1);
+  assert.equal(breaks(map(str), map({ type: 'integer' })).length, 1);
+});
+
+test('a list tool replaced by an unrelated one: what the wrapper holds decides', () => {
+  const t = (name, props) => menuOf([{ ...tool(name, ['limit']), outputSchema: obj({ result: { type: 'array', items: obj(props) } }) }]);
+  const breaking = (a, b) => diffMenus(t('list_invoices', a), t('list_quotes', b)).findings.filter((f) => f.class === 'breaking').map((f) => f.rule);
+  assert.deepEqual(breaking({ invoice_id: str, amount: str }, { quote_id: str, price: str }), ['diff/tool-renamed']);
+  assert.deepEqual(breaking({ id: str, amount: str }, { id: str }), ['diff/tool-renamed', 'diff/output-changed']);
 });
 
 test('through the CLI: exit 0 by default, 1 with --fail-on warn, and a small bump is called out', async () => {

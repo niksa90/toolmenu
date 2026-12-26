@@ -4,6 +4,7 @@
  * new one refuses is proof of a breaking change, whatever the comparison made of the rest.
  */
 import { passes, type Open } from './accepts.js';
+import { stringFor } from './pattern.js';
 import { DATA_KEYWORDS, requiredNames } from './schema-spelling.js';
 import type { JsonSchema } from './types.js';
 
@@ -106,6 +107,11 @@ function look(schema: unknown, q: Search, depth: number): unknown[] {
   const opened = (n: JsonSchema & Record<string, unknown>) => (typeof n.$ref === 'string' ? { ...as(open?.(n.$ref)), ...n } : n);
   const s = opened(as(schema));
   const tried: unknown[] = [...pool];
+  // A text made for its pattern, or format (a uuid): a required one no other value fits would leave its object without any.
+  if (typeof s.pattern === 'string' || typeof s.format === 'string') {
+    const made = stringFor(s, 'a');
+    if (made !== undefined) tried.push(made);
+  }
   if (depth < 4) {
     // The node, and each option of its unions and part of its allOf, say what fields and items there are.
     // One $ref named twice says it once.
@@ -135,12 +141,17 @@ function objects(n: JsonSchema, node: JsonSchema, q: Search, depth: number): unk
   const names = Object.keys(properties);
   // What a name nobody listed may hold: a map's values.
   const extra = isObject(n.additionalProperties) ? search(n.additionalProperties, q, depth + 1).slice(0, 12) : [];
+  // And under a name made for a pattern.
+  const patterned = Object.entries(isObject(n.patternProperties) ? n.patternProperties : {}).slice(0, 8).flatMap(([pattern, v]) => {
+    const key = stringFor({ type: 'string', pattern }, 'x1');
+    return key === undefined || Object.hasOwn(properties, key) ? [] : search(v, q, depth + 1).slice(0, 12).map((x) => ({ [key]: x }));
+  });
   const unnamed = n.additionalProperties === undefined ? q.names.filter((p) => !Object.hasOwn(properties, p)).flatMap((p) => [0, 'a', null].map((v) => ({ [p]: v }))) : [];
-  if (!names.length && !required.size) return [{}, ...unnamed, ...extra.map((v) => ({ key: v }))];
+  if (!names.length && !required.size) return [{}, ...unnamed, ...extra.map((v) => ({ key: v })), ...patterned];
   const values = new Map([...new Set([...names, ...required])].slice(0, 30).map((p) => [p, search(Object.hasOwn(properties, p) ? properties[p] : {}, q, depth + 1)]));
   const of = (list: Iterable<string>) => Object.fromEntries([...list].flatMap((p) => (values.get(p)?.length ? [[p, values.get(p)![0]]] : [])));
   const [least, most] = [of(required), of(values.keys())];
-  return [least, most, ...unnamed.map((v) => ({ ...least, ...v })), ...[...values].flatMap(([p, vs]) => vs.slice(0, 16).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
+  return [least, most, ...[...unnamed, ...patterned].map((v) => ({ ...least, ...v })), ...[...values].flatMap(([p, vs]) => vs.slice(0, 16).map((v) => ({ ...least, [p]: v }))), ...(Object.hasOwn(properties, 'key') ? [] : extra.map((v) => ({ ...least, key: v })))];
 }
 
 function arrays(n: JsonSchema, q: Search, depth: number): unknown[] {
