@@ -1,0 +1,664 @@
+{
+ "month": "2026-12",
+ "month_name": "December 2026",
+ "weeks": [
+  "2026-12-06",
+  "2026-12-13",
+  "2026-12-20",
+  "2026-12-27"
+ ],
+ "window": [
+  "2026-11-29",
+  "2026-12-06",
+  "2026-12-13",
+  "2026-12-20",
+  "2026-12-27"
+ ],
+ "toolmenu": {
+  "first": "0.30.2",
+  "last": "0.34.0",
+  "ran": [
+   {
+    "week": "2026-11-29",
+    "version": "0.30.2"
+   },
+   {
+    "week": "2026-12-06",
+    "version": "0.30.2"
+   },
+   {
+    "week": "2026-12-13",
+    "version": "0.32.0"
+   },
+   {
+    "week": "2026-12-20",
+    "version": "0.33.2"
+   },
+   {
+    "week": "2026-12-27",
+    "version": "0.34.0"
+   }
+  ],
+  "one_version": false,
+  "steps": [
+   {
+    "week": "2026-12-06",
+    "entries": [
+     "The weekly stdio pick favours packages people use.",
+     "Menu changes on the hosted panel can be read, and told apart from rebuilt text.",
+     "Failed calls the run caused aren't counted against hosted servers.",
+     "`CHANGES.md` says when toolmenu itself changed.",
+     "A server given a dummy service isn't blamed for failing to reach it.",
+     "A wrong registry URL is reported as the registry's.",
+     "The monthly report counts menu changes beyond numbers and dates once every week of its window has the loose hash, and says how many changes were text alone.",
+     "The stdio pick leaves out the vendors' own npm servers.",
+     "`CHANGES.md` counts vendor and Docker catalog servers both weeks.",
+     "The monthly report splits the hosted panel into vendor endpoints and the long tail.",
+     "The monthly report's caveat on toolmenu lists what changed.",
+     "`CHANGES.md` lists a new CHANGELOG entry by its first sentence, not its bold lead alone."
+    ],
+    "more": 0,
+    "listed": true,
+    "source": "CHANGES.md",
+    "from": "0.30.2",
+    "to": "0.30.2"
+   },
+   {
+    "week": "2026-12-13",
+    "entries": [
+     "`session` checks the 2026-07-28 listen stream and cache hints.",
+     "`snapshot` says which clients can reach a 2026-07-28 server.",
+     "`auth check --json`: `status` and `wwwAuthenticate` are the 401 discovery was walked from, not `initialize`'s answer; with no 401, the 2026-07-28 client's last answer (`server/discover` or `tools/list`).",
+     "`auth check` sends what both kinds of client send.",
+     "`auth check` reads at most 1 MiB of any body, counted after decompression (metadata documents were read whole), and follows redirects by hand, as the official SDK client (2.4) does by default: within the origin only, at most five, a POST only on 307 or 308.",
+     "A CI runner's logging commands can't come from a server's text.",
+     "`--timeout` takes whole milliseconds, up to 2147483647.",
+     "`spec/discover` under `--protocol legacy` (or `\"protocol\": \"legacy\"` in the config) says the run was held to 2025, so `server/discover` wasn't tried.",
+     "`spec/deprecated` is documented as what it checks: the `logging` capability.",
+     "The prompt-cache rules cite MCP's own Client Best Practices.",
+     "SPEC \u00a74's `spec/deprecated` row has a dated correction: the rule checks the `logging` capability only.",
+     "The README's License section is at the end, not inside the badge paragraph, where GitHub and npm showed it as a heading between the badges.",
+     "`docs/plans/0.31-2026-12-gaps.md`: what the spec, its extensions and its docs added since the 0.15 plan, and the order to build it in.",
+     "The reference server is pinned at `server-everything` 2.4.1 (was 2.1.0), which adds the Events extension.",
+     "stdio packages start with the registry's arguments.",
+     "A wrong registry URL means the server lives below it.",
+     "`CHANGES.md` doesn't call a refiled finding gone or fixed."
+    ],
+    "more": 0,
+    "listed": true,
+    "source": "CHANGES.md",
+    "from": "0.30.2",
+    "to": "0.32.0"
+   },
+   {
+    "week": "2026-12-20",
+    "entries": [
+     "Six more 2026-07-28 checks.",
+     "`--lists` reads every page."
+    ],
+    "more": 0,
+    "listed": true,
+    "source": "CHANGES.md",
+    "from": "0.32.0",
+    "to": "0.33.2"
+   },
+   {
+    "week": "2026-12-27",
+    "entries": [
+     "`diff` and `review` judge what a tool returns.",
+     "`diff` and `review` judge limits on values.",
+     "`diff` reads more spellings as the same schema: `allOf` around one schema (pydantic), an enum written as a `oneOf` of titled `const`s, `const` and a one-value `enum`, a type list and the `anyOf` that says the same, a pair of strings as a tuple or as a list of two, all six types and no type at all.",
+     "`session --call-everything` makes up values the schema accepts: strings that match the `pattern`, `format` and lengths, numbers within bounds, arrays as long as `minItems`, and parameters behind a `$ref` or `allOf`.",
+     "The SDK client's rejection of a 2026-07-28 result says which clients it reaches."
+    ],
+    "more": 0,
+    "listed": true,
+    "source": "CHANGES.md",
+    "from": "0.33.2",
+    "to": "0.34.0"
+   }
+  ],
+  "changelog": [
+   "The weekly stdio pick favours packages people use.",
+   "Menu changes on the hosted panel can be read, and told apart from rebuilt text.",
+   "Failed calls the run caused aren't counted against hosted servers.",
+   "`CHANGES.md` says when toolmenu itself changed.",
+   "A server given a dummy service isn't blamed for failing to reach it.",
+   "A wrong registry URL is reported as the registry's.",
+   "The monthly report counts menu changes beyond numbers and dates once every week of its window has the loose hash, and says how many changes were text alone.",
+   "The stdio pick leaves out the vendors' own npm servers.",
+   "`CHANGES.md` counts vendor and Docker catalog servers both weeks.",
+   "The monthly report splits the hosted panel into vendor endpoints and the long tail.",
+   "The monthly report's caveat on toolmenu lists what changed.",
+   "`CHANGES.md` lists a new CHANGELOG entry by its first sentence, not its bold lead alone.",
+   "`session` checks the 2026-07-28 listen stream and cache hints.",
+   "`snapshot` says which clients can reach a 2026-07-28 server.",
+   "`auth check --json`: `status` and `wwwAuthenticate` are the 401 discovery was walked from, not `initialize`'s answer; with no 401, the 2026-07-28 client's last answer (`server/discover` or `tools/list`).",
+   "`auth check` sends what both kinds of client send.",
+   "`auth check` reads at most 1 MiB of any body, counted after decompression (metadata documents were read whole), and follows redirects by hand, as the official SDK client (2.4) does by default: within the origin only, at most five, a POST only on 307 or 308.",
+   "A CI runner's logging commands can't come from a server's text.",
+   "`--timeout` takes whole milliseconds, up to 2147483647.",
+   "`spec/discover` under `--protocol legacy` (or `\"protocol\": \"legacy\"` in the config) says the run was held to 2025, so `server/discover` wasn't tried.",
+   "`spec/deprecated` is documented as what it checks: the `logging` capability.",
+   "The prompt-cache rules cite MCP's own Client Best Practices.",
+   "SPEC \u00a74's `spec/deprecated` row has a dated correction: the rule checks the `logging` capability only.",
+   "The README's License section is at the end, not inside the badge paragraph, where GitHub and npm showed it as a heading between the badges.",
+   "`docs/plans/0.31-2026-12-gaps.md`: what the spec, its extensions and its docs added since the 0.15 plan, and the order to build it in.",
+   "The reference server is pinned at `server-everything` 2.4.1 (was 2.1.0), which adds the Events extension.",
+   "stdio packages start with the registry's arguments.",
+   "A wrong registry URL means the server lives below it.",
+   "`CHANGES.md` doesn't call a refiled finding gone or fixed.",
+   "Six more 2026-07-28 checks.",
+   "`--lists` reads every page.",
+   "`diff` and `review` judge what a tool returns.",
+   "`diff` and `review` judge limits on values.",
+   "`diff` reads more spellings as the same schema: `allOf` around one schema (pydantic), an enum written as a `oneOf` of titled `const`s, `const` and a one-value `enum`, a type list and the `anyOf` that says the same, a pair of strings as a tuple or as a list of two, all six types and no type at all.",
+   "`session --call-everything` makes up values the schema accepts: strings that match the `pattern`, `format` and lengths, numbers within bounds, arrays as long as `minItems`, and parameters behind a `$ref` or `allOf`.",
+   "The SDK client's rejection of a 2026-07-28 result says which clients it reaches."
+  ],
+  "changelog_not_listed": 0
+ },
+ "hosted": {
+  "panel": 2109,
+  "modes": {
+   "open": 1057,
+   "oauth": 724,
+   "auth": 28,
+   "unreachable": 300
+  },
+  "listing": 1057,
+  "menus_all_month": 1025,
+  "changed": 390,
+  "steps": 4,
+  "churn": [
+   635,
+   186,
+   111,
+   45,
+   48
+  ],
+  "basis": "exact",
+  "text_only_changes": 0,
+  "change_kinds": {
+   "same tools, definitions changed": 499,
+   "tools added, none removed": 189,
+   "a tool removed": 47
+  },
+  "removed_a_tool": 44,
+  "every_week_reshaped": 27,
+  "tools_median": 7,
+  "tools_p90": 31,
+  "tools_max": 488,
+  "tokens_median": 1445,
+  "tokens_p90": 9452,
+  "tokens_max": 186019,
+  "over_10k_tokens": 98,
+  "over_vs_code": 15,
+  "token_buckets": [
+   {
+    "label": "under 1k",
+    "servers": 409
+   },
+   {
+    "label": "1k to 5k",
+    "servers": 442
+   },
+   {
+    "label": "5k to 10k",
+    "servers": 108
+   },
+   {
+    "label": "10k to 50k",
+    "servers": 88
+   },
+   {
+    "label": "50k or more",
+    "servers": 10
+   }
+  ],
+  "protocols": [
+   [
+    "2025-11-25",
+    491
+   ],
+   [
+    "2026-07-28",
+    323
+   ],
+   [
+    "2025-06-18",
+    182
+   ],
+   [
+    "2025-03-26",
+    31
+   ],
+   [
+    "2024-11-05",
+    30
+   ]
+  ],
+  "cuts": [
+   [
+    305,
+    14
+   ],
+   [
+    157,
+    10
+   ]
+  ],
+  "client_fail_causes": {
+   "missing 2026-07-28 fields": 21,
+   "breaks its own outputSchema": 6,
+   "list off the schema": 2
+  },
+  "client_fail_groups": [
+   [
+    "missing 2026-07-28 fields",
+    18
+   ],
+   [
+    "breaks its own outputSchema",
+    3
+   ],
+   [
+    "missing fields + breaks its outputSchema",
+    3
+   ],
+   [
+    "list off the schema",
+    2
+   ]
+  ],
+  "step_changes": [
+   {
+    "week": "2026-12-06",
+    "value": 200
+   },
+   {
+    "week": "2026-12-13",
+    "value": 169
+   },
+   {
+    "week": "2026-12-20",
+    "value": 178
+   },
+   {
+    "week": "2026-12-27",
+    "value": 188
+   }
+  ],
+  "refresh": {
+   "changes": 735,
+   "kept_every_tool": 688,
+   "removed_a_tool": 47
+  },
+  "client_fails": 26,
+  "answered": 1058,
+  "split_by": {
+   "panel": "bench/corpus/http-panel.tsv at 708e5d4",
+   "vendor_rows": 109
+  },
+  "split": {
+   "vendor_endpoints": {
+    "servers": 109,
+    "answered": 29,
+    "menus_all_month": 29,
+    "changed": 16,
+    "churn": [
+     13,
+     7,
+     8,
+     1,
+     0
+    ],
+    "change_kinds": {
+     "same tools, definitions changed": 25,
+     "tools added, none removed": 0,
+     "a tool removed": 1
+    },
+    "client_fails": 0
+   },
+   "long_tail": {
+    "servers": 2000,
+    "answered": 1029,
+    "menus_all_month": 996,
+    "changed": 374,
+    "churn": [
+     622,
+     179,
+     103,
+     44,
+     48
+    ],
+    "change_kinds": {
+     "same tools, definitions changed": 474,
+     "tools added, none removed": 189,
+     "a tool removed": 46
+    },
+    "client_fails": 26
+   }
+  }
+ },
+ "trend": {
+  "hosted_open": [
+   {
+    "week": "2026-11-09",
+    "value": 1120
+   },
+   {
+    "week": "2026-11-15",
+    "value": 1110
+   },
+   {
+    "week": "2026-11-22",
+    "value": 1119
+   },
+   {
+    "week": "2026-11-29",
+    "value": 1106
+   },
+   {
+    "week": "2026-12-06",
+    "value": 1100
+   },
+   {
+    "week": "2026-12-13",
+    "value": 1088
+   },
+   {
+    "week": "2026-12-20",
+    "value": 1068
+   },
+   {
+    "week": "2026-12-27",
+    "value": 1057
+   }
+  ],
+  "hosted_menus_changed": [
+   {
+    "week": "2026-11-09",
+    "value": null
+   },
+   {
+    "week": "2026-11-15",
+    "value": 225
+   },
+   {
+    "week": "2026-11-22",
+    "value": 201
+   },
+   {
+    "week": "2026-11-29",
+    "value": 211
+   },
+   {
+    "week": "2026-12-06",
+    "value": 204
+   },
+   {
+    "week": "2026-12-13",
+    "value": 176
+   },
+   {
+    "week": "2026-12-20",
+    "value": 183
+   },
+   {
+    "week": "2026-12-27",
+    "value": 194
+   }
+  ],
+  "hosted_client_fails": [
+   {
+    "week": "2026-11-09",
+    "value": 26
+   },
+   {
+    "week": "2026-11-15",
+    "value": 28
+   },
+   {
+    "week": "2026-11-22",
+    "value": 28
+   },
+   {
+    "week": "2026-11-29",
+    "value": 27
+   },
+   {
+    "week": "2026-12-06",
+    "value": 26
+   },
+   {
+    "week": "2026-12-13",
+    "value": 24
+   },
+   {
+    "week": "2026-12-20",
+    "value": 26
+   },
+   {
+    "week": "2026-12-27",
+    "value": 26
+   }
+  ],
+  "stdio_client_fails": [
+   {
+    "week": "2026-11-09",
+    "value": 12
+   },
+   {
+    "week": "2026-11-15",
+    "value": 115
+   },
+   {
+    "week": "2026-11-22",
+    "value": 103
+   },
+   {
+    "week": "2026-11-29",
+    "value": 2
+   },
+   {
+    "week": "2026-12-06",
+    "value": 9
+   },
+   {
+    "week": "2026-12-13",
+    "value": 9
+   },
+   {
+    "week": "2026-12-20",
+    "value": 11
+   },
+   {
+    "week": "2026-12-27",
+    "value": 9
+   }
+  ]
+ },
+ "stdio": {
+  "with_menu": 1813,
+  "with_menu_releases": 3051,
+  "client_fail": 19,
+  "client_fail_releases": 37,
+  "top_publisher": 1,
+  "top_publisher_releases": 1,
+  "top_publisher_weeks": [
+   {
+    "week": "2026-12-06",
+    "checked": 0,
+    "failing": 0,
+    "protocol": null
+   },
+   {
+    "week": "2026-12-13",
+    "checked": 0,
+    "failing": 0,
+    "protocol": null
+   },
+   {
+    "week": "2026-12-20",
+    "checked": 1,
+    "failing": 1,
+    "protocol": "2026-07-28"
+   },
+   {
+    "week": "2026-12-27",
+    "checked": 0,
+    "failing": 0,
+    "protocol": null
+   }
+  ]
+ },
+ "vendors": {
+  "releases": {
+   "vendors": 85,
+   "docker": 12
+  },
+  "menus_changed": {
+   "vendors": 73,
+   "docker": 32
+  },
+  "breaking": [
+   {
+    "server": "@heroku/mcp-server",
+    "release": "1.3.0",
+    "week": "2026-12-13",
+    "changes": 6,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "firecrawl-mcp",
+    "release": "3.43.1",
+    "week": "2026-12-13",
+    "changes": 5,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "firebase-tools",
+    "release": "16.0.1",
+    "week": "2026-12-20",
+    "changes": 2,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "firecrawl-mcp",
+    "release": "3.46.0",
+    "week": "2026-12-20",
+    "changes": 2,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "grafana/mcp-grafana",
+    "release": "image of 20 Dec",
+    "week": "2026-12-20",
+    "changes": 2,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@apify/actors-mcp-server",
+    "release": "0.25.1",
+    "week": "2026-12-20",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": "report-problem"
+   },
+   {
+    "server": "@azure/mcp",
+    "release": "3.0.1",
+    "week": "2026-12-06",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@browserstack/mcp-server",
+    "release": "2.9.1",
+    "week": "2026-12-06",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": "createTestCasesFromFile, uploadProductRequirementFile"
+   },
+   {
+    "server": "@mailgun/mcp-server",
+    "release": "2.4.0",
+    "week": "2026-12-06",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@mastra/mcp-docs-server",
+    "release": "1.4.1",
+    "week": "2026-12-13",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "@sentry/mcp-server",
+    "release": "4.9.0",
+    "week": "2026-12-20",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "azure-sdk/azure-mcp",
+    "release": "image of 6 Dec",
+    "week": "2026-12-06",
+    "changes": 1,
+    "catalog": "docker",
+    "removed": null
+   },
+   {
+    "server": "chrome-devtools-mcp",
+    "release": "1.17.0",
+    "week": "2026-12-20",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "firecrawl-mcp",
+    "release": "3.47.0",
+    "week": "2026-12-27",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": "firecrawl_agent, firecrawl_agent_status"
+   },
+   {
+    "server": "grafana/mcp-grafana",
+    "release": "image of 13 Dec",
+    "week": "2026-12-13",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   },
+   {
+    "server": "jpicklyk/task-orchestrator",
+    "release": "image of 20 Dec",
+    "week": "2026-12-20",
+    "changes": 1,
+    "catalog": "docker",
+    "removed": null
+   },
+   {
+    "server": "mcp-server-qdrant",
+    "release": "0.9.0",
+    "week": "2026-12-27",
+    "changes": 1,
+    "catalog": "vendors",
+    "removed": null
+   }
+  ]
+ }
+}

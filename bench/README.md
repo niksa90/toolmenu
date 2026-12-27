@@ -202,7 +202,13 @@ uses). `node bench/scripts/monthly-card.mjs <outdir> <YYYY-MM>` renders the card
   line, then `## opening`, `## change`, `## breaking`, `## failures`, `## meaning` and
   `## next`, each placed after the evidence it reads. The figures are computed; what they
   mean isn't, so check every claim in the notes against the data, as for
-  `docs/FINDINGS.md`. An unknown part is an error.
+  `docs/FINDINGS.md`. An unknown part is an error. A `summary:` line replaces the computed
+  summary. An optional `## toolmenu` part sorts toolmenu's own changes into `### groups`,
+  one bullet per CHANGELOG entry, given by how the entry starts; an entry left out, or a
+  bullet that matches none, is an error.
+- The stdio failures get a table of one publisher's packages, run by run, only when it has
+  ten or more failing in the month. Otherwise a sentence says how many publishers they
+  come from.
 - When every week of the window has `menu_hash_loose`, change figures count only changes
   beyond numbers, dates and IDs, and the report says how many were text alone.
 - No server outside the vendor table is named. Most hosted servers are one person's.

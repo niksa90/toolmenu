@@ -49,7 +49,8 @@ const toolmenuChanged = (now, was, entries = [], more = 0) => '### toolmenu chan
   '\n6 hosted servers this week, 6 last week. 2 menus changed, 0 servers changed how they answer.\n\n';
 
 // toolmenu: a CHANGES.md section by week; commits: a toolmenu-commit.txt by week.
-function weeks(dir, { toolmenu = {}, commits = {} } = {}) {
+// stdioFails: how many packages of one publisher, @big, fail in the last week.
+function weeks(dir, { toolmenu = {}, commits = {}, stdioFails = 0 } = {}) {
   const W = join(dir, 'weekly');
   for (const [date, hashes] of Object.entries(HASHES)) {
     const d = join(W, date);
@@ -62,6 +63,11 @@ function weeks(dir, { toolmenu = {}, commits = {} } = {}) {
     writeFileSync(join(d, 'http', 'findings.jsonl'), last ? jsonl([{ url: 'https://e.example/mcp', rule: 'session/result-type', kind: 'spec', severity: 'error', message: 'm', detail: ['t (step 2)'] }]) : '');
     writeFileSync(join(d, 'stdio', 'servers.tsv'), tsv(STDIO_COLS, [{ pkg: `@pub/one@1.0.${date.slice(-1)}`, tools: 2 }, { pkg: 'solo@1.0.0', tools: 1 }]));
     writeFileSync(join(d, 'stdio', 'findings.jsonl'), date === '2026-11-01' ? jsonl([{ pkg: '@pub/one@1.0.1', rule: 'spec/schema', kind: 'spec', severity: 'error', message: 'm' }]) : '');
+    if (last && stdioFails) {
+      const big = Array.from({ length: stdioFails }, (_, i) => `@big/p${i}@1.0.0`);
+      writeFileSync(join(d, 'stdio', 'servers.tsv'), tsv(STDIO_COLS, big.map((pkg) => ({ pkg, protocol: '2026-07-28', tools: 1 }))));
+      writeFileSync(join(d, 'stdio', 'findings.jsonl'), jsonl(big.map((pkg) => ({ pkg, rule: 'spec/schema', kind: 'spec', severity: 'error', message: 'm' }))));
+    }
     if (date !== '2026-10-25') writeFileSync(join(d, 'CHANGES.md'), '## What changed\n\n' + (toolmenu[date] ?? '') + (date === '2026-11-08' ? CHANGES : ''));
     if (commits[date]) writeFileSync(join(d, 'toolmenu-commit.txt'), commits[date] + '\n');
   }
@@ -169,6 +175,43 @@ test('monthly report: the notes give the title and a take after each question, e
   assert.match(html, /<div class="take"><ul><li><strong>A gateway<\/strong> fixed <code>ttlMs<\/code> &lt;b&gt;once&lt;\/b&gt;\.<\/li><\/ul><\/div>/);
 });
 
+test('monthly report: stdio failures get a sentence, and a table only when one publisher makes a cluster', () => {
+  const few = run(tempDir());
+  assert.match(few.md, /\n1 package on stdio failed in a client this month, out of 2 that listed tools\. They come from 1 publisher\.\n/);
+  assert.ok(!few.md.includes('Its packages checked') && !few.html.includes('run by run'), 'no table');
+  const nine = run(tempDir(), [], { stdioFails: 9 });
+  assert.match(nine.md, /10 packages on stdio failed[^\n]*They come from 2 publishers, none with more than 9\./);
+  const many = run(tempDir(), [], { stdioFails: 10 });
+  assert.match(many.md, /10 packages from this publisher failed in a client, out of 11 packages on stdio[^\n]*The publisher isn't named[^\n]*\n\n\| Run \| Its packages checked[^\n]*\n[^\n]*\n\| 1 Nov \| 0 \| 0 \| – \|\n\| 8 Nov \| 10 \| 10 \| 2026-07-28 \|/);
+  assert.match(many.html, /run by run<\/p><div class="scroll"><table/);
+});
+
+test('monthly report: publishers that tie are ordered by name, not by a set\'s order', () => {
+  const seen = new Set();
+  // Each python process hashes strings with its own seed, so six runs would differ.
+  for (let i = 0; i < 6; i++) {
+    seen.add(JSON.stringify(run(tempDir(), [], { stdioFails: 1 }).data.stdio.top_publisher_weeks));
+  }
+  assert.deepEqual([...seen], [JSON.stringify([{ week: '2026-11-01', checked: 0, failing: 0, protocol: null }, { week: '2026-11-08', checked: 1, failing: 1, protocol: '2026-07-28' }])], '@big before @pub');
+});
+
+test('monthly report: the notes sort toolmenu\'s changes into groups, every one once', () => {
+  const toolmenu = { '2026-11-08': toolmenuChanged('0.31.0 (ccccccc)', '0.30.2 (bbbbbbb)', ['`rule/a` (warn): a thing.', 'Fix B.']) };
+  const notes = (text) => { const dir = tempDir(); writeFileSync(join(dir, 'notes.md'), text); return [dir, ['--notes', join(dir, 'notes.md')]]; };
+  const [dir, extra] = notes('---\nsummary: What it says.\n---\n\n## toolmenu\n\nOne matters.\n\n### Rules\n\n- `rule/a`\n\n### Fixes\n\n- Fix\n');
+  const { md, html } = run(dir, extra, { toolmenu });
+  assert.match(md, /^summary: "What it says\."$/m);
+  assert.match(md, /What changed is listed below, by kind\.\n/);
+  assert.match(md, /\(2, each listed once\)\n\nOne matters\.\n\n\*\*Rules\*\* \(1\)\n\n- `rule\/a` \(warn\): a thing\.\n\n\*\*Fixes\*\* \(1\)\n\n- Fix B\.\n/);
+  assert.match(html, /<details class="tm">[^]*<h3>Rules \(1\)<\/h3><ul><li><code>rule\/a<\/code>/);
+  for (const [text, error] of [['- `rule/a`\n', /in no group: Fix B/], ['- `rule/a`\n- Fix\n- Gone\n', /"- Gone" under "Rules" matches 0/]]) {
+    const [d, x] = notes(`## toolmenu\n\n### Rules\n\n${text}`);
+    const r = spawnSync('python3', ['-I', join(ROOT, 'bench/scripts/monthly-report.py'), '2026-11', join(d, 'out'), '--weeks', weeks(d, { toolmenu }), ...x], { encoding: 'utf8' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, error);
+  }
+});
+
 test('monthly report: an unknown part in the notes is an error, not a dropped paragraph', () => {
   const dir = tempDir();
   writeFileSync(join(dir, 'notes.md'), '## chnage\n\nTypo.\n');
@@ -228,7 +271,7 @@ test('monthly report: the caveat lists the toolmenu versions that ran and its ne
   assert.deepEqual(data.toolmenu.changelog, ['`rule/a` (warn): a thing.', 'Fix B.', 'Rule C'], 'in order, each once; the hosted count after them is not an entry');
   assert.equal(data.toolmenu.changelog_not_listed, 2);
   assert.ok(!md.includes('moving instrument'));
-  assert.match(md, /^- \*\*toolmenu changed too\.\*\* The 3 runs from 25 Oct to 8 Nov used toolmenu 0\.30\.1 \(25 Oct\), 0\.30\.2 \(1 Nov\) and 0\.31\.0 \(8 Nov\)\. A new rule or a changed check moves these numbers as surely as a server does; the failures discussed here were checked against the raw output\. New in toolmenu's CHANGELOG over these runs \(3, each listed once, and 2 more its CHANGES\.md didn't list\):\n  - `rule\/a` \(warn\): a thing\.\n  - Fix B\.\n  - Rule C\n\n### How the runs work/m);
+  assert.match(md, /^- \*\*toolmenu changed too\.\*\* The 3 runs from 25 Oct to 8 Nov used toolmenu 0\.30\.1 \(25 Oct\), 0\.30\.2 \(1 Nov\) and 0\.31\.0 \(8 Nov\)\. A new rule or a changed check moves these numbers as surely as a server does; the failures discussed here were checked against the raw output\. New in toolmenu's CHANGELOG over these runs \(3, each listed once, and 2 more its CHANGES\.md didn't list\):\n  - `rule\/a` \(warn\): a thing\.\n  - Fix B\.\n  - Rule C\n\n### What each figure is out of/m);
   assert.match(html, /<div class="log"><h3>New in toolmenu&#x27;s CHANGELOG over these runs \(3, each listed once, and 2 more its CHANGES\.md didn&#x27;t list\)<\/h3><ul><li><code>rule\/a<\/code> \(warn\): a thing\.<\/li><li>Fix B\.<\/li><li>Rule C<\/li><\/ul><\/div>/);
 });
 

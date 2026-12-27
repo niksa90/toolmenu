@@ -73,6 +73,7 @@ p{margin:0 0 14px;max-width:68ch}
 .take ul{margin:0;padding-left:20px}
 .take li{margin:0 0 14px}
 .take li:last-child{margin-bottom:0}
+.take ul+p{margin-top:14px}
 .next{border-left-color:var(--ink)}
 .mults{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .mult{margin:0;border-top:2px solid var(--ink);padding-top:10px}
@@ -83,7 +84,7 @@ p{margin:0 0 14px;max-width:68ch}
 .ct{height:120px;display:flex;align-items:flex-end;margin:4px 0 6px;border-bottom:1px solid var(--ink)}
 .ct i{display:block;width:100%;background:var(--muted);border-radius:3px 3px 0 0;opacity:.55}
 .col:last-child .ct i{background:var(--brick);opacity:1}
-.cw{font-size:13px;color:var(--muted);white-space:nowrap}
+.cw{font-size:13px;line-height:1.2;color:var(--muted)}
 .bars{display:grid;grid-template-columns:max-content minmax(0,1fr) 3.6em;gap:9px 12px;align-items:center;margin:12px 0 10px;font-size:15px}
 .bar{display:contents}
 .bl{white-space:nowrap}
@@ -98,12 +99,14 @@ table{border-collapse:collapse;width:100%;font-size:15px}
 thead th{text-align:left;font-size:13px;font-weight:600;color:var(--muted);padding:12px 14px 8px 0;border-bottom:2px solid var(--ink);border-top:2px solid var(--ink)}
 td{padding:9px 14px 9px 0;border-bottom:1px solid var(--rule);vertical-align:middle}
 td code{white-space:nowrap;overflow-wrap:normal}
+td .sub code{white-space:normal;overflow-wrap:anywhere}
 td.n{white-space:nowrap}
 td.r{text-align:right;font-variant-numeric:tabular-nums}
 .split th+th{text-align:right}
 .split td.r{white-space:nowrap}
 .pub thead th{border-top:0;padding-top:4px}
-td.vb{display:flex;align-items:center;gap:10px;min-width:130px}
+td.vb{min-width:130px}
+td.vb div{display:flex;align-items:center;gap:10px}
 td.vb .bt{flex:1;height:10px}td.vb .bt i{background:var(--brick);opacity:1}
 td.vb b{width:2ch;text-align:right}
 .sub{display:block;font-size:13px;color:var(--muted);margin-top:2px}
@@ -114,6 +117,14 @@ td.vb b{width:2ch;text-align:right}
 .rfig b small{font-size:.5em;font-weight:700;letter-spacing:-.01em}
 .rfig span{display:block;font-size:14px;line-height:1.4;margin-top:8px;color:var(--muted)}
 .terms{margin:18px 0 0;font-size:15px;color:var(--muted);max-width:60em;padding-left:14px;border-left:3px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);margin-top:20px}
+.two div{border-top:2px solid var(--brick);padding-top:12px}
+.two h3{font-size:18px}
+.two p{font-size:17px;margin:0 0 4px}
+.two small{font-size:14px;color:var(--muted)}
+.out{max-width:60em}
+.tm p{margin:12px 0 0;font-size:15px}
+.tm h3{margin-top:20px}
 .aside{background:var(--panel);padding:20px 22px;border-top:2px solid var(--ink)}
 .aside h3{font-size:18px;margin-bottom:6px}
 .cav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px;margin-top:18px}
@@ -129,8 +140,8 @@ details ul{margin:12px 0 0;padding-left:20px;columns:2 340px;column-gap:40px;col
 details li{margin:0 0 10px;break-inside:avoid}
 footer{font-size:14px;color:var(--muted)}
 footer p{max-width:none;margin:0}
-@media(max-width:900px){.refresh{grid-template-columns:minmax(0,1fr)}.lead,.ev,.ev.wide,.ev.meaning{grid-template-columns:minmax(0,1fr)}.hero{margin-top:0}.cav{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13px}td,thead th{padding-right:8px}td.n{white-space:normal}td.vb{min-width:84px;gap:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(7px,1fr));gap:1.5px}.bars{grid-template-columns:minmax(0,max-content) minmax(3em,1fr) 3em;font-size:14px}.bl{white-space:normal;line-height:1.25}.ct{height:84px}.mults{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:minmax(0,1fr)}.fig1+.fig1{padding-left:0;border-left:0;border-top:1px solid var(--rule)}.fig1{padding-bottom:10px}}
+@media(max-width:900px){.refresh,.two{grid-template-columns:minmax(0,1fr)}.lead,.ev,.ev.wide,.ev.meaning{grid-template-columns:minmax(0,1fr)}.hero{margin-top:0}.cav{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}td,thead th{padding-right:8px}td.n{white-space:normal}td.vb{min-width:0}td.vb .bt{display:none}.grid{grid-template-columns:repeat(auto-fill,minmax(7px,1fr));gap:1.5px}.bars{grid-template-columns:minmax(0,max-content) minmax(3em,1fr) 3em;font-size:14px}.bl{white-space:normal;line-height:1.25}.ct{height:84px}.mults{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:minmax(0,1fr)}.fig1+.fig1{padding-left:0;border-left:0;border-top:1px solid var(--rule)}.fig1{padding-bottom:10px}}
 </style>
 </head>
 <body>
@@ -183,6 +194,7 @@ footer p{max-width:none;margin:0}
   <div class="wrap">
     <div class="q"><h2>{{Q2}}</h2><p class="find">{{Q2_FIND}}</p></div>
     <p class="terms">{{TERMS}}</p>
+    <div class="two">{{KINDS_OF_BREAKAGE}}</div>
     <div class="ev wide">
       <div>
         <p class="lbl">Vendor menu changes, reviewed</p>
@@ -219,12 +231,7 @@ footer p{max-width:none;margin:0}
       </div>
       <div>
         <div class="mults">{{FAIL_MULTS}}</div>
-        <p class="lbl" style="margin-top:28px">One publisher's stdio packages, run by run</p>
-        <div class="scroll"><table class="pub">
-          <thead><tr><th>Run</th><th>Checked</th><th>Failing</th><th>Protocol</th></tr></thead>
-          <tbody>{{PUB_ROWS}}</tbody>
-        </table></div>
-        <p class="fnote">{{PUB_NOTE}}</p>
+        {{PUB}}
       </div>
     </div>
     {{TAKE_FAILURES}}
@@ -258,10 +265,16 @@ footer p{max-width:none;margin:0}
   <div class="wrap">
     <h2>Read the numbers with this in mind</h2>
     <div class="cav">{{ESSENTIAL}}</div>
+    <p class="lbl" style="margin-top:32px">What each figure is out of</p>
+    <div class="scroll"><table class="pub out">
+      <thead><tr><th>Count</th><th>What it is</th><th>Used for</th></tr></thead>
+      <tbody>{{COUNTED}}</tbody>
+    </table></div>
     <details>
       <summary>How the runs work</summary>
       <ul>{{PROCEDURAL}}</ul>
     </details>
+    {{TM_GROUPS}}
   </div>
 </section>
 
