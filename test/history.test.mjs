@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { classifyFailure, history, historyCsv, summarizeError } from '../dist/history.js';
+import { formatHistory } from '../dist/report.js';
 import { run, tempDir, TIMEOUT_MS } from './helpers.mjs';
 
 const str = { type: 'string' };
@@ -176,4 +177,12 @@ test('history passes over registry versions that aren\'t semver, before anything
   const h = await history('fx-mcp', { outDir: join(root, 'out'), source, versions: 10, timeoutMs: 1000 });
   assert.deepEqual(installs, ['1.0.0', '2.0.0']);
   assert.deepEqual(h.rows.map((r) => r.version), ['1.0.0', '2.0.0']);
+});
+
+test('github annotations: a removed tool is an error, a changed result a warning', () => {
+  const row = (version, diff) => ({ version, status: 'ok', tools: 1, totalTokens: 1, counts: {}, diff });
+  const h = { package: 'fx', totalVersions: 2, installedAt: '2026-01-01T00:00:00Z', rows: [row('1.0.0'), row('1.1.0', { from: '1.0.0', breaking: 2, minor: 0, breakingChanges: ['`a` was removed.', '`t.x` is no longer in the result.'], breakingWarnings: ['`t.x` is no longer in the result.'] })] };
+  const out = formatHistory(h, 'github', 'out');
+  assert.match(out, /^::error title=toolmenu history 1\.1\.0::`a` was removed/m);
+  assert.match(out, /^::warning title=toolmenu history 1\.1\.0::`t\.x` is no longer/m);
 });

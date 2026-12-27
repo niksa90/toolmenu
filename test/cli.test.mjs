@@ -102,6 +102,9 @@ test('a result the SDK rejects is still read and reported against the schema', a
   assert.match(r.stdout, /ERROR  spec\/schema/);
   assert.match(r.stdout, /required property 'inputSchema'/);
   assert.match(r.stdout, /official MCP SDK client rejects/);
+  // A 2025 result: the SDK's default handshake meets it, so the message doesn't narrow who's affected.
+  assert.match(r.stdout, /so clients built on it list no tools/);
+  assert.doesNotMatch(r.stdout, /negotiate 2026-07-28/);
 });
 
 test('warnings pass by default and fail with --fail-on warn', async () => {

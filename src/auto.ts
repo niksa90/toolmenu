@@ -1,9 +1,14 @@
+import { requiredNames } from './schema-spelling.js';
 import { readFile } from 'node:fs/promises';
 import { isMap, isNode, isScalar, parseDocument, type Document } from 'yaml';
 import { synthesizeArgs } from './args.js';
 import { CREATABLE_KINDS, createdKinds, creatorOf, handleParams, type HandleProbe } from './rules/handles.js';
-import { MAX_UNLOCKS, unlockers, type Scenario, type Step } from './session.js';
+import { resolveRefs } from './diff.js';
+import { freshPatterns } from './regexp.js';
+import { matches } from './regexp.js';
+import { MAX_UNLOCKS, takesList, unlockers, type Scenario, type Step } from './session.js';
 import type { JsonSchema, Menu, MenuTool } from './types.js';
+import { commentText, yamlText } from './yaml-text.js';
 import { COLLECTION_VERBS, commonWords, prefixWords, leadingVerb, LOOKUP_VERBS, verbOf, WRITE_VERBS } from './words.js';
 
 /** A value the user gave: `raw` is the text as typed on the command line, when it was typed. */
@@ -99,6 +104,8 @@ export function writeSign(tool: MenuTool): string | undefined {
  * in assumeReadOnly and nothing marks or names it as a write.
  */
 export function autoScenario(menu: Menu, options: AutoOptions = {}): AutoPlan {
+  // Once a run: a menu full of patterns that backtrack waits for the first few, not for some in every tool.
+  freshPatterns();
   // --call-everything: every tool once, unless --max-calls says otherwise.
   const maxCalls = options.maxCalls ?? (options.everything ? Infinity : 20);
   const skipped: AutoPlan['skipped'] = [];
@@ -132,7 +139,7 @@ export function autoScenario(menu: Menu, options: AutoOptions = {}): AutoPlan {
   // server whose every tool calls an outside service marks its unlock that way too,
   // and --auto then tested nothing.
   const unlocks = unlockers(menu.tools).filter((u) => {
-    const required = u.tool.inputSchema?.required ?? [];
+    const required = requiredNames(u.tool.inputSchema);
     return u.param && u.values.length && readOnly(u.tool) && required.every((p) => p === u.param);
   });
   const unlocking = new Set(unlocks.map((u) => u.tool.name));
@@ -231,7 +238,7 @@ export function autoScenario(menu: Menu, options: AutoOptions = {}): AutoPlan {
     steps.push({ kind: 'call', tool: c.tool.name, args: c.args, ...(c.probe ? { probe: c.probe } : {}) });
   }
   for (const u of unlocks) {
-    const array = u.tool.inputSchema?.properties?.[u.param!]?.type === 'array';
+    const array = takesList(u);
     const values = u.values.slice(0, MAX_UNLOCKS);
     // Guessed from its schema alone (nothing says it unlocks tools): if the first
     // value changes nothing, the session doesn't spend a call on every other one.
@@ -264,12 +271,15 @@ function resolveValues(menu: Menu, values: Record<string, GivenValue>): { perToo
   const ignored: AutoPlan['ignored'] = [];
   const set = (tool: string, param: string, v: GivenValue) => perTool.set(tool, { ...perTool.get(tool), [param]: v });
   const byName = new Map(menu.tools.map((t) => [t.name, t]));
+  // As synthesizeArgs reads them: with $refs followed.
+  const schemas = new Map(menu.tools.map((t) => [t.name, resolveRefs(t.inputSchema)]));
+  const takes = (tool: string, param: string) => Object.hasOwn(schemas.get(tool)?.properties ?? {}, param);
   const targeted: [string, string, GivenValue][] = [];
   for (const [key, v] of Object.entries(values)) {
     // A values file can group by tool: `get_issue: { issue_key: ABC-1 }`.
     if (byName.has(key) && v.raw === undefined && v.value && typeof v.value === 'object' && !Array.isArray(v.value)) {
       for (const [param, pv] of Object.entries(v.value)) {
-        if (!byName.get(key)!.inputSchema?.properties?.[param]) ignored.push({ input: `${key}.${param}`, why: `${key} has no parameter ${param}` });
+        if (!takes(key, param)) ignored.push({ input: `${key}.${param}`, why: `${key} has no parameter ${param}` });
         else targeted.push([key, param, v.fields?.[param] ?? { value: pv, ...(typeof pv === 'string' ? { raw: pv } : {}) }]);
       }
       continue;
@@ -278,16 +288,16 @@ function resolveValues(menu: Menu, values: Record<string, GivenValue>): { perToo
     const toolName = dot > 0 ? key.slice(0, dot) : '';
     if (toolName && byName.has(toolName)) {
       const param = key.slice(dot + 1);
-      if (!byName.get(toolName)!.inputSchema?.properties?.[param]) ignored.push({ input: `--value ${key}`, why: `${toolName} has no parameter ${param}` });
+      if (!takes(toolName, param)) ignored.push({ input: `--value ${key}`, why: `${toolName} has no parameter ${param}` });
       else targeted.push([toolName, param, v]);
       continue;
     }
-    const takers = menu.tools.filter((t) => (t.inputSchema?.required ?? []).includes(key));
+    const takers = menu.tools.filter((t) => requiredNames(schemas.get(t.name)).includes(key));
     if (takers.length) {
       for (const t of takers) set(t.name, key, v);
       continue;
     }
-    const optional = menu.tools.filter((t) => t.inputSchema?.properties?.[key]).map((t) => t.name);
+    const optional = menu.tools.filter((t) => takes(t.name, key)).map((t) => t.name);
     ignored.push({
       input: `--value ${key}`,
       why: optional.length
@@ -382,11 +392,7 @@ function madeUpHandle(schema: JsonSchema | undefined, kind: string): string | un
   // UUID passes most UUID patterns), or the error would be about the format.
   const uuid = '00000000-0000-4000-8000-000000000000';
   for (const candidate of [value, uuid]) {
-    try {
-      if (new RegExp(schema.pattern, 'u').test(candidate)) return candidate;
-    } catch {
-      return undefined;
-    }
+    if (matches(schema.pattern, candidate)) return candidate;
   }
   return undefined;
 }
@@ -394,7 +400,7 @@ function madeUpHandle(schema: JsonSchema | undefined, kind: string): string | un
 /** The one optional handle parameter of a tool, of a kind the menu creates, filled with a made-up handle on top of `args`. */
 function optionalHandleProbe(tool: MenuTool, tools: MenuTool[], args: Record<string, unknown>): { args: Record<string, unknown>; probe: HandleProbe } | undefined {
   const created = createdKinds(tools);
-  const required = new Set(tool.inputSchema?.required ?? []);
+  const required = new Set(requiredNames(tool.inputSchema));
   const handles = [...created].flatMap((kind) => handleParams(tool, kind).filter((p) => !required.has(p) && !(p in args)).map((param) => ({ param, kind })));
   if (handles.length !== 1) return undefined;
   const [{ param, kind }] = handles;
@@ -490,11 +496,19 @@ export function autoSummary(auto: AutoSummary): string[] {
 
 /** The plan as a scenario file, to commit and run again with --scenario. */
 export function scenarioYaml(plan: AutoPlan, serverName?: string): string {
-  const lines = [
-    `# Written by \`toolmenu session --auto\`${serverName ? ` for ${serverName}` : ''}: every read-only tool whose`,
-    '# required arguments your values and the schema could fill. Edit freely.',
-    'allow_writes: false',
-  ];
+  const server = serverName ? ` for ${commentText(serverName)}` : '';
+  // --call-everything calls the writes too: under allow_writes: false its own steps would be refused.
+  const lines = plan.scenario.allowWrites
+    ? [
+        `# Written by \`toolmenu session --auto --call-everything\`${server}: every tool, writes included,`,
+        '# with made-up values where the schema gives none. Only for a sandbox with nothing to lose.',
+        'allow_writes: true',
+      ]
+    : [
+        `# Written by \`toolmenu session --auto\`${server}: every read-only tool whose`,
+        '# required arguments your values and the schema could fill. Edit freely.',
+        'allow_writes: false',
+      ];
   if (plan.assumed.length) {
     lines.push(
       '# Not marked readOnlyHint by the server; called because you said they only read:',
@@ -507,33 +521,33 @@ export function scenarioYaml(plan: AutoPlan, serverName?: string): string {
     else if (step.kind === 'call' && step.creates) {
       // A write, called only with --create-handles: as written it would be refused under allow_writes: false.
       lines.push(
-        `  # --create-handles called ${step.tool} to create a ${step.creates} (a write); to replay it, set allow_writes: true and uncomment:`,
-        `  # - call: ${step.tool}`,
+        `  # --create-handles called ${commentText(step.tool)} to create a ${step.creates} (a write); to replay it, set allow_writes: true and uncomment:`,
+        `  # - call: ${yamlText(step.tool)}`,
         ...(Object.keys(step.args).length ? [`  #   args: ${JSON.stringify(step.args)}`] : []),
       );
     } else if (step.kind === 'call' && step.probe?.fromCreated) {
       lines.push(
-        `  # --create-handles called ${step.tool} with the ${step.probe.kind} ${step.probe.fromCreated} returned (session/handle-roundtrip); to replay it, put one in:`,
-        `  # - call: ${step.tool}`,
+        `  # --create-handles called ${commentText(step.tool)} with the ${step.probe.kind} ${commentText(step.probe.fromCreated)} returned (session/handle-roundtrip); to replay it, put one in:`,
+        `  # - call: ${yamlText(step.tool)}`,
         `  #   args: ${JSON.stringify({ ...step.args, [step.probe.param]: 'TODO' })}`,
       );
     } else if (step.kind === 'call' && step.probe) {
       // A made-up handle is --auto's check, not a step to replay: as written it would fail as a step.
       lines.push(
-        `  # --auto called ${step.tool} with a made-up ${step.probe.kind} (session/handle-error); to replay it, put a real one in:`,
-        `  # - call: ${step.tool}`,
+        `  # --auto called ${commentText(step.tool)} with a made-up ${step.probe.kind} (session/handle-error); to replay it, put a real one in:`,
+        `  # - call: ${yamlText(step.tool)}`,
         `  #   args: ${JSON.stringify(step.args)}`,
       );
     } else if (step.kind === 'call') {
-      lines.push(`  - call: ${step.tool}`);
+      lines.push(`  - call: ${yamlText(step.tool)}`);
       if (Object.keys(step.args).length) lines.push(`    args: ${JSON.stringify(step.args)}`);
     }
   }
   const needs = plan.skipped.filter((s) => s.reason === 'needs values');
   if (needs.length) {
     lines.push('', '  # Read-only tools that need values the schema doesn\'t give. Fill in the TODOs and uncomment:');
-    for (const s of needs.slice(0, 15)) lines.push(`  # - call: ${s.tool}`, `  #   args: { ${s.missing!.map((m) => `${m}: TODO`).join(', ')} }`);
-    if (needs.length > 15) lines.push(`  # …and ${needs.length - 15} more: ${needs.slice(15).map((s) => s.tool).join(', ')}`);
+    for (const s of needs.slice(0, 15)) lines.push(`  # - call: ${yamlText(s.tool)}`, `  #   args: { ${s.missing!.map((m) => `${yamlText(m)}: TODO`).join(', ')} }`);
+    if (needs.length > 15) lines.push(`  # …and ${needs.length - 15} more: ${needs.slice(15).map((s) => commentText(s.tool)).join(', ')}`);
   }
   return lines.join('\n') + '\n';
 }

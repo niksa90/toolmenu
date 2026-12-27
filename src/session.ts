@@ -1,13 +1,16 @@
+import { requiredNames } from './schema-spelling.js';
+import { commentText, yamlText } from './yaml-text.js';
 import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
 import { cacheBreak, canonical, compareMenus, type ToolChange } from './compare.js';
 import { listTools, type Connection, type Elicitation, type Target } from './connect.js';
 import { AfterInputError, callWithInput, MAX_CONTINUATIONS, MAX_ROUNDS, type InputKind, type InputTrace } from './mrtr.js';
+import { resolveRefs } from './diff.js';
 import { buildMenu, toolDefinition } from './menu.js';
 import { connectPatiently, isContainerWrapper, MAIN_SEED, probeMenu, probeSameEra, probeVariance, seeded } from './probe.js';
 import { outsideModel, varianceFinding } from './rules/determinism.js';
 import { classifyFailure, connectionLost, errorWords, structuredError, FAILURE_LABELS, httpStatus, patiently, RATE_LIMIT_WAITS_MS, quotedSentence, RATE_LIMITED, serverWords, SETUP_FAILURES, setupFailureAdvice, tooMany, waitedFor, whyNot, type FailureClass } from './failures.js';
-import type { Era, Finding, Menu, MenuTool, Severity } from './types.js';
+import type { Era, Finding, JsonSchema, Menu, MenuTool, Severity } from './types.js';
 import { SEVERITY_RANK } from './types.js';
 import { leadingJson } from './catalog.js';
 import { allDifferences, describeToolDifference } from './difference.js';
@@ -17,7 +20,7 @@ import { handleFromResult } from './rules/handles.js';
 import { OUTPUT_SCHEMA_SINCE, outputCheck } from './rules/output.js';
 import { codeFinding, type SeenCode } from './error-codes.js';
 import { headerFaults, headerShapes } from './rules/headers.js';
-import { declaredExtensionIds } from './rules/spec.js';
+import { declaredExtensionIds, sdkClients } from './rules/spec.js';
 import { honoredFilter, listenFilter, refusedFinding, staleCacheFinding, streamBreaches, streamFinding, ttlCost, type ListenOutcome } from './listen.js';
 
 export type Step =
@@ -502,9 +505,16 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
             const result = call.result;
             record.outcome = result.isError ? 'tool-error' : 'answered';
             // A tool that declares an outputSchema promises its successful results (2025-06-18 on).
-            if (!result.isError && tool?.outputSchema && (conn.protocolVersion ?? '') >= OUTPUT_SCHEMA_SINCE && !outputs.some((o) => o.tool === step.tool)) {
-              const checked = outputCheck(tool.outputSchema, result);
-              if (checked) outputs.push({ step: index, tool: step.tool, ...checked });
+            if (!result.isError && tool?.outputSchema && (conn.protocolVersion ?? '') >= OUTPUT_SCHEMA_SINCE) {
+              // Keep one example per tool. A format warning can still give way to an error.
+              const previous = outputs.findIndex((o) => o.tool === step.tool);
+              if (previous === -1 || outputs[previous].formatOnly) {
+                const checked = outputCheck(tool.outputSchema, result);
+                if (checked && (previous === -1 || !checked.formatOnly)) {
+                  if (previous !== -1) outputs.splice(previous, 1);
+                  outputs.push({ step: index, tool: step.tool, ...checked });
+                }
+              }
             }
             if (call.input.rounds && !result.isError) record.note = inputNote(call.input, answer);
             if (step.creates) {
@@ -825,7 +835,8 @@ export async function session(target: Target, scenario: Scenario, options: Sessi
 /**
  * session/header-mismatch: -32020 HeaderMismatch to a tool call over HTTP. The official SDK
  * client builds the Mcp-Param-* headers and the body from the same arguments, so the
- * server's own check is wrong: every client built on that SDK fails the same call.
+ * server's own check is wrong: every client built on that SDK that negotiates 2026-07-28
+ * fails the same call.
  */
 function mismatchFindings(mismatches: { step: number; tool: string; args: Record<string, unknown>; message: string; steps: number[] }[], seen: Map<string, MenuTool>): Raw[] {
   return mismatches.map((m) => {
@@ -840,7 +851,7 @@ function mismatchFindings(mismatches: { step: number; tool: string; args: Record
         step: m.step,
         ...(m.steps.length > 1 ? { steps: m.steps } : {}),
         tool: m.tool,
-        message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”). Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid (${faults.map((f) => `${f.path}: ${f.problem}`).slice(0, 2).join('; ')}), so it sent no Mcp-Param-* header for the call, and the server refused it for the missing one. Every client built on that SDK fails this call.`,
+        message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”). Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid (${faults.map((f) => `${f.path}: ${f.problem}`).slice(0, 2).join('; ')}), so it sent no Mcp-Param-* header for the call, and the server refused it for the missing one. ${sdkClients(true).replace(/^c/, 'C')} fail this call.`,
         detail: faults.map((f) => `${f.path}: ${f.problem}`),
         fix: `Fix ${m.tool}'s x-mcp-header annotation (snapshot's spec/x-mcp-header says how): on a string, integer or boolean parameter reached through "properties" alone, with a header name that is an HTTP token (letters, digits and ! # $ % & ' * + - . ^ _ \` | ~), different from the tool's other header names ignoring case.`,
       };
@@ -853,7 +864,7 @@ function mismatchFindings(mismatches: { step: number; tool: string; args: Record
       step: m.step,
       ...(m.steps.length > 1 ? { steps: m.steps } : {}),
       tool: m.tool,
-      message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server's header check is wrong, and every client built on that SDK fails this call.${sent}`,
+      message: `${m.tool} was refused with -32020 HeaderMismatch (“${clip(m.message, 120)}”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server's header check is wrong, and ${sdkClients(true)} fail this call.${sent}`,
       fix: 'Check the server\'s header comparison against the spec: decode =?base64?…?= values before comparing, compare integers numerically ("42" and 42 match), booleans as lowercase "true"/"false", and skip a header whose value is null or absent in the body.',
     };
   });
@@ -1562,10 +1573,19 @@ function isWriteLike(t: MenuTool): boolean {
   return verb !== undefined && WRITE_VERBS.has(verb);
 }
 
+/** A parameter's schema with its $refs followed, and without the null beside it: pydantic writes an enum as a $ref, and an optional one as an anyOf with null. */
+function paramSchema(tool: MenuTool, param: string): MenuTool['inputSchema'] {
+  const schema = resolveRefs(tool.inputSchema)?.properties?.[param];
+  const options = schema?.anyOf ?? schema?.oneOf;
+  const real = Array.isArray(options) ? (options as JsonSchema[]).filter((o) => o && typeof o === 'object' && o.type !== 'null' && o.const !== null) : [];
+  return real.length === 1 ? real[0] : schema;
+}
+
 function enumOf(schema: MenuTool['inputSchema']): unknown[] {
   if (!schema) return [];
-  if (schema.enum?.length) return schema.enum;
-  if (schema.items?.enum?.length) return schema.items.enum;
+  // null unlocks nothing.
+  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum.filter((v) => v !== null);
+  if (Array.isArray(schema.items?.enum)) return schema.items.enum.filter((v) => v !== null);
   return [];
 }
 
@@ -1580,7 +1600,7 @@ export function unlockers(tools: MenuTool[]): Unlocker[] {
     const lookup = verb !== undefined && LOOKUPS.has(verb);
     if (lookup && !UNLOCK_SAYS.test(description)) continue;
     const backed = UNLOCK_NAME.test(tool.name) || UNLOCK_DESC.test(description);
-    const required = tool.inputSchema?.required ?? [];
+    const required = requiredNames(tool.inputSchema);
     const param =
       Object.keys(props).find((p) => UNLOCK_PARAM.test(p)) ??
       (backed ? Object.keys(props).find((p) => WEAK_UNLOCK_PARAM.test(p)) : undefined) ??
@@ -1591,10 +1611,11 @@ export function unlockers(tools: MenuTool[]): Unlocker[] {
     // A lookup that says a *different* parameter unlocks: its enum is a filter.
     if (lookup && !claims) continue;
     let score = 0;
-    if (param) score += enumOf(props[param]).length ? 3 : 2;
+    const values = param ? enumOf(paramSchema(tool, param)) : [];
+    if (param) score += values.length ? 3 : 2;
     if (UNLOCK_NAME.test(tool.name)) score += 2;
     if (UNLOCK_DESC.test(tool.description ?? '')) score += 1;
-    if (score >= 2) found.push({ tool, score, param, values: param ? enumOf(props[param]) : [], claims });
+    if (score >= 2) found.push({ tool, score, param, values, claims });
   }
   return found.sort((a, b) => b.score - a.score);
 }
@@ -1611,7 +1632,7 @@ export function unlockListers(tools: MenuTool[]): { unlock: string; lister: stri
     if (!u.param || u.values.length) continue;
     const mine = new Set([...nounSet(u.tool.name), ...nounSet(u.param)]);
     const lister = tools.find((t) => {
-      if (t === u.tool || t.annotations?.readOnlyHint !== true || (t.inputSchema?.required ?? []).length) return false;
+      if (t === u.tool || t.annotations?.readOnlyHint !== true || requiredNames(t.inputSchema).length) return false;
       const verb = verbOf(t.name);
       return !!verb && LOOKUPS.has(verb) && [...nounSet(t.name)].some((n) => mine.has(n));
     });
@@ -1668,9 +1689,14 @@ export function valuesFromListing(result: { structuredContent?: unknown; content
 }
 
 /** A YAML value for an unlock parameter: an array if the schema takes one. */
+/** Does the unlock take a list of values, not one? */
+export function takesList(u: Unlocker): boolean {
+  const schema = u.param ? paramSchema(u.tool, u.param) : undefined;
+  return schema?.type === 'array' || schema?.items !== undefined;
+}
+
 function unlockValue(u: Unlocker, value: unknown): string {
-  const schema = u.tool.inputSchema?.properties?.[u.param!];
-  return schema?.type === 'array' || schema?.items ? `[${JSON.stringify(value)}]` : JSON.stringify(value);
+  return takesList(u) ? `[${JSON.stringify(value)}]` : JSON.stringify(value);
 }
 
 /** At most this many values of one unlock in a scenario; the rest are named in a comment. */
@@ -1686,7 +1712,7 @@ export interface StarterOptions {
 
 export function starterScenario(menu: Menu, options: StarterOptions = {}): string {
   const readOnly = menu.tools.filter((t) => t.annotations?.readOnlyHint === true);
-  const required = (t: MenuTool) => t.inputSchema?.required ?? [];
+  const required = (t: MenuTool) => requiredNames(t.inputSchema);
   const found = unlockers(menu.tools.filter((t) => t.annotations?.readOnlyHint === true || !isWriteLike(t))).map((u) =>
     u.values.length === 0 && u.param && options.values?.[u.tool.name]?.length ? { ...u, values: options.values[u.tool.name] } : u,
   );
@@ -1702,7 +1728,7 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     const schema = t.inputSchema?.properties?.[p];
     const u = found.find((x) => x.tool === t && x.param === p);
     if (u?.values.length) return unlockValue(u, u.values[0]);
-    if (schema?.enum?.length) return JSON.stringify(schema.enum[0]);
+    if (Array.isArray(schema?.enum) && schema.enum.length) return JSON.stringify(schema.enum[0]);
     if (schema?.type === 'boolean') return 'false';
     if (schema?.type === 'integer' || schema?.type === 'number') return '1';
     return 'TODO';
@@ -1711,9 +1737,9 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     const u = found.find((x) => x.tool === t);
     return u?.param && !required(t).includes(u.param) ? [...required(t), u.param] : required(t);
   };
-  const placeholder = (t: MenuTool) => `{ ${argNames(t).map((p) => `${p}: ${example(t, p)}`).join(', ')} }`;
+  const placeholder = (t: MenuTool) => `{ ${argNames(t).map((p) => `${yamlText(p)}: ${example(t, p)}`).join(', ')} }`;
   const lines = [
-    `# toolmenu session scenario for ${menu.server.name ?? 'the server'} ${menu.server.version ?? ''}`.trimEnd(),
+    `# toolmenu session scenario for ${commentText(`${menu.server.name ?? 'the server'} ${menu.server.version ?? ''}`.trimEnd())}`,
     `# Written by \`toolmenu session --init\`. Every step lists the menu afterwards; toolmenu`,
     `# reports any change, where in the list it happened, and what it may cost the cache.`,
     '#',
@@ -1723,15 +1749,15 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
     'steps:',
     '  - list',
   ];
-  for (const t of ready) lines.push(`  - call: ${t.name}`);
+  for (const t of ready) lines.push(`  - call: ${yamlText(t.name)}`);
   if (live) {
     const shown = live.values.slice(0, MAX_UNLOCKS);
-    lines.push('', `  # ${live.tool.name} looks like it unlocks tools. Unlock every ${live.param} (${live.values.length}), listing after each, then the first again:`);
-    for (const v of shown) lines.push(`  - call: ${live.tool.name}`, `    args: { ${live.param}: ${unlockValue(live, v)} }`, '  - list');
+    lines.push('', `  # ${commentText(live.tool.name)} looks like it unlocks tools. Unlock every ${commentText(live.param!)} (${live.values.length}), listing after each, then the first again:`);
+    for (const v of shown) lines.push(`  - call: ${yamlText(live.tool.name)}`, `    args: { ${yamlText(live.param!)}: ${unlockValue(live, v)} }`, '  - list');
     if (live.values.length > shown.length) {
       lines.push(`  # …and ${live.values.length - shown.length} more: ${live.values.slice(shown.length).map((v) => JSON.stringify(v)).join(', ')}`);
     }
-    lines.push('  # The same unlock twice should change nothing.', `  - call: ${live.tool.name}`, `    args: { ${live.param}: ${unlockValue(live, shown[0])} }`, '  - list');
+    lines.push('  # The same unlock twice should change nothing.', `  - call: ${yamlText(live.tool.name)}`, `    args: { ${yamlText(live.param!)}: ${unlockValue(live, shown[0])} }`, '  - list');
   }
   if (changers.length) {
     lines.push('', `  # ${live ? 'These also' : 'These'} look like they could change the menu. Try them:`);
@@ -1741,10 +1767,10 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
       // Every known value, as with a live unlock: each may bring different tools.
       const values = u.param && required(t).every((p) => p === u.param) ? u.values.slice(0, MAX_UNLOCKS) : [];
       if (values.length) {
-        for (const v of values) lines.push(`  # - call: ${t.name}`, `  #   args: { ${u.param}: ${unlockValue(u, v)} }`, '  # - list');
+        for (const v of values) lines.push(`  # - call: ${yamlText(t.name)}`, `  #   args: { ${yamlText(u.param!)}: ${unlockValue(u, v)} }`, '  # - list');
         continue;
       }
-      lines.push(`  # - call: ${t.name}`);
+      lines.push(`  # - call: ${yamlText(t.name)}`);
       if (argNames(t).length) lines.push(`  #   args: ${placeholder(t)}`);
       lines.push('  # - list');
     }
@@ -1752,11 +1778,11 @@ export function starterScenario(menu: Menu, options: StarterOptions = {}): strin
   const rest = needsArgs.filter((t) => !changers.includes(t) && t !== live?.tool).slice(0, 10);
   if (rest.length) {
     lines.push('', '  # Read-only tools that need arguments:');
-    for (const t of rest) lines.push(`  # - call: ${t.name}`, `  #   args: ${placeholder(t)}`);
+    for (const t of rest) lines.push(`  # - call: ${yamlText(t.name)}`, `  #   args: ${placeholder(t)}`);
   }
   // The unlock block already ends with a list.
   if (!live) lines.push('', '  - list');
-  if (ready[0]) lines.push(`  # Repeat a call: the menu shouldn't change the second time either.`, `  - call: ${ready[0].name}`, '  - list');
+  if (ready[0]) lines.push(`  # Repeat a call: the menu shouldn't change the second time either.`, `  - call: ${yamlText(ready[0].name)}`, '  - list');
   if (readOnly.length === 0) {
     lines.push('', '# No tool is marked readOnlyHint, so nothing can be called without allow_writes: true.');
   }
@@ -1958,6 +1984,8 @@ function inputFindings(inputs: { step: number; tool: string; input: InputTrace }
       fix: `Check the request's io.modelcontextprotocol/clientCapabilities for the io.modelcontextprotocol/tasks extension before creating a task. Without it, answer the call in one go, or return -32021 (Missing Required Client Capability) naming the extension.`,
     });
   }
+  // session doesn't connect as a 2025 client, so these name the clients that meet the
+  // failure (those that negotiate 2026-07-28) and claim nothing about the SDK's default ones.
   const unmarked = inputs.filter((i) => i.input.missingResultType);
   if (unmarked.length) {
     out.push({
@@ -1965,7 +1993,7 @@ function inputFindings(inputs: { step: number; tool: string; input: InputTrace }
       severity: 'error',
       step: unmarked[0].step,
       ...(unmarked.length === 1 ? { tool: unmarked[0].tool } : {}),
-      message: `${unmarked.length === 1 ? `${unmarked[0].tool}'s tools/call result has` : `${unmarked.length} tools' tools/call results have`} no resultType. 2026-07-28 servers must send it ("complete", or "input_required" when asking for input), and the official SDK client rejects a result without it ("missing required resultType"), so agents on it get an error where the tool answered.`,
+      message: `${unmarked.length === 1 ? `${unmarked[0].tool}'s tools/call result has` : `${unmarked.length} tools' tools/call results have`} no resultType. 2026-07-28 servers must send it ("complete", or "input_required" when asking for input), and the official SDK client rejects a result without it ("missing required resultType"), so agents on ${sdkClients(true)} get an error where the tool answered.`,
       detail: unmarked.map((i) => `${i.tool} (step ${i.step})`),
       fix: 'Add resultType: "complete" to every tools/call result (the official SDKs add it; a hand-written server has to).',
     });

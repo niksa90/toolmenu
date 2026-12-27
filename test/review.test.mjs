@@ -139,7 +139,8 @@ test('review 2c: nullable arrays keep their item checks; a widened type still re
   const mixed = diffMenus(p({ type: 'array', items: { enum: ['a', 'b'] } }), p({ type: ['array', 'null'], items: { enum: ['a'] } }));
   assert.equal(mixed.suggestedBump, 'major');
   const widened = diffMenus(p({ type: 'string' }), p({ type: ['string', 'null'], maxLength: 5 }));
-  assert.deepEqual(widened.findings.map((f) => f.rule).sort(), ['diff/schema-other', 'diff/type-widened']);
+  assert.deepEqual(widened.findings.map((f) => f.rule).sort(), ['diff/constraint-tightened', 'diff/type-widened']);
+  assert.equal(widened.suggestedBump, 'major');
 });
 
 test('diff/server-version-stale: one reported version across two releases is said, only with --release', () => {

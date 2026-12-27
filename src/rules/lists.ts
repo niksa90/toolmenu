@@ -2,7 +2,7 @@ import { LIST_INFO, listChanges, type ListKind, type ListRead } from '../lists.j
 import { classifyFailure, SETUP_FAILURES } from '../failures.js';
 import type { UnreadReason } from '../resource-read.js';
 import { clip, count, names, num, type Rule, type RuleFinding } from './rule.js';
-import { resultValidator, sdkIssues } from './spec.js';
+import { narrowed, rejectedForResultType, resultValidator, sdkClients, sdkIssues } from './spec.js';
 
 /*
  * snapshot --lists: prompts/list, resources/list and resources/templates/list,
@@ -218,7 +218,7 @@ export const resourceReadSchema: Rule = {
       const said = sdkIssues(refused[0].clientError!);
       const one = refused.length === 1;
       findings.push({
-        message: `The official MCP SDK client rejected the resources/read result ${one ? `for ${shown(refused[0].uri)}` : `for ${count(refused.length, 'resource')} of ${num(reads.filter((x) => !x.unread).length)} checked`}, so clients built on it can't read ${one ? 'it' : 'them'}. The result does match the ${ctx.protocolVersion} schema; the SDK said: ${said.summary}`,
+        message: `The official MCP SDK client rejected the resources/read result ${one ? `for ${shown(refused[0].uri)}` : `for ${count(refused.length, 'resource')} of ${num(reads.filter((x) => !x.unread).length)} checked`}, so ${sdkClients(narrowed(ctx, refused.every((r) => rejectedForResultType(ctx.protocolVersion, r.clientError))))} can't read ${one ? 'it' : 'them'}. The result does match the ${ctx.protocolVersion} schema; the SDK said: ${said.summary}`,
         ...(said.detail.length || !one ? { detail: said.detail.concat(one ? [] : listed(refused.map((r) => shown(r.uri)))) } : {}),
         fix: 'Fix what the SDK names above, then read the resource with the official client to confirm.',
       });

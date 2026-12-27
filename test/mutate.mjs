@@ -7,11 +7,16 @@
 //   type-changed        string ↔ boolean …        → only diff/param-type, major
 //   made-required       an optional field         → only diff/param-required, major
 //   property-removed    a required field          → only diff/param-removed, major
-//   property-added      a new optional field      → only diff/param-added, minor
+//   property-added      a new optional field      → only diff/param-added, minor (beside a "review it"
+//                       where the object described no field, and took any value under that name)
 //   properties-opened   additionalProperties: false removed → only diff/properties-opened, minor
 //   properties-closed   additionalProperties: false added   → only diff/properties-closed, major
 //   option-removed      one union option          → only diff/param-type, major
+//   literal-removed     one of a union of literals → only diff/enum-narrowed, major
 //   options-reordered   a union's options         → nothing
+//   bound-tightened     a limit moved in, or added → only diff/constraint-tightened, major
+//   bound-relaxed       a limit dropped           → only diff/constraint-relaxed, minor
+//   wrapped-in-allof    X written allOf: [X]      → only diff/schema-equivalent
 //   moved-to-defs       a block into $defs + $ref → only diff/schema-equivalent
 //   description-changed a field's description     → only diff/description, patch
 //
@@ -108,11 +113,49 @@ export const MUTATIONS = {
   'property-added': {
     applies: (n) => isObject(n),
     edit: (n) => void (n.properties.__mutation__ = { type: 'string' }),
+    beside: (n) => (Object.keys(n.properties).length === 0 && n.additionalProperties !== false ? ['diff/schema-other'] : []),
     rules: ['diff/param-added'],
     bump: 'minor',
   },
+  'literal-removed': {
+    applies: (n) => distinctOptions(n) >= 3 && options(n).every(literal),
+    edit: (n) => void options(n).pop(),
+    rules: ['diff/enum-narrowed'],
+    bump: 'major',
+  },
+  'bound-tightened': {
+    applies: (n, ptr, root) => bounded(n) !== undefined && !typeElsewhere(n, ptr, root),
+    edit: (n) => {
+      const [, hi] = bounded(n);
+      // 1,000 characters tightens nothing where a pattern or a format already says how long.
+      n[hi] = typeof n[hi] === 'number' ? n[hi] - 1 : n.pattern || n.format ? 3 : 1000;
+    },
+    rules: ['diff/constraint-tightened'],
+    bump: 'major',
+  },
+  'bound-relaxed': {
+    applies: (n, ptr, root) => bounded(n) !== undefined && !typeElsewhere(n, ptr, root) && typeof n[bounded(n)[1]] === 'number' && n[bounded(n)[1]] !== Number.MAX_SAFE_INTEGER,
+    edit: (n) => void delete n[bounded(n)[1]],
+    rules: ['diff/constraint-relaxed'],
+    bump: 'minor',
+  },
+  'wrapped-in-allof': {
+    applies: (n, ptr) => ptr.length > 0 && typeof n.type === 'string' && !('allOf' in n) && ptr.at(-2) === 'properties',
+    edit: (n) => {
+      const inner = { ...n };
+      for (const k of Object.keys(n)) delete n[k];
+      n.allOf = [inner];
+      if (inner.description !== undefined) {
+        n.description = inner.description;
+        delete inner.description;
+      }
+    },
+    rules: ['diff/schema-equivalent'],
+    bump: 'patch',
+  },
   'option-removed': {
-    applies: (n) => distinctOptions(n) >= 2,
+    // Two literals left as one, and literals beside others, are literal-removed's.
+    applies: (n) => distinctOptions(n) >= 2 && !options(n).every(literal),
     edit: (n) => void options(n).pop(),
     rules: ['diff/param-type'],
     bump: 'major',
@@ -157,6 +200,15 @@ function requiredFields(n) {
   if (!isObject(n)) return [];
   return (n.required ?? []).filter((p) => p in n.properties && !fixed(n.properties[p]));
 }
+const literal = (o) => o && typeof o === 'object' && ('const' in o || Array.isArray(o.enum));
+/** The upper limit a plain value has or could have. Not where another option of a union may take what it turns away. */
+function bounded(n) {
+  if (Array.isArray(n.enum) || 'const' in n || n.anyOf || n.oneOf) return undefined;
+  if (n.type === 'string') return ['minLength', 'maxLength'];
+  if (n.type === 'array') return ['minItems', 'maxItems'];
+  if ((n.type === 'integer' || n.type === 'number') && n.exclusiveMaximum === undefined) return ['minimum', 'maximum'];
+  return undefined;
+}
 function options(n) {
   return n.anyOf ?? n.oneOf;
 }
@@ -182,6 +234,16 @@ export function mutate(tool, ptr, kind) {
   return next;
 }
 
+/** Unions inside one that also takes any object ({type: object, additionalProperties: true}): what a typed option beside it loses, no call does. */
+const ANY_OBJECT_BESIDE = new RegExp(
+  '^(API-patch-block-children/\\$defs/(blockObject|paragraphBlock|bulletedListItemBlock|richText)Request' +
+    '|API-create-a-comment/properties/rich_text/items/anyOf/0' +
+    '|API-query-data-source/\\$defs/sortObject' +
+    '|API-(update|create)-a-data-source/\\$defs/richTextRequest' +
+    // MongoDB's pipeline: a $vectorSearch stage, or any other.
+    '|(aggregate|explain|export)/.*properties/pipeline/items/anyOf/0)(/|$)',
+);
+
 /**
  * What diff says about one mutation, and whether that's what it should say. The
  * expectation is relaxed only where the edit can't be seen: an unused $defs entry
@@ -191,6 +253,7 @@ export function check(tool, ptr, kind) {
   const next = mutate(tool, ptr, kind);
   if (!next) return undefined;
   const m = MUTATIONS[kind];
+  const node = get(tool.inputSchema, ptr);
   const d = diffMenus(buildMenu([tool], {}), buildMenu([next], {}));
   const rules = [...new Set(d.findings.map((f) => f.rule))].sort();
   const invisible = canonical(resolveRefs(tool.inputSchema)) === canonical(resolveRefs(next.inputSchema));
@@ -198,13 +261,18 @@ export function check(tool, ptr, kind) {
   if (invisible) {
     // An edit nothing refers to changes no accepted input: at most the notice.
     if (rules.some((r) => r !== 'diff/schema-equivalent')) problems.push(`an unreferenced edit gave ${rules.join(', ')}`);
+  } else if (m.bump === 'major' && ANY_OBJECT_BESIDE.test(`${tool.name}/${ptr.join('/')}`)) {
+    if (d.findings.some((f) => f.class === 'breaking') || !d.findings.some((f) => f.rule === 'diff/schema-other' && /takes any object/.test(f.message))) problems.push(`nothing is lost, and it said ${rules.join(', ')}`);
   } else {
-    const unexpected = rules.filter((r) => !m.rules.includes(r));
+    // Without its one field the option takes any object, so the oneOf refuses what its others take: said as well.
+    const overlaps = kind === 'property-removed' && `${tool.name}/${ptr.join('/')}` === 'API-post-page/$defs/pageIdParentRequest' ? ['diff/schema-other'] : [];
+    const beside = [...(m.beside?.(node) ?? []), ...overlaps];
+    const unexpected = rules.filter((r) => !m.rules.includes(r) && !beside.includes(r));
     if (unexpected.length) problems.push(`unexpected ${unexpected.join(', ')}`);
     for (const r of m.rules) if (!rules.includes(r)) problems.push(`missing ${r}`);
     // One edit is one finding, however many places reach it through a shared
     // definition (those are listed in the finding, not repeated as findings).
-    if (m.rules.length && d.findings.length > 1) problems.push(`${d.findings.length} findings for one edit`);
+    if (m.rules.length && d.findings.filter((f) => !beside.includes(f.rule)).length > 1) problems.push(`${d.findings.length} findings for one edit`);
     if (m.rules.length && d.suggestedBump !== m.bump) problems.push(`bump ${d.suggestedBump}, expected ${m.bump}`);
     if (!m.rules.length && d.findings.length) problems.push(`findings on a change that accepts the same: ${rules.join(', ')}`);
   }

@@ -110,7 +110,7 @@ test('lists/resource-read-schema: a result the schema accepts and the official S
   const r = await read({ LIST: 'ok://a', RESULT_TYPE: 'done' });
   assert.equal(r.schema.length, 1);
   assert.equal(r.schema[0].severity, 'error');
-  assert.match(r.schema[0].message, /^The official MCP SDK client rejected the resources\/read result for ok:\/\/a, so clients built on it can't read it\. The result does match the 2026-07-28 schema; the SDK said: /);
+  assert.match(r.schema[0].message, /^The official MCP SDK client rejected the resources\/read result for ok:\/\/a, so clients built on it that negotiate 2026-07-28 \(versionNegotiation 'auto' or a pin\) can't read it\. The result does match the 2026-07-28 schema; the SDK said: /);
   assert.equal(r.schema[0].fix, 'Fix what the SDK names above, then read the resource with the official client to confirm.');
   assert.deepEqual(r.unreadable, []);
 });

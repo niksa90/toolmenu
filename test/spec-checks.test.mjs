@@ -37,6 +37,48 @@ test('spec/cache-scope-pages: resources/list pages too; the same value on every 
   assert.deepEqual((await snap('clean', 'spec/cache-scope-pages', ['--lists', 'resources'])).ours, []);
 });
 
+// --- who the SDK client's rejection reaches -------------------------------------------
+
+test('spec/schema: a 2026-07-28-only server without resultType fails every SDK client: the 2025 handshake is refused', async () => {
+  const { ours } = await snap('no-result-type', 'spec/schema');
+  assert.equal(ours.length, 1);
+  assert.equal(ours[0].severity, 'error');
+  assert.equal(ours[0].message, "The tools/list result doesn't match the official 2026-07-28 schema, and the official MCP SDK client rejects it, so clients built on it list no tools.");
+  assert.match(ours[0].detail.join('\n'), /required property 'resultType'/);
+});
+
+test('spec/schema: a server that also speaks 2025 fails only the clients that negotiate 2026-07-28, and the 2025 menu is counted', async () => {
+  const { ours } = await snap('dual-no-result-type', 'spec/schema');
+  assert.equal(ours.length, 1);
+  assert.equal(ours[0].message, "The tools/list result doesn't match the official 2026-07-28 schema, and the official MCP SDK client rejects it, so clients built on it that negotiate 2026-07-28 (versionNegotiation 'auto' or a pin; on the SDK's default, the 2025 handshake, this server listed 2 tools) list no tools.");
+});
+
+test('the SDK rejection is narrowed only for its one-line resultType errors, and the 2025 clause only for a menu it took', async () => {
+  const { rejectedForResultType, legacyListed, sdkClients } = await import('../dist/rules/spec.js');
+  assert.ok(rejectedForResultType('2026-07-28', 'Invalid result for tools/list: missing required resultType — servers implementing protocol revision 2026-07-28 MUST include it'));
+  assert.ok(rejectedForResultType('2026-07-28', "Unsupported result type 'done' for resources/read"));
+  assert.ok(!rejectedForResultType('2025-11-25', 'Invalid result for tools/list: missing required resultType'), '2025: not a 2026-07-28 field');
+  assert.ok(!rejectedForResultType('2026-07-28', 'Invalid result for tools/list: [\n  { "path": ["resultType"] },\n  { "path": ["tools", 0, "inputSchema"] }\n]'), 'an issue list may name more');
+  assert.equal(legacyListed({ legacyEra: { version: '2025-11-25', tools: [] } }), undefined, 'an empty 2025 menu');
+  assert.equal(legacyListed({ legacyEra: { version: '2025-11-25', tools: [{}], sdkRejected: 'Invalid result' } }), undefined, 'one the SDK refused');
+  assert.equal(legacyListed({ legacyEra: { version: '2025-11-25', tools: [{}] } }), 1);
+  assert.equal(sdkClients(true, 1), "clients built on it that negotiate 2026-07-28 (versionNegotiation 'auto' or a pin; on the SDK's default, the 2025 handshake, this server listed 1 tool)");
+  assert.equal(sdkClients(false, 1), 'clients built on it');
+  const { narrowed } = await import('../dist/rules/spec.js');
+  assert.equal(narrowed({ legacyEra: { refused: { code: -32022, message: 'Unsupported protocol version' } } }, true), false, '2025 refused: every client fails');
+  assert.equal(narrowed({ legacyEra: { version: '2025-11-25', tools: [{}], sdkRejected: 'Invalid result' } }, true), false, '2025 menu refused by the SDK: every client fails');
+  assert.equal(narrowed({}, true), false, 'no 2025 attempt: nothing seen, nothing narrowed');
+  assert.equal(narrowed({ legacyEra: { unknown: 'timed out' } }, true), false, 'an inconclusive 2025 attempt');
+  assert.equal(narrowed({ legacyEra: { version: '2025-11-25', tools: [{}] } }, true), true);
+  assert.equal(narrowed({ legacyEra: { version: '2025-11-25', tools: [{}] } }, false), false);
+});
+
+test('spec/schema: a 2026-07-28 rejection over something every revision requires stays unnarrowed', async () => {
+  const { ours } = await snap('no-input-schema', 'spec/schema');
+  assert.equal(ours.length, 1);
+  assert.equal(ours[0].message, "The tools/list result doesn't match the official 2026-07-28 schema, and the official MCP SDK client rejects it, so clients built on it list no tools.");
+});
+
 // --- 3a: the error-code policy --------------------------------------------------------
 
 test('checkCode: retired codes, the spec\'s own range, a declared extension\'s codes, and 2025', async () => {
@@ -134,7 +176,7 @@ test('session/header-mismatch: -32020 to a call the SDK client built is the serv
   const out = await headerRun('header-base64', ['Café notes', 'plain', 'Crème']);
   const ours = out.findings.filter((f) => f.rule === 'session/header-mismatch');
   assert.deepEqual(ours.map((f) => [f.severity, f.tool, f.step, f.steps]), [['error', 'find_notes', 1, [1, 3]]]);
-  assert.equal(ours[0].message, 'find_notes was refused with -32020 HeaderMismatch (“Header mismatch: Mcp-Param-Title”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server\'s header check is wrong, and every client built on that SDK fails this call. It sent Mcp-Param-Title for title, a string with characters outside printable ASCII, Base64-wrapped (=?base64?…?=): the server must decode it before comparing.');
+  assert.equal(ours[0].message, 'find_notes was refused with -32020 HeaderMismatch (“Header mismatch: Mcp-Param-Title”), though the official TypeScript SDK client built the call, and sent it again after fetching the tool list anew: it derives the headers and the body from the same arguments, so they match. The server\'s header check is wrong, and clients built on it that negotiate 2026-07-28 (versionNegotiation \'auto\' or a pin) fail this call. It sent Mcp-Param-Title for title, a string with characters outside printable ASCII, Base64-wrapped (=?base64?…?=): the server must decode it before comparing.');
   assert.match(ours[0].fix, /^Check the server's header comparison against the spec: decode =\?base64\?…\?= values before comparing/);
   assert.ok(!out.findings.some((f) => f.rule === 'session/step-failed'), 'not also step-failed');
   assert.ok(!out.findings.some((f) => f.rule === 'spec/error-code'), '-32020 is a code the spec defines');
@@ -243,6 +285,7 @@ test('session/header-mismatch: an annotation the SDK client finds invalid is nam
   const invalid = (await headerRun('header-invalid', [1.5])).findings.filter((f) => f.rule === 'session/header-mismatch');
   assert.equal(invalid.length, 1);
   assert.match(invalid[0].message, /^find_notes was refused with -32020 HeaderMismatch \(“Header mismatch: Mcp-Param-Title”\)\. Its x-mcp-header annotation is one the official TypeScript SDK client finds invalid \(title: the parameter is a number/);
+  assert.match(invalid[0].message, /Clients built on it that negotiate 2026-07-28 \(versionNegotiation 'auto' or a pin\) fail this call\.$/);
   assert.match(invalid[0].fix, /^Fix find_notes's x-mcp-header annotation/);
   const legacy = (await headerRun('legacy-32020', ['notes'])).findings;
   assert.ok(!legacy.some((f) => f.rule === 'session/header-mismatch'), '2025: no headers to mismatch');

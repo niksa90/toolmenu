@@ -50,7 +50,7 @@ function decode(part: string): string {
  * against it ("dir/a.json" then "b.json" is "dir/b.json"), and it is never a
  * network address. Its spelling never leaves this file.
  */
-const LOCAL = 'toolmenu-schema:/';
+export const LOCAL = 'toolmenu-schema:/';
 
 const ABSOLUTE = /^[a-z][a-z0-9+.-]*:/i;
 

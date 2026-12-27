@@ -32,8 +32,8 @@ tool's own schemas and each client's documented limits:
 
 ![What a client does with an MCP server, and what toolmenu checks at each step: sign-in, the connection, the menu, tool calls, the menu during a conversation, and the next release](https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/overview.svg)
 
-No LLM is involved, so the same server gives the same findings on every run and it fits
-in CI. It doesn't tell you whether an agent picks the right tool; that takes evals with a
+No LLM is involved, so the same answers from a server give the same findings, and it
+fits in CI. It doesn't tell you whether an agent picks the right tool; that takes evals with a
 model ([what it can't catch](#what-it-cant-catch)).
 
 ```sh
@@ -48,7 +48,7 @@ or connects to it (HTTP).
 
 **Contents:** [What it catches](#what-it-catches) · [A finding](#what-a-finding-looks-like) ·
 [In CI](#in-ci-one-pr-comment) · [Commands](#commands) · [Tested on real servers](#tested-on-real-servers) ·
-[What it can't catch](#what-it-cant-catch) · [Docs](#docs)
+[What it can't catch](#what-it-cant-catch) · [Docs](#docs) · [Articles](#articles)
 
 ## What it catches
 
@@ -103,8 +103,8 @@ How much to trust a finding depends on what it rests on, and the rule id's prefi
 
 A finding marked **`· unsure`**, in any family, rests on names and words rather than on
 something toolmenu saw happen (above: "looks like it unlocks tools"). It says what was
-seen, not what it means. No LLM is involved anywhere: the same server gives the same
-findings on every run.
+seen, not what it means. No LLM is involved anywhere: the same answers from a server
+give the same findings.
 
 ## In CI: one PR comment
 
@@ -126,7 +126,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm ci && npm run build
-      - uses: niksa90/toolmenu@v0.33.2
+      - uses: niksa90/toolmenu@v0.34.0
         with:
           command: node dist/server.js
           baseline: menu.json          # your committed snapshot
@@ -138,7 +138,7 @@ verdict (can this menu replace the baseline as it is?), then the breaking change
 token change, the version bump the change needs, and anything `session` caught:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/review-comment.png" width="760" alt="toolmenu's review of two real releases of the official filesystem server, as markdown: don't accept as is, 1 breaking change (move_file is now destructive), suggested bump major, +24 tokens">
+  <img src="https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/review-comment.png" width="760" alt="toolmenu's review of two real releases of the official filesystem server, as markdown: don't accept as is, 1 breaking change (move_file is now destructive) and 1 warning (read_media_file can return a new kind of content), suggested bump major, +24 tokens">
 </p>
 
 That's `toolmenu review --format markdown` on two real releases of the official
@@ -174,7 +174,8 @@ Code, the Claude API, OpenAI, Codex, VS Code (Copilot Chat), Copilot cloud agent
 review, Gemini CLI, the Gemini API or Antigravity ([docs](https://github.com/niksa90/toolmenu/blob/main/docs/clients.md)). Several
 (`--client claude-api-search,codex`) compare them: Claude's search returns 5 tools and reads
 argument descriptions, Codex's returns 8 and doesn't, so the same tool can be found in one and
-missed in the other (FINDINGS F23). A client that doesn't document a limit doesn't get one:
+missed in the other ([one tool, ranked 23rd and 7th in simulation](https://niksa.me/same-mcp-tool-23rd-and-7th);
+FINDINGS F23). A client that doesn't document a limit doesn't get one:
 Cursor's and Windsurf's aren't checked.
 
 `session` calls tools for real. Without `allow_writes: true` it refuses any tool not
@@ -195,10 +196,10 @@ which compares each week with the last:
 
 | Panel | Servers | What ran |
 |---|---|---|
-| Registry stdio servers (npm), pinned versions | 1,089 | `snapshot`, `session --auto`, and every tool called in a container with no network and no credentials: 15,550 of 16,518 tools |
+| Registry stdio servers (npm), pinned versions | 1,089 | `snapshot`, `session --auto`, and a pass that calls every tool in a container with no network and no credentials: 15,550 of 16,518 tools called |
 | Docker's MCP catalog, at the digests it pins | 237 | The same: 4,117 of 4,237 tools called (41 servers didn't list tools) |
 | Servers vendors publish to run locally (GitHub, AWS Labs, Microsoft, PayPal, Stripe, Notion, HashiCorp, Grafana…) | 98 | The same, with dummy credentials: 2,213 of 2,292 tools called (20 didn't list tools) |
-| Hosted servers: 109 vendor endpoints and a seeded 2,000 from the registry | 2,109 | `snapshot`, a read-only `session --auto` of at most 10 calls, `auth check` on each that answers 401 |
+| Hosted servers: 109 vendor endpoints and a seeded 2,000 from the registry | 2,109 | `snapshot`, a read-only `session --auto` of at most 10 calls, `auth check` on each that answers 401 (79 of the vendors' 109; 29 list tools without a login, 1 didn't answer) |
 
 Read those numbers for what they are. Most servers pass most checks: about 1 in 90 of
 the registry's stdio servers fails in the official SDK client. A sealed container with
@@ -240,6 +241,15 @@ description and input schema. Vendors tokenize, cache and bill differently.
 - [usage](https://github.com/niksa90/toolmenu/blob/main/docs/usage.md): HTTP and OAuth, proxies, the MCP server and plugin, the library, every option
 - [the GitHub Action](https://github.com/niksa90/toolmenu/blob/main/docs/github-action.md) and [other CI output](https://github.com/niksa90/toolmenu/blob/main/docs/ci.md)
 - [RULES](https://github.com/niksa90/toolmenu/blob/main/docs/RULES.md), [PROTOCOLS](https://github.com/niksa90/toolmenu/blob/main/docs/PROTOCOLS.md), [FINDINGS](https://github.com/niksa90/toolmenu/blob/main/docs/FINDINGS.md), [SPEC](https://github.com/niksa90/toolmenu/blob/main/docs/SPEC.md), [CHANGELOG](CHANGELOG.md)
+
+## Articles
+
+Written with toolmenu, or about building it:
+
+- [How AI clients find MCP tools](https://niksa.me/how-ai-clients-find-mcp-tools): which clients defer tools, how each one searches them, and which fields it reads
+- [The same MCP tool ranks 23rd in one simulation and 7th in another](https://niksa.me/same-mcp-tool-23rd-and-7th): the Claude API's and Codex's search rules simulated side by side, with measured OpenAI and Gemini calls
+- [Making MCP tools findable across AI clients](https://niksa.me/making-mcp-tools-findable): a checklist for server authors, marked by how much evidence backs each item
+- [I built 100+ tools for one MCP server. Here's what actually broke.](https://niksa.me/agent-tools-design-lessons): seven lessons from the server toolmenu came out of
 
 ## About
 

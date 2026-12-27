@@ -1,3 +1,4 @@
+import { requiredNames } from '../schema-spelling.js';
 import type { JsonSchema, MenuTool } from '../types.js';
 import { COLLECTION_VERBS, LOOKUP_VERBS, VERBS, article, commonWords, nouns, singular, words } from '../words.js';
 import { kept, type Rule, type RuleFinding } from './rule.js';
@@ -165,7 +166,7 @@ export const authoredIds: Rule = {
         const schema = tool.inputSchema?.properties?.[param];
         if (saysWhereItComesFrom(schema, ctx.menu.tools, tool.name)) continue;
         // Optional, and the description already tells the agent not to invent it.
-        const optional = !(tool.inputSchema?.required ?? []).includes(param);
+        const optional = !requiredNames(tool.inputSchema).includes(param);
         if (optional && toldNotToInvent(tool, param, schema)) continue;
         byKind.set(kind, [...(byKind.get(kind) ?? []), { tool: tool.name, param }]);
       }

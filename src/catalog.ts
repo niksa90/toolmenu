@@ -1,3 +1,4 @@
+import { requiredNames } from './schema-spelling.js';
 import { quietExclusions, type Connection } from './connect.js';
 import { toolTokens } from './menu.js';
 import type { Finding, JsonSchema, MenuTool } from './types.js';
@@ -61,7 +62,7 @@ const SEARCH_NAME = /(search|find|list|discover)[\w-]*(tools?|operations?|action
 export function findCatalogTool(tools: MenuTool[]): MenuTool | undefined {
   return tools.find((t) => {
     if (t.annotations?.readOnlyHint !== true) return false;
-    const required = t.inputSchema?.required ?? [];
+    const required = requiredNames(t.inputSchema);
     return SEARCH_NAME.test(t.name) && required.length === 1 && QUERY_PARAM.test(required[0]);
   });
 }
@@ -219,7 +220,7 @@ export function routerShape(tool: MenuTool, named = false): Shape | undefined {
   if (!named && !(command && args && flag && words)) return undefined;
   if (!flag) return { reason: `it has no boolean listing flag (learn, discover, help or list_commands), so there's no way to ask for its commands without running one` };
   if (!command) return { reason: `it has no command parameter (command, subcommand or operation), so it doesn't look like a router to call in listing mode` };
-  const required = tool.inputSchema?.required ?? [];
+  const required = requiredNames(tool.inputSchema);
   const arguments_: Record<string, unknown> = { [flag]: true };
   for (const r of required) {
     if (r === flag) continue;
