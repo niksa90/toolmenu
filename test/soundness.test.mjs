@@ -51,6 +51,34 @@ test('differential: a schema written another way, or made nullable, is never a b
   }
 });
 
+test('differential, results: one the new output schema allows and the old one ruled out is never silent, and a respelled schema never breaks readers', () => {
+  const missed = [];
+  const quiet = [];
+  let broke = 0;
+  let reshaped = 0;
+  for (let seed = 1; seed <= 900; seed++) {
+    const t = trial(seed, 40, { results: true, wild: seed > 600 });
+    if (t.broken === undefined) continue;
+    broke++;
+    if (t.reshaped !== undefined) {
+      reshaped++;
+      if (!t.breaking.length) quiet.push(`seed ${seed}: ${JSON.stringify(t.reshaped)}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}; diff said ${t.findings.map((f) => f.message).join(' ')}`);
+    }
+    // New fields in an object that listed them all are diff/output-added; everything else has a word for it too.
+    if (!t.findings.some((f) => /^diff\/(output-changed|output-added|schema-other)$/.test(f.rule))) missed.push(`seed ${seed}: ${JSON.stringify(t.broken)}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);
+  }
+  assert.ok(broke > 150, `only ${broke} pairs let a new result through`);
+  assert.deepEqual(missed, []);
+  // Not a limit: a break, and said to be one.
+  assert.ok(reshaped > 100, `only ${reshaped} changed what a result looks like`);
+  // One in a hundred at most is left as "review it": a map whose pattern no name was made up for.
+  assert.ok(quiet.length <= reshaped / 100, quiet.join('\n'));
+  for (let seed = 1; seed <= 300; seed++) {
+    const t = trial(seed, 5, { results: true, respell: true });
+    assert.deepEqual(t.breaking.map((f) => f.message), [], `seed ${seed}: ${JSON.stringify(t.before)} → ${JSON.stringify(t.after)}`);
+  }
+});
+
 const p = (schema) => menuOf([{ name: 't', description: 'T.', inputSchema: { type: 'object', properties: { p: schema } } }]);
 const diff = (a, b) => diffMenus(p(a), p(b));
 const said = (d) => d.findings.map((f) => `${f.severity} ${f.message.replace(/`/g, '')}`);
@@ -637,7 +665,9 @@ test('what reads as a break and no value shows is for review, and a real one sti
   go('3 filters','review',{type:'object'},ob({limit:it}));
   go('3 any','silent soft',{type:'object'},ob({limit:{}}));
   go('3 had fields','silent soft',ob({a:st}),ob({a:st,b:it}));
-  go('4 date','review',{...st,enum:['today','2026-01-01']},{anyOf:[{const:'today'},{...st,format:'date'}]});
+  go('4 date','review',{...st,enum:['today','2026-03-05']},{anyOf:[{const:'today'},{...st,format:'date'}]});
+  // The one date toolmenu makes up itself, and so knows to be one.
+  go('4 known date','soft',{...st,enum:['today','2026-01-01']},{anyOf:[{const:'today'},{...st,format:'date'}]});
   go('4 lost','BREAK',{...st,enum:['today','x']},{anyOf:[{const:'today'},it]});
   const T=(f)=>({anyOf:['lo','mid','hi'].map((c,i)=>({const:c,title:c,...(f&&i===0?{type:'string',format:'date'}:{})}))});
   go('4 titled','review silent soft',T(),T(1));
@@ -1004,4 +1034,27 @@ test('a oneOf whose one option takes anything, and an untyped option beside a li
   go('3 same limit','silent soft review',an(li({maxItems:9}),{type:'array',maxItems:9}),an(li({maxItems:5}),{type:'array',maxItems:9}));
   go('3 it limits lists','BREAK',an(li({}),{minItems:3}),an(li({minItems:1}),{minItems:3}));
   go('3 other items','BREAK',an(li({}),{type:'array',items:it}),an(li({minItems:1}),{type:'array',items:it,minItems:1}));
+});
+
+test('a whole result gets the verdict it would get as a field', () => {
+  // Of ordinary shapes: the wild ones include schemas that take nothing, where any verdict is a guess.
+  const menu = (outputSchema) => menuOf([{ name: 't', description: 'Does t.', inputSchema: { type: 'object' }, outputSchema }]);
+  const verdict = (a, b) => {
+    const d = diffMenus(menu(a), menu(b));
+    return `${d.findings.some((f) => f.class === 'breaking')} ${d.suggestedBump}`;
+  };
+  const counts = { breaking: 0, objects: 0 };
+  const apart = [];
+  for (let seed = 1; seed <= 700; seed++) {
+    const { before, after } = trial(seed, 1, { results: true });
+    const [a, b] = [before.properties.p, after.properties.p];
+    if (!a || !b || JSON.stringify(a) === JSON.stringify(b)) continue;
+    const root = verdict({ ...a, $defs: before.$defs }, { ...b, $defs: after.$defs });
+    const field = verdict(...[[a, before], [b, after]].map(([p, { $defs }]) => ({ type: 'object', properties: { p }, required: ['p'], $defs })));
+    if (root !== field) apart.push(`seed ${seed}: ${root}, as a field ${field}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+    if (root.startsWith('true')) counts.breaking++;
+    if (a.type === 'object' && b.type === 'object') counts.objects++;
+  }
+  assert.deepEqual(apart, []);
+  assert.ok(counts.breaking > 50 && counts.objects > 50, JSON.stringify(counts));
 });

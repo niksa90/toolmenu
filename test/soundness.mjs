@@ -171,6 +171,7 @@ function respelled(r, s) {
       else if (k === '$ref') out[k] = v.replace(/F$/, 'FInput');
       else out[k] = walk(v);
     }
+    if (out.$defs && !out.$defs.F) return out;
     if (out.$defs) {
       out.$defs.FInput = out.$defs.F;
       delete out.$defs.F;
@@ -263,7 +264,7 @@ function holdsItself(r) {
   return r.chance(0.2) ? { anyOf: [node, leaf(r)] } : node;
 }
 
-const menu = (inputSchema) => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', inputSchema, tokens: 1 }] });
+const menu = (schema, side = 'inputSchema') => ({ toolmenu: 1, server: {}, capturedAt: '', totalTokens: 1, tools: [{ name: 't', description: 'T.', inputSchema: { type: 'object' }, [side]: schema, tokens: 1 }] });
 
 /** Ajv's 2020-12 has no draft-07 tuples: the same thing, as it writes them. */
 function modern(node) {
@@ -275,13 +276,29 @@ function modern(node) {
   return { ...rest, prefixItems: items, ...(additionalItems === undefined ? {} : { items: additionalItems }) };
 }
 
+/** A schema's fields, types and listed values: no limits, no conditions, any further field. */
+const LIMITS = new Set(['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'minLength', 'maxLength', 'pattern', 'minItems', 'maxItems', 'uniqueItems', 'minProperties', 'maxProperties', 'if', 'then', 'else']);
+function shape(node) {
+  if (Array.isArray(node)) return node.map(shape);
+  if (!node || typeof node !== 'object') return node;
+  const out = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'enum' || k === 'const' || k === 'required') out[k] = v;
+    else if (['properties', '$defs', 'patternProperties'].includes(k)) out[k] = Object.fromEntries(Object.entries(v).map(([n, s]) => [n, shape(s)]));
+    else if (!LIMITS.has(k) && !(v === false && ['additionalProperties', 'items'].includes(k))) out[k === 'oneOf' ? 'anyOf' : k] = shape(v);
+  }
+  return out;
+}
+
 /**
  * One random pair: what diff said, and a call that worked and now fails, if one was found.
  * `wild`: the rarer shapes too, and a new parameter beside the change, so a change diff
  * says nothing of shows. `respell`: the new schema is the old one written another way;
- * `nullable`: and each parameter takes null too.
+ * `nullable`: and each parameter takes null too. `results`: they're output schemas, where
+ * what breaks is a result the new one allows and the old one ruled out (`reshaped`: by its
+ * fields, types or listed values, whatever the limits).
  */
-export function trial(seed, tries = 60, { wild = false, respell = false, nullable = false } = {}) {
+export function trial(seed, tries = 60, { wild = false, respell = false, nullable = false, results = false } = {}) {
   const r = Object.assign(random(seed), { wild });
   const root = (props) => ({ type: 'object', properties: props, required: ['p'], $defs: { D: leaf(r), E: object(r, 2), ...(wild ? { F: holdsItself(r) } : {}) } });
   const before = root({ p: schema(r), q: leaf(r) });
@@ -292,14 +309,17 @@ export function trial(seed, tries = 60, { wild = false, respell = false, nullabl
   // ownProperties: a parameter named constructor isn't the one every object inherits.
   const ajv = new Ajv({ ownProperties: true, strict: false, validateFormats: false, logger: false });
   const [was, now] = [ajv.compile(before), ajv.compile(modern(after))];
+  const were = results ? ajv.compile(shape(before)) : undefined;
   let broken;
-  for (let i = 0; i < tries && broken === undefined; i++) {
+  let reshaped;
+  for (let i = 0; i < tries && (results ? reshaped : broken) === undefined; i++) {
     const v = value(r, i % 4 === 3 ? after : before, before.$defs);
-    if (was(v) && !now(v)) broken = v;
+    if (results ? now(v) && !was(v) : was(v) && !now(v)) broken ??= v;
+    if (results && now(v) && !were(v)) reshaped = v;
   }
-  const d = diffMenus(menu(before), menu(after));
+  const d = results ? diffMenus(menu(before, 'outputSchema'), menu(after, 'outputSchema')) : diffMenus(menu(before), menu(after));
   const breaking = d.findings.filter((f) => f.class === 'breaking');
   // Not the last resort, said where nothing else was: here that's a miss.
   const review = d.findings.some((f) => f.rule === 'diff/schema-other' && !/in a way toolmenu doesn't classify/.test(f.message));
-  return { before, after, broken, breaking, review, findings: d.findings };
+  return { before, after, broken, reshaped, breaking, review, findings: d.findings };
 }

@@ -6,6 +6,7 @@
 import { BOUND_KEYS, multipleUnsure, pastFormat, readable, valueBounds } from './schema-bounds.js';
 import { matches } from './regexp.js';
 import { limitsNothing } from './schema-spelling.js';
+import { FORMATS } from './pattern.js';
 import type { JsonSchema } from './types.js';
 
 type Answer = boolean | undefined;
@@ -81,6 +82,8 @@ function read(value: unknown, schema: unknown, run: Run, depth: number): Answer 
     else if (k === 'pattern') answers.push(typeof value !== 'string' ? true : typeof x === 'string' ? matches(x, value) : undefined);
     else if (k === 'multipleOf' && typeof value === 'number' && typeof x === 'number' && x > 0 && multipleUnsure(value, x)) answers.push(undefined);
     else if (BOUND_KEYS.includes(k)) answers.push(!readable(s, k) ? undefined : k === 'uniqueItems' ? unique(value, x) : valueBounds(value, { [k]: x }));
+    // The one text known to have the format; no other is read.
+    else if (k === 'format' && typeof x === 'string' && typeof value === 'string' && Object.hasOwn(FORMATS, x) && FORMATS[x] === value) continue;
     else if (k === 'format') answers.push(typeof value === 'string' || (typeof value === 'number' && pastFormat(value, x)) ? undefined : true);
     else if (k === 'allOf') answers.push(Array.isArray(x) ? all(until(x, (o) => go(value, o), (l) => l.at(-1) === false)) : undefined);
     else if (k === 'anyOf') answers.push(Array.isArray(x) ? any(until(x, (o) => go(value, o), (l) => l.at(-1) === true)) : undefined);

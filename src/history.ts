@@ -99,6 +99,8 @@ export interface HistoryRow {
     /** The release's version bump is smaller than its changes call for (diff/version-bump). */
     bumpTooSmall: boolean;
     breakingChanges: string[];
+    /** Those of them that are warnings: calls still work, what reads the results may not. */
+    breakingWarnings?: string[];
   };
   menuFile?: string;
 }
@@ -370,6 +372,7 @@ function compareRows(before: { row: HistoryRow; menu: Menu }, after: { row: Hist
     ...(d.actualBump ? { actualBump: d.actualBump } : {}),
     bumpTooSmall: d.findings.some((f) => f.rule === 'diff/version-bump'),
     breakingChanges: d.findings.filter((f) => f.class === 'breaking').map((f) => f.message),
+    breakingWarnings: d.findings.filter((f) => f.class === 'breaking' && f.severity !== 'error').map((f) => f.message),
   };
 }
 
