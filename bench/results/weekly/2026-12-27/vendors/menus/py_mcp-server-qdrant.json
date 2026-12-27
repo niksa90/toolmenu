@@ -1,0 +1,122 @@
+{
+  "toolmenu": 1,
+  "server": {
+    "name": "mcp-server-qdrant",
+    "version": "0.9.0",
+    "protocolVersion": "2026-07-28",
+    "era": "modern",
+    "extensions": {
+      "io.modelcontextprotocol/ui": {}
+    },
+    "eras": [
+      "2025-11-25",
+      "2026-07-28"
+    ]
+  },
+  "capturedAt": "2026-12-27T07:23:42.032Z",
+  "tools": [
+    {
+      "_meta": {
+        "fastmcp": {
+          "tags": []
+        }
+      },
+      "description": "Look up memories in Qdrant. Use this tool when you need to: \n - Find memories by their content \n - Access memories for further analysis \n - Get some personal information about the user",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "What to search for",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "name": "qdrant-find",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "x-fastmcp-wrap-result": true
+      },
+      "title": "Qdrant Find",
+      "tokens": 86
+    },
+    {
+      "_meta": {
+        "fastmcp": {
+          "tags": []
+        }
+      },
+      "description": "Keep the memory for later use, when you are asked to remember something.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "information": {
+            "description": "Text to store",
+            "type": "string"
+          },
+          "metadata": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Extra metadata stored along with memorised information. Any json is accepted."
+          }
+        },
+        "required": [
+          "information"
+        ]
+      },
+      "name": "qdrant-store",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "type": "object",
+        "x-fastmcp-wrap-result": true
+      },
+      "title": "Qdrant Store",
+      "tokens": 99
+    }
+  ],
+  "totalTokens": 185,
+  "listMeta": {
+    "ttlMs": 0,
+    "cacheScope": "private"
+  },
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": []
+}
