@@ -38,9 +38,14 @@ give the same findings.
 
 ## README and docs
 
-- The README is the pitch: what toolmenu catches, one finding, CI, the commands in a
-  table, the bench in a paragraph. A new flag, rule or option goes in its `docs/` page,
-  and gets a README line only if it changes what toolmenu is for.
+- The README is the pitch, about 1,300 words outside its one `<details>` block: the
+  weekly bench card, what toolmenu catches, a "For agents" block with the commands and
+  exit codes, one finding, CI. A new flag, rule or option goes in its `docs/` page, and
+  gets a README line only if it changes what toolmenu is for. `llms.txt` says the same
+  for a model; keep its commands and links in step with the README.
+- The text between `<!-- bench:… -->` markers in the README (the card's alt text, "This
+  week", the trend chart) is written by `bench/scripts/weekly-stats.py --readme`; edit
+  the script, not the text.
 - A number in the README comes from `docs/FINDINGS.md` or a committed dataset, and says
   what it doesn't show.
 - Pictures are made from real output: `node scripts/render-demo.mjs > docs/demo.svg` for
@@ -100,6 +105,14 @@ give the same findings.
   `notes.md` is checked against the data before it's committed.
 - In Claude Code, the `bench-finding-checker` subagent does the ruling-out for one
   finding and answers "holds", "the run's" or "can't tell".
+- The weekly run is `bench/scripts/weekly.sh` from the repository root (Docker, Node 22,
+  Python 3; hours, not minutes). Its results are committed to the `bench/weekly` branch.
+  At the end it writes `bench/results/weekly/latest.json` and `history.json`
+  (`weekly-stats.py`), the README's bench text, and `docs/bench-card-light.svg` and
+  `docs/bench-card-dark.svg` (`bench-card.mjs`). Each number there is read from the
+  run's own files; one that can't be is `null` and named in `gaps`, never typed in.
+- A change that adds, removes or changes a finding on a real server needs a CHANGELOG
+  note that says which server and why, even when the tests don't notice.
 
 ## Releasing
 
