@@ -21,27 +21,17 @@
 
 </p>
 
-<!-- bench:card -->
 <p align="center">
-  <a href="https://github.com/niksa90/toolmenu/blob/main/bench/results/weekly/latest.json">
+  <a href="https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/latest.json">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/bench-card-dark.svg">
-      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/bench-card-light.svg">
-      <img src="https://raw.githubusercontent.com/niksa90/toolmenu/main/docs/bench-card-light.svg" width="900" alt="toolmenu's weekly bench, run on 2026-12-27: 26 of 2,109 hosted servers fail in an MCP client, 185 hosted menus changed since the week before, and 2 of 18 new vendor releases broke callers. 3,261 servers checked in all.">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/niksa90/toolmenu/bench/weekly/docs/bench-card-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/niksa90/toolmenu/bench/weekly/docs/bench-card-light.svg">
+      <img src="https://raw.githubusercontent.com/niksa90/toolmenu/bench/weekly/docs/bench-card-light.svg" width="900" alt="toolmenu's weekly bench: the latest run's client failures, menu changes and breaking vendor releases. Numbers in bench/results/weekly/latest.json on the bench/weekly branch.">
     </picture>
   </a>
 </p>
 
 Every week toolmenu checks every server in these panels; numbers above are from the latest run.
-
-<!-- bench:this-week -->
-> [!NOTE]
-> **This week** (run of 2026-12-27, from [CHANGES.md](https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/2026-12-27/CHANGES.md)):
->
-> - **firecrawl-mcp 3.47.0** removed 2 tools: `firecrawl_agent`, `firecrawl_agent_status`. toolmenu review: breaks callers.
-> - **mcp-server-qdrant 0.9.0** kept its tools and changed their definitions. toolmenu review: breaks callers.
-> - **@browserstack/mcp-server 2.12.0** added 1 tool: `testFailureAnalysisAIAgent`. toolmenu review: safe.
-<!-- /bench:this-week -->
 
 An MCP server can pass its own tests and still fail in the client: the SDK rejects its
 tool list, a date in a default means no cached prompt ever matches, a patch release
@@ -155,7 +145,7 @@ and the badge: [ci.md](https://github.com/niksa90/toolmenu/blob/main/docs/ci.md)
 Rules run against public MCP servers before they ship, and a rule that changes a finding
 on one says why in the [changelog](https://github.com/niksa90/toolmenu/blob/main/CHANGELOG.md). The card at the top is the latest
 weekly run ([`weekly.sh`](https://github.com/niksa90/toolmenu/blob/main/bench/scripts/weekly.sh)), read from its files;
-[latest.json](https://github.com/niksa90/toolmenu/blob/main/bench/results/weekly/latest.json) defines each number.
+[latest.json](https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/latest.json) defines each number.
 
 <details>
 <summary>The panels, the method, and what the numbers don't show</summary>
@@ -178,16 +168,6 @@ own schema with made-up input, not whether it does its job. The reference server
 `@modelcontextprotocol/server-everything`, gets no false finding; the test suite fails
 if it does. What the runs found, including toolmenu's own mistakes:
 [FINDINGS.md](https://github.com/niksa90/toolmenu/blob/main/docs/FINDINGS.md). Corpora and datasets: [bench/](https://github.com/niksa90/toolmenu/blob/main/bench/README.md).
-
-<!-- bench:trend -->
-```mermaid
-xychart-beta
-    title "Hosted servers that fail in an MCP client, by weekly run"
-    x-axis ["11-09", "11-15", "11-22", "11-29", "12-06", "12-13", "12-20", "12-27"]
-    y-axis "servers" 0 --> 32
-    line [26, 28, 28, 27, 26, 24, 26, 26]
-```
-<!-- /bench:trend -->
 
 </details>
 

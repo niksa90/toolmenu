@@ -32,7 +32,7 @@ Install: `npm i -D toolmenu`, or run `npx toolmenu`. Needs Node 22 or later. The
 - [Findings](https://github.com/niksa90/toolmenu/blob/main/docs/FINDINGS.md): what runs on real servers found, with versions and how to reproduce
 - [Usage](https://github.com/niksa90/toolmenu/blob/main/docs/usage.md): HTTP and OAuth, proxies, the MCP server and plugin, the library and its types, every option
 - [GitHub Action](https://github.com/niksa90/toolmenu/blob/main/docs/github-action.md) and [CI output](https://github.com/niksa90/toolmenu/blob/main/docs/ci.md)
-- [Weekly bench numbers](https://github.com/niksa90/toolmenu/blob/main/bench/results/weekly/latest.json): the latest run, with how each number is counted
+- [Weekly bench numbers](https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/latest.json): the latest run, with how each number is counted
 
 ## Optional
 

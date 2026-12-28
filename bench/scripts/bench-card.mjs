@@ -1,6 +1,6 @@
 // The weekly bench as a scoreboard for the README: three numbers from latest.json, each
-// with its last 8 runs from history.json as a sparkline. One SVG per colour scheme, pure
-// SVG with system fonts, so GitHub and npm draw it as is.
+// with its last 8 runs from history.json as a sparkline, then latest.json's this_week lines.
+// One SVG per colour scheme, pure SVG with system fonts, so GitHub and npm draw it as is.
 // Usage: node bench/scripts/bench-card.mjs [weeks dir] [out dir]
 //   (defaults: bench/results/weekly and docs; writes bench-card-light.svg and bench-card-dark.svg)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -49,9 +49,42 @@ function sparkline(key, t, w, h) {
   return { svg: `<rect x="-4" y="-6" width="${w + 8}" height="${h + 12}" fill="none"/>${dots}${paths.join('')}${end}`, span };
 }
 
+// SVG text doesn't wrap, and the reader's font isn't known here: these are Helvetica's
+// widths in em, rounded up by class, so a line that fits by them fits on the page.
+function charWidth(ch, code) {
+  if (code) return 0.61;
+  if (/[iIjl.,:;|!' ]/.test(ch)) return 0.3;
+  if (/[ftr()[\]/"*-]/.test(ch)) return 0.4;
+  if (/[mwMW@%]/.test(ch)) return 1;
+  if (/[a-z0-9_]/.test(ch)) return 0.58;
+  if (/[A-Z&+=<>~#$?]/.test(ch)) return 0.76;
+  return 1;
+}
+
+// One this_week line as tspans: ** and backticks go, what was in backticks is set in the
+// mono font, and a line wider than width ends in "…".
+function weekLine(line, width, size) {
+  const chars = line.replaceAll('**', '').split('`').flatMap((text, i) => [...text].map((ch) => ({ ch, code: i % 2 === 1 })));
+  const widths = chars.map((c) => charWidth(c.ch, c.code) * size);
+  let kept = chars;
+  if (widths.reduce((a, b) => a + b, 0) > width) {
+    let used = size, n = 0; // the "…" is at most 1em
+    while (used + widths[n] <= width) used += widths[n++];
+    while (n && chars[n - 1].ch === ' ') n--;
+    kept = [...chars.slice(0, n), { ch: '…', code: false }];
+  }
+  const spans = [];
+  for (const { ch, code } of kept) {
+    if (spans.at(-1)?.code !== code) spans.push({ code, text: '' });
+    spans.at(-1).text += ch;
+  }
+  return spans.map((s) => (s.code ? `<tspan font-family="${mono}">${esc(s.text)}</tspan>` : esc(s.text))).join('');
+}
+
 function card(theme) {
   const t = themes[theme];
-  const W = 900, H = 268, tileW = 272, gap = 18, top = 64;
+  const lines = (latest.this_week ?? []).slice(0, 3);
+  const W = 900, H = 268 + (lines.length ? 10 + lines.length * 20 : 0), tileW = 272, gap = 18, top = 64;
   const first = history[0].week, lastWeek = latest.week;
   const parts = tiles.map((tile, i) => {
     const sp = sparkline(tile.key, t, tileW - 36, 34);
@@ -64,12 +97,13 @@ function card(theme) {
     <text x="18" y="160" font-size="11" fill="${t.faint}">${esc(sp.span)}</text>
   </g>`;
   });
+  const week = lines.map((l, i) => `<text x="24" y="${258 + i * 20}" font-size="13" fill="${t.muted}">${weekLine(l, W - 48, 13)}</text>`);
   const label = `toolmenu's weekly bench, run of ${lastWeek}: ${fmt(latest.client_fails)} of ${fmt(latest.checked.hosted)} hosted servers fail in an MCP client, ${fmt(latest.menus_changed)} hosted menus changed since last week, ${fmt(latest.breaking_releases)} of ${fmt(latest.vendor_new_releases)} new vendor releases broke callers; ${fmt(latest.checked_total)} servers checked`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
   <rect width="${W}" height="${H}" rx="12" fill="${t.bg}"${theme === 'light' ? ` stroke="${t.line}"` : ''}/>
   <g font-family="${sans}">
   <text x="24" y="38" font-size="15" font-weight="600" fill="${t.text}">The weekly bench<tspan fill="${t.muted}" font-weight="400">, run of ${esc(lastWeek)}: ${esc(fmt(latest.checked_total))} servers checked</tspan></text>
-  ${parts.join('\n  ')}
+  ${[...parts, ...week].join('\n  ')}
   <text x="24" y="${H - 16}" font-size="11" fill="${t.faint}">Runs ${esc(short(first))} to ${esc(short(lastWeek))} · hosted: the same ${esc(fmt(latest.checked.hosted))} servers every week · <tspan font-family="${mono}">bench/results/weekly/latest.json</tspan></text>
   </g>
 </svg>

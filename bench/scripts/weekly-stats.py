@@ -1,4 +1,4 @@
-# usage: python3 -I bench/scripts/weekly-stats.py [weeks dir] [--readme README.md]
+# usage: python3 -I bench/scripts/weekly-stats.py [weeks dir]
 # The weekly bench's headline numbers, from what the run already wrote: trend.tsv,
 # each week's http/servers.tsv and each week's CHANGES.md (compare-weeks.py). Writes
 # <weeks dir>/latest.json (this week) and <weeks dir>/history.json (the last 8 runs).
@@ -13,17 +13,9 @@
 #                    (menus_changed_any: menu_hash alone, trend.tsv's hosted_menus_changed)
 #   breaking_releases  vendors' own servers with a new release this week whose menu
 #                    toolmenu review calls breaking against last week's
-#
-# With --readme, also rewrites the README between the bench markers: the card's alt
-# text, the "This week" lines and the trend chart, so the page says what the card shows.
 import json, os, re, sys
 
-argv, README = sys.argv[1:], None
-if '--readme' in argv:
-    i = argv.index('--readme')
-    README = argv[i + 1]
-    del argv[i:i + 2]
-WEEKS = argv[0] if argv else 'bench/results/weekly'
+WEEKS = sys.argv[1] if len(sys.argv) > 1 else 'bench/results/weekly'
 KEEP = 8
 
 
@@ -147,33 +139,5 @@ with open(os.path.join(WEEKS, 'latest.json'), 'w') as f:
 with open(os.path.join(WEEKS, 'history.json'), 'w') as f:
     json.dump(history, f, indent=2, ensure_ascii=False)
     f.write('\n')
-
-
-def words(n):
-    return f'{n:,}' if n is not None else 'no figure'
-
-
-if README:
-    d = latest
-    alt = (f"toolmenu's weekly bench, run on {d['week']}: {words(d['client_fails'])} of {words(d['checked']['hosted'])} hosted servers fail in an MCP client, "
-           f"{words(d['menus_changed'])} hosted menus changed since the week before, and {words(d['breaking_releases'])} of {words(d['vendor_new_releases'])} new vendor releases broke callers. "
-           f"{words(d['checked_total'])} servers checked in all.")
-    lines = '\n'.join(f'> - {l}' for l in d['this_week']) or '> - No vendor release changed its menu this week.'
-    block = f'> [!NOTE]\n> **This week** (run of {d["week"]}, from [CHANGES.md](https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/{d["week"]}/CHANGES.md)):\n>\n{lines}'
-    text = open(README).read()
-    text, n_alt = re.subn(r'(<!-- bench:card -->.*?<img [^>]*?)alt="[^"]*"', lambda m: m.group(1) + f'alt="{alt}"', text, flags=re.S)
-    text, n_week = re.subn(r'<!-- bench:this-week -->.*?<!-- /bench:this-week -->', lambda m: f'<!-- bench:this-week -->\n{block}\n<!-- /bench:this-week -->', text, flags=re.S)
-    pts = [(h['week'], h['client_fails']) for h in history if h['client_fails'] is not None]
-    top = max(v for _, v in pts)
-    chart = '\n'.join([
-        '```mermaid', 'xychart-beta',
-        '    title "Hosted servers that fail in an MCP client, by weekly run"',
-        '    x-axis [' + ', '.join(f'"{w[5:]}"' for w, _ in pts) + ']',
-        f'    y-axis "servers" 0 --> {top + 4 - top % 4}',
-        '    line [' + ', '.join(str(v) for _, v in pts) + ']', '```'])
-    text, n_trend = re.subn(r'<!-- bench:trend -->.*?<!-- /bench:trend -->', lambda m: f'<!-- bench:trend -->\n{chart}\n<!-- /bench:trend -->', text, flags=re.S)
-    if not n_alt or not n_week or not n_trend:
-        sys.exit(f'{README}: the bench markers are missing (card: {n_alt}, this week: {n_week}, trend: {n_trend})')
-    open(README, 'w').write(text)
 
 print(json.dumps({k: latest[k] for k in ('week', 'checked_total', 'client_fails', 'menus_changed', 'breaking_releases', 'gaps')}))

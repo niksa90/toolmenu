@@ -1,7 +1,7 @@
 // bench/scripts/weekly-stats.py and bench-card.mjs on made-up weeks: the three numbers
 // read from trend.tsv, servers.tsv and CHANGES.md, a gap where a week can't give one, the
-// README text between the markers, and the two cards. Then the committed card and README
-// against the committed latest.json.
+// two cards and their this_week lines. Then where the README loads the card from: the
+// real files are on the bench/weekly branch, so there are none here to check.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -46,19 +46,6 @@ const changes = (breaking) => `### Menus that changed
 
 - menu changed: \`mcp/thing\`: same tools, definitions changed (3 → 3 tools) · review: **breaking**, ✗ don't accept as is.
 `;
-const README = `# x
-
-<!-- bench:card -->
-<picture><img src="card.svg" width="900" alt="old"></picture>
-
-<!-- bench:this-week -->
-old
-<!-- /bench:this-week -->
-
-<!-- bench:trend -->
-<!-- /bench:trend -->
-`;
-
 function weeksDir() {
   const dir = tempDir('toolmenu-bench-card-');
   writeFileSync(join(dir, 'trend.tsv'), TREND);
@@ -78,9 +65,7 @@ const run = (cmd, args) => {
 
 test('weekly-stats reads the three numbers from the run and says which it could not', () => {
   const dir = weeksDir();
-  const readme = join(dir, 'README.md');
-  writeFileSync(readme, README);
-  run('python3', ['-I', 'bench/scripts/weekly-stats.py', dir, '--readme', readme]);
+  run('python3', ['-I', 'bench/scripts/weekly-stats.py', dir]);
   const latest = JSON.parse(readFileSync(join(dir, 'latest.json'), 'utf8'));
   const history = JSON.parse(readFileSync(join(dir, 'history.json'), 'utf8'));
 
@@ -104,21 +89,6 @@ test('weekly-stats reads the three numbers from the run and says which it could 
   assert.equal(history[1].menus_changed, null);
   assert.match(history[1].gaps.join(), /2026-11-01's servers\.tsv has no menu_hash_loose/);
   assert.equal(history[1].breaking_releases, 0);
-
-  const text = readFileSync(readme, 'utf8');
-  assert.match(text, /alt="toolmenu's weekly bench, run on 2026-11-15: 1 of 3 hosted servers fail in an MCP client, 1 hosted menus changed since the week before, and 1 of 3 new vendor releases broke callers\. 23 servers checked in all\."/);
-  assert.match(text, /> \[!NOTE\]\n> \*\*This week\*\*/);
-  assert.doesNotMatch(text, /\nold\n/);
-  assert.match(text, /x-axis \["11-01", "11-08", "11-15"\]\n {4}y-axis "servers" 0 --> 4\n {4}line \[2, 1, 1\]/);
-});
-
-test('weekly-stats refuses a README without the markers', () => {
-  const dir = weeksDir();
-  const readme = join(dir, 'README.md');
-  writeFileSync(readme, '# no markers\n');
-  const r = spawnSync('python3', ['-I', 'bench/scripts/weekly-stats.py', dir, '--readme', readme], { cwd: ROOT, encoding: 'utf8' });
-  assert.notEqual(r.status, 0);
-  assert.match(r.stderr, /bench markers are missing/);
 });
 
 test('bench-card draws both schemes from latest.json, with nothing GitHub would strip', () => {
@@ -136,13 +106,53 @@ test('bench-card draws both schemes from latest.json, with nothing GitHub would 
   }
 });
 
-test("the committed card and README say what the committed latest.json says", () => {
-  const latest = JSON.parse(readFileSync(join(ROOT, 'bench/results/weekly/latest.json'), 'utf8'));
-  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
-  assert.match(readme, new RegExp(`alt="toolmenu's weekly bench, run on ${latest.week}: ${latest.client_fails} of `));
-  assert.match(readme, new RegExp(`\\*\\*This week\\*\\* \\(run of ${latest.week}`));
-  for (const theme of ['light', 'dark']) {
-    const svg = readFileSync(join(ROOT, `docs/bench-card-${theme}.svg`), 'utf8');
-    assert.match(svg, new RegExp(`run of ${latest.week}: ${latest.client_fails} of `));
+const cards = (latest) => {
+  const dir = weeksDir();
+  run('python3', ['-I', 'bench/scripts/weekly-stats.py', dir]);
+  const path = join(dir, 'latest.json');
+  writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, 'utf8')), ...latest }));
+  run(process.execPath, ['bench/scripts/bench-card.mjs', dir, dir]);
+  return ['light', 'dark'].map((theme) => readFileSync(join(dir, `bench-card-${theme}.svg`), 'utf8'));
+};
+const weekLines = (svg) => [...svg.matchAll(/^ {2}<text x="24" y="(\d+)" font-size="13"[^>]*>(.*)<\/text>$/gm)].map((m) => ({ y: Number(m[1]), text: m[2] }));
+const height = (svg) => Number(svg.match(/^<svg [^>]*? height="(\d+)"/)[1]);
+
+test('bench-card draws the this_week lines: markdown gone, tools in mono, cut to fit, escaped', () => {
+  const long = `**long-mcp 1.0.0** added 3+ tools: ${Array.from({ length: 12 }, (_, i) => `\`a_long_tool_name_${i}\``).join(', ')}. toolmenu review: safe.`;
+  for (const svg of cards({ this_week: ['**a-mcp 1.0.0** removed 1 tool: `old_tool`. toolmenu review: breaks callers.', '**b-mcp 2.0.0** added `<b>&"x"`.', long, 'a fourth line'] })) {
+    const lines = weekLines(svg);
+    assert.equal(lines.length, 3);
+    assert.match(lines[0].text, /^a-mcp 1\.0\.0 removed 1 tool: <tspan font-family="[^"]*monospace">old_tool<\/tspan>\. toolmenu review: breaks callers\.$/);
+    assert.match(lines[1].text, /^b-mcp 2\.0\.0 added <tspan [^>]*>&lt;b&gt;&amp;&quot;x&quot;<\/tspan>\.$/);
+    const shown = lines[2].text.replace(/<[^>]+>/g, '');
+    assert.match(shown, /^long-mcp 1\.0\.0 added 3\+ tools: a_long_tool_name_0, .*[^ ]…$/);
+    // 852px at 13px: more than 100 characters fit, and 140 of mostly mono wouldn't.
+    assert.ok(shown.length > 100 && shown.length < 140, `${shown.length} characters`);
+    assert.doesNotMatch(svg, /\*\*|`|a fourth line/);
+    // The footer stays below the last line, inside the card.
+    const footer = Number(svg.match(/y="(\d+)" font-size="11"[^>]*>Runs /)[1]);
+    assert.ok(lines[2].y + 13 < footer && footer < height(svg));
   }
+});
+
+test('bench-card draws nothing extra in a week with no lines', () => {
+  const [none] = cards({ this_week: [] });
+  const [one] = cards({ this_week: ['one line'] });
+  assert.deepEqual(weekLines(none), []);
+  assert.equal(height(none), 268);
+  assert.ok(height(one) > height(none));
+});
+
+test("the README's card loads from bench/weekly, and says nothing that changes weekly", () => {
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  const urls = [...readme.matchAll(/(?:srcset|src|href)="([^"]*(?:bench-card-|latest\.json)[^"]*)"/g)].map((m) => m[1]);
+  const raw = 'https://raw.githubusercontent.com/niksa90/toolmenu/bench/weekly/docs';
+  assert.deepEqual(urls, [
+    'https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/latest.json',
+    `${raw}/bench-card-dark.svg`,
+    `${raw}/bench-card-light.svg`,
+    `${raw}/bench-card-light.svg`,
+  ]);
+  const alt = readme.match(/bench-card-light\.svg"[^>]*? alt="([^"]*)"/)[1];
+  assert.doesNotMatch(alt, /\d/);
 });
