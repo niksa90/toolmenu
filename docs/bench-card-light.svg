@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="338" viewBox="0 0 900 338" role="img" aria-label="toolmenu's weekly bench, run of 2026-12-27: 26 of 2,109 hosted servers fail in an MCP client, 185 hosted menus changed since last week, 2 of 18 new vendor releases broke callers; 3,261 servers checked">
+  <rect width="900" height="338" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <text x="24" y="38" font-size="15" font-weight="600" fill="#1f2328">The weekly bench<tspan fill="#59636e" font-weight="400">, run of 2026-12-27: 3,261 servers checked</tspan></text>
+  <g transform="translate(24,64)">
+    <rect width="272" height="168" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="18" y="52" font-size="40" font-weight="700" fill="#1f2328">26</text>
+    <text x="18" y="76" font-size="13" fill="#59636e">of 2,109 hosted servers</text>
+    <text x="18" y="94" font-size="13" fill="#59636e">fail in an MCP client</text>
+    <g transform="translate(18,112)"><rect x="-4" y="-6" width="244" height="46" fill="none"/><polyline points="0.0,17.0 33.7,0.0 67.4,0.0 101.1,8.5 134.9,17.0 168.6,34.0 202.3,17.0 236.0,17.0" fill="none" stroke="#6E56CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="236.0" cy="17.0" r="3.5" fill="#1a7f5a"/></g>
+    <text x="18" y="160" font-size="11" fill="#818b98">8 runs · low 24, high 28</text>
+  </g>
+  <g transform="translate(314,64)">
+    <rect width="272" height="168" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="18" y="52" font-size="40" font-weight="700" fill="#1f2328">185</text>
+    <text x="18" y="76" font-size="13" fill="#59636e">hosted menus changed since</text>
+    <text x="18" y="94" font-size="13" fill="#59636e">last week (beyond dates and IDs)</text>
+    <g transform="translate(18,112)"><rect x="-4" y="-6" width="244" height="46" fill="none"/><circle cx="0.0" cy="34" r="1.5" fill="#d0d7de"/><circle cx="33.7" cy="34" r="1.5" fill="#d0d7de"/><circle cx="67.4" cy="34" r="1.5" fill="#d0d7de"/><circle cx="101.1" cy="34" r="1.5" fill="#d0d7de"/><circle cx="134.9" cy="34" r="1.5" fill="#d0d7de"/><polyline points="168.6,34.0 202.3,20.7 236.0,0.0" fill="none" stroke="#6E56CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="236.0" cy="0.0" r="3.5" fill="#1a7f5a"/></g>
+    <text x="18" y="160" font-size="11" fill="#818b98">3 of 8 runs · low 162, high 185</text>
+  </g>
+  <g transform="translate(604,64)">
+    <rect width="272" height="168" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="18" y="52" font-size="40" font-weight="700" fill="#1f2328">2</text>
+    <text x="18" y="76" font-size="13" fill="#59636e">of 18 new vendor releases</text>
+    <text x="18" y="94" font-size="13" fill="#59636e">broke callers</text>
+    <g transform="translate(18,112)"><rect x="-4" y="-6" width="244" height="46" fill="none"/><circle cx="0.0" cy="34" r="1.5" fill="#d0d7de"/><polyline points="33.7,34.0 67.4,11.3 101.1,22.7 134.9,22.7 168.6,22.7 202.3,0.0 236.0,34.0" fill="none" stroke="#6E56CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="236.0" cy="34.0" r="3.5" fill="#1a7f5a"/></g>
+    <text x="18" y="160" font-size="11" fill="#818b98">7 of 8 runs · low 2, high 5</text>
+  </g>
+  <text x="24" y="258" font-size="13" fill="#59636e">firecrawl-mcp 3.47.0 removed 2 tools: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">firecrawl_agent</tspan>, <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">firecrawl_agent_status</tspan>. toolmenu review: breaks callers.</text>
+  <text x="24" y="278" font-size="13" fill="#59636e">mcp-server-qdrant 0.9.0 kept its tools and changed their definitions. toolmenu review: breaks callers.</text>
+  <text x="24" y="298" font-size="13" fill="#59636e">@browserstack/mcp-server 2.12.0 added 1 tool: <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">testFailureAnalysisAIAgent</tspan>. toolmenu review: safe.</text>
+  <text x="24" y="322" font-size="11" fill="#818b98">Runs Nov 9 to Dec 27 · hosted: the same 2,109 servers every week · <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">bench/results/weekly/latest.json</tspan></text>
+  </g>
+</svg>

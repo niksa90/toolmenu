@@ -1,0 +1,149 @@
+[
+  {
+    "week": "2026-11-09",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 1089,
+      "vendors": null,
+      "docker": null
+    },
+    "checked_total": 3198,
+    "client_fails": 26,
+    "menus_changed": null,
+    "menus_changed_any": null,
+    "breaking_releases": null,
+    "vendor_new_releases": null,
+    "toolmenu_commit": null,
+    "gaps": [
+      "menus_changed: the first run, nothing to compare with",
+      "breaking_releases: no CHANGES.md against an earlier week"
+    ]
+  },
+  {
+    "week": "2026-11-15",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 690,
+      "vendors": 98,
+      "docker": 236
+    },
+    "checked_total": 3133,
+    "client_fails": 28,
+    "menus_changed": null,
+    "menus_changed_any": 225,
+    "breaking_releases": 2,
+    "vendor_new_releases": 25,
+    "toolmenu_commit": "18c6ebe",
+    "gaps": [
+      "menus_changed: 2026-11-09's servers.tsv has no menu_hash_loose"
+    ]
+  },
+  {
+    "week": "2026-11-22",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 703,
+      "vendors": 98,
+      "docker": 236
+    },
+    "checked_total": 3146,
+    "client_fails": 28,
+    "menus_changed": null,
+    "menus_changed_any": 201,
+    "breaking_releases": 4,
+    "vendor_new_releases": 33,
+    "toolmenu_commit": "2405a86",
+    "gaps": [
+      "menus_changed: 2026-11-15's servers.tsv has no menu_hash_loose"
+    ]
+  },
+  {
+    "week": "2026-11-29",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 732,
+      "vendors": 98,
+      "docker": 231
+    },
+    "checked_total": 3170,
+    "client_fails": 27,
+    "menus_changed": null,
+    "menus_changed_any": 211,
+    "breaking_releases": 3,
+    "vendor_new_releases": 19,
+    "toolmenu_commit": "cb77449",
+    "gaps": [
+      "menus_changed: 2026-11-22's servers.tsv has no menu_hash_loose"
+    ]
+  },
+  {
+    "week": "2026-12-06",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 628,
+      "vendors": 98,
+      "docker": 235
+    },
+    "checked_total": 3070,
+    "client_fails": 26,
+    "menus_changed": null,
+    "menus_changed_any": 204,
+    "breaking_releases": 3,
+    "vendor_new_releases": 18,
+    "toolmenu_commit": "0e5375e",
+    "gaps": [
+      "menus_changed: 2026-11-29's servers.tsv has no menu_hash_loose"
+    ]
+  },
+  {
+    "week": "2026-12-13",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 814,
+      "vendors": 98,
+      "docker": 234
+    },
+    "checked_total": 3255,
+    "client_fails": 24,
+    "menus_changed": 162,
+    "menus_changed_any": 176,
+    "breaking_releases": 3,
+    "vendor_new_releases": 25,
+    "toolmenu_commit": "11d3e96",
+    "gaps": []
+  },
+  {
+    "week": "2026-12-20",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 817,
+      "vendors": 98,
+      "docker": 234
+    },
+    "checked_total": 3258,
+    "client_fails": 26,
+    "menus_changed": 171,
+    "menus_changed_any": 183,
+    "breaking_releases": 5,
+    "vendor_new_releases": 24,
+    "toolmenu_commit": "b12fc50",
+    "gaps": []
+  },
+  {
+    "week": "2026-12-27",
+    "checked": {
+      "hosted": 2109,
+      "stdio": 821,
+      "vendors": 98,
+      "docker": 233
+    },
+    "checked_total": 3261,
+    "client_fails": 26,
+    "menus_changed": 185,
+    "menus_changed_any": 194,
+    "breaking_releases": 2,
+    "vendor_new_releases": 18,
+    "toolmenu_commit": "708e5d4",
+    "gaps": []
+  }
+]
