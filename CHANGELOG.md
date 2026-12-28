@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changes
+
+- The monthly report shows one publisher's stdio failures only when they make a cluster, and picks
+  the same publisher on every run when some tie. It says which servers each figure is out of, sets
+  the two kinds of breakage side by side, links the spec's changelog for 2026-07-28's required
+  fields, and can group toolmenu's own changes by kind.
+
+## 0.35.0
+
 ### New
 
 - **`diff` and `review` judge what a tool returns.** `diff/output-changed` (warn, breaking): a field
