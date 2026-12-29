@@ -1,0 +1,41 @@
+# toolmenu
+
+> Tests an MCP server the way agents and clients meet it: the tool list they read, the calls they make, the results and sign-in they get back, and every release after. Deterministic: no LLM is involved, so the same answers from a server give the same findings. A CLI, a GitHub Action, a library and an MCP server. MIT.
+
+Install: `npm i -D toolmenu`, or run `npx toolmenu`. Needs Node 22 or later. The server under test can be in any language: toolmenu starts it (stdio, after `--`) or connects to it (an HTTP URL).
+
+## Commands
+
+- `toolmenu snapshot -- <command>` or `toolmenu snapshot <url>`: list the menu and check it against the spec, a second process, a client's limits and token cost. `--out menu.json` saves it.
+- `toolmenu session --auto -- <command>`: call tools and check every result and the menu after each step. Read-only tools only unless the scenario sets `allow_writes: true`; `--call-everything` is for a server in a sandbox, and refused over HTTP.
+- `toolmenu diff old.json new.json`: breaking, minor and notice changes, the token change and the semver bump.
+- `toolmenu review old.json new.json`: one verdict on whether the new menu can replace the baseline.
+- `toolmenu auth check <url>`: walk an HTTP server's OAuth discovery as a strict client does, without logging in. `auth login` signs in once for the other commands.
+- `toolmenu scan`: `snapshot` on every server in a client config (Claude Desktop, `.mcp.json`, Cursor, VS Code).
+- `toolmenu history <package>`: install a package's published versions and diff them. Runs third-party code: use a container.
+- `toolmenu init -- <command>`: write `menu.json` and a GitHub Actions workflow that comments on every PR.
+- `toolmenu explain <rule-id>`: what a rule checks, its default level and how to change it.
+- `toolmenu mcp`: toolmenu as an MCP server, so the agent building a server can check it while it works.
+- `--client <name>`: check against a client's documented limits (Claude Code, the Claude API, OpenAI, Codex, VS Code, Copilot, Gemini CLI, the Gemini API, Antigravity).
+
+## Output and exit codes
+
+- `--json` on every command, kept stable across releases; no JSON Schema for it is published yet. `--format github|markdown|sarif|junit` and `--html <file>` for CI. The library's exported TypeScript types are in docs/usage.md.
+- Exit codes: `0` clean; `1` findings at or above `--fail-on` (default `error`); `2` couldn't connect, or bad usage.
+- Every finding has a level (`ERROR`, `WARN`, `INFO`), a rule id, where it happened, what toolmenu saw and a `→ Next:` step. A finding marked `unsure` rests on names and words, not on observed behaviour.
+
+## Docs
+
+- [README](https://github.com/niksa90/toolmenu/blob/main/README.md): what it catches, CI, the weekly bench
+- [Rules](https://github.com/niksa90/toolmenu/blob/main/docs/RULES.md): every rule, its level and what it rests on
+- [Reading a finding](https://github.com/niksa90/toolmenu/blob/main/docs/reading-findings.md): rule families, `unsure`, `--client`
+- [Findings](https://github.com/niksa90/toolmenu/blob/main/docs/FINDINGS.md): what runs on real servers found, with versions and how to reproduce
+- [Usage](https://github.com/niksa90/toolmenu/blob/main/docs/usage.md): HTTP and OAuth, proxies, the MCP server and plugin, the library and its types, every option
+- [GitHub Action](https://github.com/niksa90/toolmenu/blob/main/docs/github-action.md) and [CI output](https://github.com/niksa90/toolmenu/blob/main/docs/ci.md)
+- [Weekly bench numbers](https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/latest.json): the latest run, with how each number is counted
+
+## Optional
+
+- [Protocol versions](https://github.com/niksa90/toolmenu/blob/main/docs/PROTOCOLS.md): 2024-11-05 to 2026-07-28, with what each one checks
+- [Spec](https://github.com/niksa90/toolmenu/blob/main/docs/SPEC.md): the v1.0 design, with dated notes
+- [Changelog](https://github.com/niksa90/toolmenu/blob/main/CHANGELOG.md)

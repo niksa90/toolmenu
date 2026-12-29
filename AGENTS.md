@@ -38,15 +38,19 @@ give the same findings.
 
 ## README and docs
 
-- The README is the pitch: what toolmenu catches, one finding, CI, the commands in a
-  table, the bench in a paragraph. A new flag, rule or option goes in its `docs/` page,
-  and gets a README line only if it changes what toolmenu is for.
+- The README is the pitch, about 1,300 words outside its one `<details>` block: the
+  weekly bench card, what toolmenu catches, a "For agents" block with the commands and
+  exit codes, one finding, CI. A new flag, rule or option goes in its `docs/` page, and
+  gets a README line only if it changes what toolmenu is for. `llms.txt` says the same
+  for a model; keep its commands and links in step with the README.
+- Nothing in the README changes weekly. What does is drawn in the bench card, which the
+  README loads from the `bench/weekly` branch; its alt text has no date and no numbers.
 - A number in the README comes from `docs/FINDINGS.md` or a committed dataset, and says
   what it doesn't show.
 - Pictures are made from real output: `node scripts/render-demo.mjs > docs/demo.svg` for
   the terminal demo; `scripts/social-preview.html` at 1280x640 for
   `docs/social-preview.png`. README images use `raw.githubusercontent.com/.../main/`
-  URLs so they show on npm.
+  URLs so they show on npm; the bench card's say `bench/weekly` in place of `main`.
 - The Action's version pin (`niksa90/toolmenu@v…`) is in `README.md`,
   `docs/github-action.md` and `docs/ci.md`.
 
@@ -100,6 +104,16 @@ give the same findings.
   `notes.md` is checked against the data before it's committed.
 - In Claude Code, the `bench-finding-checker` subagent does the ruling-out for one
   finding and answers "holds", "the run's" or "can't tell".
+- The weekly run is `bench/scripts/weekly.sh` from the repository root (Docker, Node 22,
+  Python 3; hours, not minutes), run on the `bench/weekly` branch, where its results are
+  committed. At the end it writes
+  [`bench/results/weekly/latest.json`](https://github.com/niksa90/toolmenu/blob/bench/weekly/bench/results/weekly/latest.json)
+  and `history.json` (`weekly-stats.py`), and `docs/bench-card-light.svg` and
+  `docs/bench-card-dark.svg` (`bench-card.mjs`). These four files live only on
+  `bench/weekly`: commit them there with the run, never to `main`. Each number is read
+  from the run's own files; one that can't be is `null` and named in `gaps`, never typed in.
+- A change that adds, removes or changes a finding on a real server needs a CHANGELOG
+  note that says which server and why, even when the tests don't notice.
 
 ## Releasing
 

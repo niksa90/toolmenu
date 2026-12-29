@@ -11,7 +11,10 @@
 #   4. every local server in Docker's MCP catalog, fetched fresh (docker-catalog.py), each
 #      image pulled, run with the sealed pass and removed (PRUNE=1);
 #   5. bench/results/weekly/<date>/ with the four datasets and CHANGES.md against the
-#      previous week.
+#      previous week;
+#   6. the headline numbers (latest.json, history.json) and the light and dark card in
+#      docs/, which main's README loads from the bench/weekly branch. Run this on that
+#      branch and commit all of it there; main carries none of these files.
 # Needs Docker (started here if the daemon isn't running), Node 22 and Python 3. Behind
 # an HTTPS proxy, set CA_BUNDLE to its CA file for the containers.
 set -euo pipefail
@@ -62,4 +65,8 @@ fi
 
 if [ -n "$PREV" ]; then python3 -I bench/scripts/compare-weeks.py "$PREV" "$R" dist/cli.js > "$R/CHANGES.md"; else echo "First weekly run: nothing to compare with." > "$R/CHANGES.md"; fi
 git rev-parse HEAD > "$R/toolmenu-commit.txt"
+
+echo "== the README's bench card"
+python3 -I bench/scripts/weekly-stats.py bench/results/weekly
+node bench/scripts/bench-card.mjs bench/results/weekly docs
 echo "== done: $R"
